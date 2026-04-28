@@ -260,6 +260,9 @@ body {
 .btn-link { background: none; color: var(--role-op); font-size: 11px; padding: 0; font-weight: 500; }
 .btn-link:hover { color: #7dd3fc; }
 
+/* ── Header nav ──────────────────────────────────────────── */
+.header-nav { display: flex; align-items: center; gap: 4px; }
+
 /* ── Role cards ──────────────────────────────────────────── */
 .roles-grid {
   display: grid;
@@ -273,10 +276,24 @@ body {
   border-radius: 10px;
   padding: 16px;
   border-left: 3px solid var(--r-color);
-  transition: box-shadow 0.2s;
+  transition: box-shadow 0.2s, transform 0.15s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.role-card:hover { box-shadow: 0 0 18px color-mix(in srgb, var(--r-color) 25%, transparent); }
-.role-name { font-size: 13px; font-weight: 700; color: var(--r-color); margin-bottom: 4px; }
+.role-card:hover {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--r-color) 25%, transparent);
+  transform: translateY(-1px);
+}
+.role-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--r-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--r-color) 25%, transparent);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--r-color);
+}
+.role-name { font-size: 13px; font-weight: 700; color: var(--r-color); }
 .role-status { font-size: 11px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; }
 .role-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--r-color); flex-shrink: 0; }
 

@@ -1,39 +1,43 @@
 # 112: Centrum Alarmowe — v26
 
-Repo zawiera backend, publiczny landing page, demo dashboard gracza, panel operacyjny AdminWeb, content-driven dane JSON, testy i infrastrukturę pomocniczą dla mobilnej gry 2D real-time dispatch/management.
+Gra mobilna coop w reżimie real-time dispatch/management. Backend, panel operacyjny, landing page, demo dashboard i pełny content pipeline.
 
-## Co jest w repo
+---
 
-- `src\Alarm112.Api` — minimal API + SignalR
-- `src\Alarm112.AdminWeb` — publiczny web surface (`/`, `/app`) + panel operacyjny admina (`/admin`)
-- `src\Alarm112.Application` — logika aplikacyjna i serwisy content-driven
-- `src\Alarm112.Infrastructure` — `InMemorySessionStore` i `PostgresSessionStore`
-- `data\` — bundla JSON dla contentu, UI, audio, art i reference data
-- `tests\Alarm112.Api.Tests` — testy .NET
-- `tests\e2e` — Playwright dla API i AdminWeb
-- `infra\docker-compose.yml` — stack: API, AdminWeb, PostgreSQL, Redis
-- `infra\docker-compose.proxy.yml` + `infra\Caddyfile` — opcjonalny gateway/reverse proxy
-- `tools\run-migrations.ps1` — ręczne uruchamianie śledzonych migracji SQL
+## Zawartość repozytorium
 
-## Aktualny status
+| Katalog/Plik | Opis |
+|---|---|
+| `src/Alarm112.Api` | Minimal API + SignalR, auth, RBAC, health endpoints |
+| `src/Alarm112.AdminWeb` | Landing page (`/`), dashboard gracza (`/app`), panel admina (`/admin`) |
+| `src/Alarm112.Application` | Logika aplikacyjna — 28 serwisów content-driven |
+| `src/Alarm112.Infrastructure` | `InMemorySessionStore` i `PostgresSessionStore` |
+| `data/` | JSON bundles: config, content, reference, art, audio, ui |
+| `tests/Alarm112.Api.Tests` | 155 testów xUnit (unit + integracyjne) |
+| `tests/e2e` | Playwright — testy API i AdminWeb |
+| `infra/docker-compose.yml` | Stack: API, AdminWeb, PostgreSQL 16, Redis 7 |
+| `infra/docker-compose.proxy.yml` | Opcjonalny Caddy gateway z TLS |
+| `db/schema/` | 21 migracji SQL |
+| `db/seeds/` | 24 pliki seed danych |
+| `tools/` | Skrypty weryfikacyjne i smoke testy |
 
-Projekt jest w stanie **showcase / demo-ready backend pack**:
+---
 
-- build i testy przechodzą,
-- API ma auth, RBAC, CORS, rate limiting i health endpoints,
-- akcje `POST /api/sessions/{sessionId}/actions` sa idempotentne po `CorrelationId` i nie emituja duplikatow realtime przy retry,
-- snapshoty demo/quickplay uzywaja kanonicznych rol (`CallOperator`, `Dispatcher`, `OperationsCoordinator`, `CrisisOfficer`) oraz statusow (`pending`, `dispatched`, `escalated`, `resolved`, `available`),
-- AI fallback potrafi nie tylko dispatchowac, ale tez eskalowac i rozwiązywac incydenty w zaleznosci od stanu sesji,
+## Stan projektu
+
+Projekt jest w stanie **showcase / demo-ready backend pack v26** z production-minded hardeningiem:
+
+- build i 155 testów przechodzą (0 błędów, 0 ostrzeżeń),
+- API ma JWT auth, RBAC (4 role), CORS, rate limiting, security headers, health endpoints,
+- akcje sesji są idempotentne po `CorrelationId` — retry nie emituje duplikatów przez SignalR,
+- AI fallback (BotDirector) przejmuje brakujące role i eskaluje/rozwiązuje incydenty,
 - Docker stack automatycznie aplikuje migracje SQL przez serwis `migrate`,
-- AdminWeb daje teraz:
-  - publiczny landing page produktu,
-  - publiczny dashboard demo dla gracza,
-  - chroniony dashboard operacyjny admina,
-- repo nie jest jeszcze pełnym produktem końcowym z trwałymi kontami end-user, pełnym self-service dashboardem i kompletnym produkcyjnym frontendem.
+- AdminWeb serwuje: landing page produktu, dashboard gracza i chroniony panel admina,
+- output cache na statycznych endpointach (reference-data: 5 min, city-map: 1 min).
 
-## Szybki start
+---
 
-### Lokalnie
+## Szybki start — lokalnie
 
 ```powershell
 dotnet build Alarm112.sln
@@ -41,34 +45,39 @@ dotnet test Alarm112.sln
 dotnet run --project src\Alarm112.Api
 ```
 
-Endpointy:
+Endpointy API:
+- `http://localhost:5080/swagger` — dokumentacja interaktywna
+- `http://localhost:5080/health/live` — liveness probe
+- `http://localhost:5080/health/ready` — readiness probe
 
-- `http://localhost:5080/swagger`
-- `http://localhost:5080/health/live`
-- `http://localhost:5080/health/ready`
-
-### Pełna lokalna weryfikacja
+### Pełna weryfikacja lokalna
 
 ```powershell
 .\tools\verify.ps1
 ```
 
-### Docker
+---
+
+## Szybki start — Docker
 
 ```powershell
 Copy-Item infra\.env.example infra\.env
+# Uzupełnij wartości w infra\.env (patrz sekcja Zmienne środowiskowe)
 docker compose -f infra\docker-compose.yml up -d --build
 ```
 
-Web entry points:
+Punkty wejścia:
+- `http://localhost:5081/` — landing page produktu
+- `http://localhost:5081/app` — dashboard gracza (demo)
+- `http://localhost:5081/admin` — panel administracyjny
 
-- `http://localhost:5081/` — landing page
-- `http://localhost:5081/app` — dashboard demo gracza
-- `http://localhost:5081/admin` — dashboard admina
+---
 
-## Admin demo
+## Konta demo
 
-Lokalny panel admina wymaga env credentials. Przykład:
+### Panel admina
+
+Uwierzytelnienie Basic Auth. Ustaw zmienne środowiskowe:
 
 ```powershell
 $env:AdminAuth__Username = "admin"
@@ -77,40 +86,89 @@ $env:ApiAuth__Jwt__SigningKey = "local-demo-signing-key-32-chars!!"
 dotnet run --project src\Alarm112.AdminWeb
 ```
 
-## Demo access
+Lub w `infra/.env`:
+```
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=AdminDemoPass_12345
+JWT_SIGNING_KEY=local-demo-signing-key-32-chars!!
+```
 
-- **AdminWeb:** `admin / AdminDemoPass_12345` po ustawieniu env jak wyzej
-- **Gracz/API (Development):** przez `POST /auth/dev-token`, np. subject `demo-player`, role `Dispatcher`
+Otwórz `http://localhost:5081/admin` i zaloguj się: `admin / AdminDemoPass_12345`
 
-Przyklad:
+### API — gracz (tryb deweloperski)
+
+Endpoint `POST /auth/dev-token` dostępny tylko gdy `ASPNETCORE_ENVIRONMENT=Development`:
 
 ```powershell
 $body = @{ subject = "demo-player"; role = "Dispatcher" } | ConvertTo-Json
 Invoke-RestMethod -Method POST http://localhost:5080/auth/dev-token -ContentType "application/json" -Body $body
 ```
 
-Repo nie ma jeszcze trwalego systemu kont end-user z rejestracja/loginem i dashboardem uzytkownika.
+Dostępne role: `CallOperator`, `Dispatcher`, `OperationsCoordinator`, `CrisisOfficer`
+
+---
+
+## Zmienne środowiskowe
+
+| Zmienna | Wymagana | Opis |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Tak | Hasło PostgreSQL |
+| `REDIS_PASSWORD` | Tak | Hasło Redis |
+| `JWT_SIGNING_KEY` | Tak (prod) | Klucz podpisywania JWT, min. 32 znaki |
+| `ADMIN_USERNAME` | Tak | Login panelu admina |
+| `ADMIN_PASSWORD` | Tak | Hasło panelu admina, min. 12 znaków |
+| `POSTGRES_DB` | Nie | Nazwa bazy (domyślnie: `alarm112`) |
+| `POSTGRES_USER` | Nie | Użytkownik DB (domyślnie: `alarm112app`) |
+| `REQUIRE_AUTH` | Nie | Wymuszenie JWT (domyślnie: `false` w dev) |
+| `API_PORT` | Nie | Port API (domyślnie: `5080`) |
+| `ADMIN_PORT` | Nie | Port AdminWeb (domyślnie: `5081`) |
+
+Pełny przykład: `infra/.env.example`
+
+---
 
 ## Kontrakt akcji sesji
 
-- `SessionActionDto.SessionId` musi zgadzac sie z `{sessionId}` w URL.
-- `CorrelationId` pelni role klucza idempotencji dla retry klienta/bota.
-- Powtorzenie tej samej akcji z tym samym `CorrelationId` zwraca `200 OK` z `duplicate=true`, ale nie publikuje kolejnego envelope przez SignalR.
-- Niepoprawna akcja biznesowa (np. brak `incidentId`, niedostepna jednostka, probna akcja na zlym statusie) wraca jako `400` z opisem przyczyny.
+- `SessionActionDto.SessionId` musi zgadzać się z `{sessionId}` w URL,
+- `CorrelationId` — klucz idempotencji dla retry klienta/bota,
+- Retry tej samej akcji z tym samym `CorrelationId` → `200 OK` z `duplicate=true`, bez duplikatu SignalR,
+- Niepoprawna akcja biznesowa → `400` z opisem przyczyny.
 
-## Najważniejsze dokumenty
+---
 
-- `docs\BUILD.md`
-- `docs\RUN_LOCAL.md`
-- `docs\RUN_DOCKER.md`
-- `docs\DEPLOY.md`
-- `docs\QA_GUIDE.md`
-- `docs\00_AUDYT_STARTOWY.md`
-- `docs\03_PLAN_NAPRAWCZY.md`
+## Architektura
 
-## Najważniejsze ograniczenia
+```
+Alarm112.Api (Minimal API + SignalR)
+  └── Alarm112.Application (28 serwisów, interfejsy)
+        └── Alarm112.Domain (enums: Role, Severity, Category, State)
+  └── Alarm112.Infrastructure (session stores: InMemory, Postgres)
+  └── Alarm112.Contracts (160+ DTO)
 
-- wiele przepływów nadal bazuje na demo/showcase data,
-- klient Unity nie jest jeszcze kompletny produkcyjnie,
-- migracje DB nie są jeszcze w pełni zautomatyzowane,
-- publiczny surface produktu istnieje, ale nadal wymaga dalszego rozwoju do pełnego launch quality.
+Alarm112.AdminWeb (serwer-side proxy + static files)
+  └── Landing / UserDashboard / Dashboard (HTML templates)
+```
+
+---
+
+## Dokumentacja
+
+| Dokument | Opis |
+|---|---|
+| `docs/BUILD.md` | Budowanie i weryfikacja |
+| `docs/RUN_LOCAL.md` | Uruchomienie lokalne |
+| `docs/RUN_DOCKER.md` | Docker Compose |
+| `docs/DEPLOY.md` | Wdrożenie produkcyjne |
+| `docs/QA_GUIDE.md` | Procedury QA |
+| `docs/RBAC_v26.md` | Role i uprawnienia |
+| `docs/PRODUCTION_CHECKLIST.md` | Checklista production-ready |
+| `docs/00_AUDYT_STARTOWY.md` | Audyt startowy v26 |
+
+---
+
+## Ograniczenia obecnej wersji
+
+- Wiele przepływów bazuje na demo/showcase data zamiast pełnej logice produkcyjnej,
+- Klient Unity nie jest jeszcze kompletny produkcyjnie (scaffold + HUD controllers),
+- Brak trwałego systemu kont end-user (rejestracja, login, profil gracza),
+- AdminWeb Basic Auth — odpowiedni dla demo i etapu beta, dla produkcji zalecany provider OAuth2.

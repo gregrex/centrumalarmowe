@@ -130,8 +130,47 @@ Domyślne wejście:
 
 ---
 
-## 7. Główne braki przed pełnym launch
+## 7. Weryfikacja security
 
-- pełniejsze observability / monitoring zewnętrzny,
-- pelniejsze user-facing flows poza demo dashboardem,
-- szersze scenariusze produkcyjne zamiast demo/showcase flows.
+```bash
+# 1. Sprawdź security headers
+curl -I https://[domena]/
+# Oczekiwane nagłówki: Strict-Transport-Security, Content-Security-Policy,
+# X-Frame-Options: DENY, X-Content-Type-Options: nosniff
+
+# 2. Sprawdź że dev-token jest wyłączony w produkcji
+curl -X POST https://[domena]/api/auth/dev-token
+# Oczekiwane: 404 Not Found
+
+# 3. Sprawdź że Swagger jest wyłączony w produkcji
+curl https://[domena]/swagger
+# Oczekiwane: 404 Not Found
+
+# 4. Sprawdź CORS
+curl -H "Origin: https://evil.example.com" https://[domena]/api/reference-data
+# Oczekiwane: brak nagłówka Access-Control-Allow-Origin dla niezaufanego origin
+```
+
+---
+
+## 8. Checklista przed launch
+
+Szczegółowa checklista: `docs/PRODUCTION_CHECKLIST.md`
+
+Minimum:
+- [ ] Wszystkie zmienne środowiskowe ustawione
+- [ ] `ASPNETCORE_ENVIRONMENT=Production`
+- [ ] `REQUIRE_AUTH=true`
+- [ ] HTTPS aktywne
+- [ ] `curl /health/ready` zwraca `ok=true`
+- [ ] Panel admina dostępny i wymaga hasła
+- [ ] 155/155 testów zielonych
+
+---
+
+## 9. Główne braki przed pełnym launch
+
+- Trwałe konta użytkowników (rejestracja, logowanie, profil gracza),
+- Klient Unity — pełna produkcyjna implementacja HUD i networking,
+- Monitoring zewnętrzny (Grafana, Datadog lub podobne),
+- Szersze scenariusze produkcyjne zamiast demo/showcase flows.

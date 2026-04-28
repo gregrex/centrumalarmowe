@@ -98,7 +98,7 @@ public sealed class AdminDashboardEndpointTests
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.True(response.IsSuccessStatusCode);
-        Assert.Contains("Nowoczesna dyspozytornia", body);
+        Assert.Contains("Centrum Alarmowe", body);
         Assert.Contains("/app", body);
         Assert.Contains("/admin", body);
     }

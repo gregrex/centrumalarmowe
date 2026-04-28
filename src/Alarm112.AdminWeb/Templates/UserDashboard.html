@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>112: Centrum Alarmowe - dashboard demo uzytkownika</title>
-  <meta name="description" content="Demo dashboard gracza prezentujacy quickplay, mission briefing i showcase flow na zywych danych API." />
+  <title>112: Centrum Alarmowe — Dashboard gracza</title>
+  <meta name="description" content="Dashboard gracza — quickplay, briefing misji i showcase flow na żywych danych API." />
   <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/user-dashboard.css" />
 </head>
 <body class="site-body">
   <header class="site-header">
@@ -18,69 +19,206 @@
       <a href="/admin">Admin</a>
       <a href="{{apiBase}}/swagger" target="_blank" rel="noreferrer">Swagger</a>
     </nav>
+    <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
   </header>
 
   <main class="app-shell">
+
+    <!-- HERO -->
     <section class="app-hero">
       <div>
-        <p class="eyebrow">Dashboard demo gracza</p>
-        <h1>Od home huba do quickplay w jednym widoku.</h1>
-        <p class="hero-lead">Ten ekran agreguje player-facing endpointy z API i daje wiarygodny punkt startu do prezentacji produktu.</p>
+        <p class="eyebrow">Dashboard gracza · demo</p>
+        <h1>Centrum Alarmowe — gotowe do gry.</h1>
+        <p class="hero-lead">Ten widok agreguje dane z API w czasie rzeczywistym — home hub, kampania, briefing, quickplay i showcase. Kliknij Uruchom quickplay, aby zacząć sesję.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{{apiBase}}/api/quickplay/bootstrap" target="_blank" rel="noreferrer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Uruchom quickplay
+          </a>
+          <a class="btn btn-secondary" href="/admin">Panel admina</a>
+        </div>
       </div>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="{{apiBase}}/api/home-hub" target="_blank" rel="noreferrer">API home hub</a>
-        <a class="btn btn-secondary" href="/admin">Panel admina</a>
-      </div>
-    </section>
-
-    <section class="metrics-strip">
-      <article class="metric-tile"><span>Status API</span><strong id="user-api-status">...</strong><small id="user-api-sub">Ladowanie...</small></article>
-      <article class="metric-tile"><span>Karty home</span><strong id="user-card-count">...</strong><small id="user-home-sub">Ladowanie...</small></article>
-      <article class="metric-tile"><span>Rozdzialy kampanii</span><strong id="user-chapter-count">...</strong><small id="user-chapter-sub">Ladowanie...</small></article>
-      <article class="metric-tile"><span>Quickplay</span><strong id="user-quickplay-role">...</strong><small id="user-quickplay-sub">Ladowanie...</small></article>
-    </section>
-
-    <section class="app-grid">
-      <article class="surface-card">
-        <h2>Home hub</h2>
-        <p id="home-summary">Ladowanie...</p>
-        <ul id="home-cards" class="list-stack"></ul>
-      </article>
-
-      <article class="surface-card">
-        <h2>Mission entry</h2>
-        <p id="mission-entry-title">Ladowanie...</p>
-        <p id="mission-entry-meta" class="muted"></p>
-        <ul id="mission-risk-tags" class="chip-list"></ul>
-      </article>
-
-      <article class="surface-card">
-        <h2>Mission briefing</h2>
-        <p id="briefing-title">Ladowanie...</p>
-        <p id="briefing-meta" class="muted"></p>
-        <ul id="briefing-objectives" class="list-stack"></ul>
-      </article>
-
-      <article class="surface-card">
-        <h2>Showcase mission</h2>
-        <p id="showcase-title">Ladowanie...</p>
-        <ul id="showcase-steps" class="list-stack"></ul>
-      </article>
-    </section>
-
-    <section class="surface-card wide-card">
-      <h2>Gotowosc demo</h2>
-      <div id="launchpad-copy" class="muted">Ladowanie...</div>
-      <div class="hero-actions top-gap">
-        <a class="btn btn-primary" href="{{apiBase}}/api/quickplay/bootstrap" target="_blank" rel="noreferrer">Quickplay bootstrap</a>
-        <a class="btn btn-secondary" href="{{apiBase}}/api/showcase-mission/demo" target="_blank" rel="noreferrer">Showcase mission</a>
+      <div class="status-bar">
+        <div class="status-bar-item">
+          <div class="status-bar-dot" id="api-status-dot"></div>
+          <span id="api-status-label">Sprawdzanie API...</span>
+        </div>
+        <div class="status-bar-divider"></div>
+        <div class="status-bar-item" id="store-status-item" style="display:none">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          <span id="store-label" style="font-size:11px;color:var(--muted)">–</span>
+        </div>
       </div>
     </section>
+
+    <!-- METRICS -->
+    <section class="metrics-strip" id="metrics-strip">
+      <article class="metric-tile">
+        <span>Status API</span>
+        <strong id="m-api">–</strong>
+        <small id="m-api-sub">oczekiwanie...</small>
+      </article>
+      <article class="metric-tile">
+        <span>Karty home</span>
+        <strong id="m-cards">–</strong>
+        <small id="m-cards-sub">oczekiwanie...</small>
+      </article>
+      <article class="metric-tile">
+        <span>Rozdziały kampanii</span>
+        <strong id="m-chapters">–</strong>
+        <small id="m-chapters-sub">oczekiwanie...</small>
+      </article>
+      <article class="metric-tile">
+        <span>Rola quickplay</span>
+        <strong id="m-role">–</strong>
+        <small id="m-role-sub">oczekiwanie...</small>
+      </article>
+    </section>
+
+    <!-- MAIN GRID -->
+    <div class="user-main-grid">
+
+      <!-- LEFT COLUMN -->
+      <div class="user-col-main">
+
+        <!-- HOME HUB -->
+        <div class="surface-card" id="card-home">
+          <div class="card-section-header">
+            <div class="card-section-icon icon-blue">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </div>
+            <h2>Home hub</h2>
+            <span class="card-section-badge" id="home-badge">ładowanie</span>
+          </div>
+          <p class="section-summary" id="home-summary">Ładowanie danych home huba...</p>
+          <ul id="home-cards" class="card-list"></ul>
+        </div>
+
+        <!-- BRIEFING -->
+        <div class="surface-card" id="card-briefing">
+          <div class="card-section-header">
+            <div class="card-section-icon icon-orange">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            </div>
+            <h2>Briefing misji</h2>
+            <span class="card-section-badge badge-orange" id="briefing-badge">ładowanie</span>
+          </div>
+          <div class="briefing-meta" id="briefing-meta-row" style="display:none">
+            <span class="briefing-meta-item" id="briefing-difficulty"></span>
+            <span class="briefing-meta-item" id="briefing-time"></span>
+          </div>
+          <p id="briefing-title" class="briefing-title">Ładowanie briefingu...</p>
+          <div id="briefing-objectives-section" style="display:none">
+            <p class="objectives-label">Cele misji:</p>
+            <ul id="briefing-objectives" class="objectives-list"></ul>
+          </div>
+          <div id="briefing-roles-section" style="display:none">
+            <p class="objectives-label">Zalecane role:</p>
+            <div id="briefing-roles" class="roles-chips"></div>
+          </div>
+        </div>
+
+        <!-- SHOWCASE -->
+        <div class="surface-card" id="card-showcase">
+          <div class="card-section-header">
+            <div class="card-section-icon icon-green">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </div>
+            <h2>Showcase mission</h2>
+            <span class="card-section-badge badge-green" id="showcase-badge">ładowanie</span>
+          </div>
+          <p id="showcase-title" class="briefing-title">Ładowanie showcase...</p>
+          <div id="showcase-steps-section" style="display:none">
+            <p class="objectives-label">Kroki scenariusza:</p>
+            <ol id="showcase-steps" class="showcase-steps"></ol>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="user-col-side">
+
+        <!-- QUICKPLAY -->
+        <div class="surface-card quickplay-card" id="card-quickplay">
+          <div class="card-section-header">
+            <div class="card-section-icon icon-red">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h2>Quickplay</h2>
+          </div>
+          <div id="quickplay-content">
+            <div class="quickplay-loading">Ładowanie quickplay...</div>
+          </div>
+          <a class="btn btn-primary btn-full" href="{{apiBase}}/api/quickplay/bootstrap" target="_blank" rel="noreferrer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Uruchom quickplay
+          </a>
+        </div>
+
+        <!-- MISSION ENTRY -->
+        <div class="surface-card" id="card-mission-entry">
+          <div class="card-section-header">
+            <div class="card-section-icon icon-blue">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <h2>Misja demo</h2>
+          </div>
+          <div id="mission-entry-content">
+            <div class="quickplay-loading">Ładowanie misji...</div>
+          </div>
+        </div>
+
+        <!-- CAMPAIGN -->
+        <div class="surface-card" id="card-campaign">
+          <div class="card-section-header">
+            <div class="card-section-icon icon-orange">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </div>
+            <h2>Kampania</h2>
+            <span class="card-section-badge badge-orange" id="campaign-badge">ładowanie</span>
+          </div>
+          <div id="campaign-content">
+            <div class="quickplay-loading">Ładowanie rozdziałów...</div>
+          </div>
+        </div>
+
+        <!-- ACTIONS -->
+        <div class="surface-card" id="card-launch">
+          <h2 style="font-size:14px; margin-bottom:12px;">Szybki dostęp</h2>
+          <div class="launch-actions">
+            <a class="launch-btn" href="{{apiBase}}/api/home-hub" target="_blank" rel="noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              Home hub API
+            </a>
+            <a class="launch-btn" href="{{apiBase}}/api/quickplay/bootstrap" target="_blank" rel="noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              Quickplay API
+            </a>
+            <a class="launch-btn" href="{{apiBase}}/api/showcase-mission/demo" target="_blank" rel="noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Showcase API
+            </a>
+            <a class="launch-btn" href="{{apiBase}}/swagger" target="_blank" rel="noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Swagger UI
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
   </main>
 
-  <footer class="site-footer">
-    <span>Demo user dashboard</span>
-    <span>API base: {{apiBase}}</span>
+  <footer class="site-footer" style="padding: 24px 32px;">
+    <div>
+      <span style="font-size:13px; color:var(--muted)">112: Centrum Alarmowe · Dashboard gracza</span>
+    </div>
+    <div style="font-size:12px; color:var(--muted-soft)">API: {{apiBase}}</div>
+    <div style="font-size:12px; color:var(--muted-soft)">&copy; {{year}}</div>
   </footer>
 
   <script src="/js/user-dashboard.js"></script>

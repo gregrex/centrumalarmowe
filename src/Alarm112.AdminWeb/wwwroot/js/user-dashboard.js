@@ -1,56 +1,249 @@
+/* user-dashboard.js — Alarm112 PlayerDashboard
+ * All user-visible strings use textContent (never innerHTML) to prevent XSS.
+ */
 (function () {
   'use strict';
 
-  const byId = (id) => document.getElementById(id);
-  const setText = (id, value) => {
-    const el = byId(id);
-    if (el) el.textContent = value;
-  };
-
-  const renderList = (id, items, selector) => {
-    const el = byId(id);
-    if (!el) return;
-    el.innerHTML = '';
-    items.forEach((item) => {
-      const li = document.createElement('li');
-      li.textContent = selector(item);
-      el.appendChild(li);
+  // Mobile menu
+  var menuBtn = document.getElementById('mobile-menu-btn');
+  var nav = document.querySelector('.site-nav');
+  if (menuBtn && nav) {
+    menuBtn.addEventListener('click', function () { nav.classList.toggle('open'); });
+    document.addEventListener('click', function (e) {
+      if (!menuBtn.contains(e.target) && !nav.contains(e.target)) nav.classList.remove('open');
     });
-  };
+  }
 
-  fetch('/api/user/dashboard')
-    .then((response) => response.json())
-    .then((data) => {
-      setText('user-api-status', data.api?.status === 'online' ? 'online' : 'offline');
-      setText('user-api-sub', [data.api?.service, data.api?.version, data.api?.store].filter(Boolean).join(' · ') || 'Brak danych API');
+  function setText(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = String(value ?? '–');
+  }
 
-      setText('user-card-count', String(data.home?.cards?.length ?? 0));
-      setText('user-home-sub', data.home?.continueSummary || data.home?.defaultScreen || 'Home hub gotowy');
-      setText('user-chapter-count', String(data.chapters?.chapterCount ?? 0));
-      setText('user-chapter-sub', ((data.chapters?.missionNodeCount ?? 0) + ' wezlow misji'));
-      setText('user-quickplay-role', data.quickPlay?.preferredRole || 'n/a');
-      setText('user-quickplay-sub', data.quickPlay?.scenarioId || data.quickPlay?.error || 'Quickplay niegotowy');
+  function makeEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = String(text);
+    return el;
+  }
 
-      setText('home-summary', data.home?.continueSummary || 'Brak aktywnej sesji do wznowienia.');
-      renderList('home-cards', data.home?.cards || [], (card) => `${card.type}: ${card.labelKey} -> ${card.route}`);
+  function applyApiStatus(api) {
+    var dot = document.getElementById('api-status-dot');
+    var label = document.getElementById('api-status-label');
+    if (!dot || !label) return;
+    if (api?.status === 'online') {
+      dot.className = 'status-bar-dot ok';
+      label.textContent = 'API online · ' + (api.service ?? 'Alarm112.Api') + ' · ' + (api.version ?? 'v26');
+      var storeItem = document.getElementById('store-status-item');
+      var storeLabel = document.getElementById('store-label');
+      if (api.store && storeItem && storeLabel) {
+        storeItem.style.display = '';
+        storeLabel.textContent = api.store;
+      }
+      setText('m-api', 'OK');
+      setText('m-api-sub', api.service ?? 'Alarm112.Api');
+    } else {
+      dot.className = 'status-bar-dot err';
+      label.textContent = 'API offline · ' + (api?.error ?? 'brak odpowiedzi');
+      setText('m-api', 'ERR');
+      setText('m-api-sub', api?.error ?? 'brak połączenia');
+    }
+  }
 
-      setText('mission-entry-title', data.missionEntry?.title || 'Brak danych mission entry');
-      setText('mission-entry-meta', [data.missionEntry?.difficulty, data.missionEntry?.recommendedRole].filter(Boolean).join(' · '));
-      renderList('mission-risk-tags', data.missionEntry?.riskTags || [], (tag) => tag);
-
-      setText('briefing-title', data.briefing?.title || 'Brak briefingu');
-      setText('briefing-meta', [data.briefing?.difficulty, data.briefing?.estimatedMinutes ? `${data.briefing.estimatedMinutes} min` : null].filter(Boolean).join(' · '));
-      renderList('briefing-objectives', data.briefing?.primaryObjectives || [], (objective) => objective);
-
-      setText('showcase-title', data.showcase?.title || 'Brak showcase mission');
-      renderList('showcase-steps', data.showcase?.steps || [], (step) => `${step.order}. ${step.title}`);
-
-      setText('launchpad-copy', data.callToAction?.description || 'Dashboard gotowy do prezentacji.');
-    })
-    .catch((error) => {
-      setText('user-api-status', 'offline');
-      setText('user-api-sub', 'Nie udalo sie pobrac danych dashboardu');
-      setText('home-summary', String(error.message || error));
-      setText('launchpad-copy', 'Sprawdz API i sproboj ponownie.');
+  function applyHome(home) {
+    var badge = document.getElementById('home-badge');
+    var summary = document.getElementById('home-summary');
+    var list = document.getElementById('home-cards');
+    if (!list) return;
+    if (home?.status !== 'ok') {
+      if (summary) summary.textContent = home?.error ?? 'Nie udało się załadować home huba.';
+      if (badge) badge.textContent = 'błąd';
+      setText('m-cards', '–');
+      setText('m-cards-sub', home?.error ?? 'niedostępne');
+      return;
+    }
+    var cards = home.cards ?? [];
+    if (badge) badge.textContent = cards.length + ' kart';
+    if (summary) {
+      summary.textContent = (home.defaultScreen ? 'Ekran: ' + home.defaultScreen : '') +
+        (home.continueSummary ? ' · ' + home.continueSummary : '') || 'Home hub załadowany.';
+    }
+    setText('m-cards', cards.length);
+    setText('m-cards-sub', cards.length + ' kart na home hub');
+    list.innerHTML = '';
+    (cards.length === 0 ? [null] : cards.slice(0, 6)).forEach(function (card) {
+      var li = makeEl('li', 'card-list-item');
+      li.appendChild(makeEl('span', 'card-list-dot', null));
+      li.appendChild(makeEl('span', 'card-list-title', card ? (card.title ?? card.labelKey ?? card.id ?? '–') : 'Brak kart home hub.'));
+      if (card && (card.subtitle || card.type)) li.appendChild(makeEl('span', 'card-list-meta', card.subtitle ?? card.type ?? ''));
+      list.appendChild(li);
     });
+  }
+
+  function applyChapters(chapters) {
+    var badge   = document.getElementById('campaign-badge');
+    var content = document.getElementById('campaign-content');
+    if (!content) return;
+    if (chapters?.status !== 'ok') {
+      if (badge) badge.textContent = 'błąd';
+      content.innerHTML = '';
+      content.appendChild(makeEl('p', 'quickplay-loading', chapters?.error ?? 'Nie udało się załadować kampanii.'));
+      setText('m-chapters', '–');
+      setText('m-chapters-sub', 'niedostępne');
+      return;
+    }
+    var items = chapters.items ?? [];
+    if (badge) badge.textContent = (chapters.chapterCount ?? 0) + ' roz.';
+    setText('m-chapters', chapters.chapterCount ?? 0);
+    setText('m-chapters-sub', (chapters.missionNodeCount ?? 0) + ' misji łącznie');
+    content.innerHTML = '';
+    content.appendChild(makeEl('p', 'campaign-summary',
+      (chapters.chapterCount ?? 0) + ' rozdziałów · ' + (chapters.missionNodeCount ?? 0) + ' misji'));
+    items.slice(0, 5).forEach(function (ch, i) {
+      var row = makeEl('div', 'chapter-item');
+      row.appendChild(makeEl('span', 'chapter-num', (i + 1) + '.'));
+      row.appendChild(makeEl('span', 'chapter-name', ch.title ?? ch.chapterId ?? ('Rozdział ' + (i + 1))));
+      row.appendChild(makeEl('span', 'chapter-nodes', (ch.nodes?.length ?? 0) + ' misji'));
+      content.appendChild(row);
+    });
+    if (items.length > 5) content.appendChild(makeEl('p', 'quickplay-loading', '+ ' + (items.length - 5) + ' więcej rozdziałów'));
+  }
+
+  function diffClass(d) {
+    if (!d) return '';
+    var s = d.toLowerCase();
+    if (s.includes('easy') || s.includes('niski') || s.includes('łatwy')) return 'easy';
+    if (s.includes('hard') || s.includes('wysoki') || s.includes('trudny')) return 'hard';
+    return 'medium';
+  }
+
+  function applyMissionEntry(entry) {
+    var content = document.getElementById('mission-entry-content');
+    if (!content) return;
+    content.innerHTML = '';
+    if (entry?.status !== 'ok') {
+      content.appendChild(makeEl('p', 'quickplay-loading', entry?.error ?? 'Brak danych misji.'));
+      return;
+    }
+    content.appendChild(makeEl('span', 'me-difficulty ' + diffClass(entry.difficulty), entry.difficulty ?? 'nieznana'));
+    content.appendChild(makeEl('p', 'me-title', entry.title ?? entry.missionId ?? 'Misja demo'));
+    content.appendChild(makeEl('p', 'me-meta', entry.recommendedRole ? 'Rola: ' + entry.recommendedRole : 'Misja showcase'));
+    var tags = entry.riskTags ?? [];
+    if (tags.length > 0) {
+      var tagsEl = makeEl('div', 'me-tags');
+      tags.slice(0, 4).forEach(function (t) { tagsEl.appendChild(makeEl('span', 'me-tag', t)); });
+      content.appendChild(tagsEl);
+    }
+  }
+
+  function applyBriefing(briefing) {
+    var badge = document.getElementById('briefing-badge');
+    if (briefing?.status !== 'ok') {
+      if (badge) badge.textContent = 'błąd';
+      setText('briefing-title', briefing?.error ?? 'Brak briefingu.');
+      return;
+    }
+    if (badge) badge.textContent = briefing.difficulty ?? 'showcase';
+    setText('briefing-title', briefing.title ?? 'Misja showcase');
+    var metaRow = document.getElementById('briefing-meta-row');
+    if (metaRow) {
+      metaRow.style.display = '';
+      setText('briefing-difficulty', briefing.difficulty ?? '–');
+      setText('briefing-time', briefing.estimatedMinutes ? briefing.estimatedMinutes + ' min' : '–');
+    }
+    var objs = briefing.primaryObjectives ?? [];
+    var objSection = document.getElementById('briefing-objectives-section');
+    var objList    = document.getElementById('briefing-objectives');
+    if (objSection && objList && objs.length > 0) {
+      objSection.style.display = '';
+      objList.innerHTML = '';
+      objs.slice(0, 5).forEach(function (o) { objList.appendChild(makeEl('li', null, o)); });
+    }
+    var roles = briefing.recommendedRoles ?? [];
+    var roleSection = document.getElementById('briefing-roles-section');
+    var rolesDiv    = document.getElementById('briefing-roles');
+    if (roleSection && rolesDiv && roles.length > 0) {
+      roleSection.style.display = '';
+      rolesDiv.innerHTML = '';
+      roles.forEach(function (r) { rolesDiv.appendChild(makeEl('span', 'role-chip', r)); });
+    }
+  }
+
+  function applyQuickPlay(qp) {
+    var content = document.getElementById('quickplay-content');
+    setText('m-role', qp?.preferredRole ?? '–');
+    setText('m-role-sub', qp?.difficulty ?? 'ładowanie...');
+    if (!content) return;
+    content.innerHTML = '';
+    if (qp?.status !== 'ok') {
+      content.appendChild(makeEl('p', 'quickplay-loading', qp?.error ?? 'Brak danych quickplay.'));
+      return;
+    }
+    var box = makeEl('div', 'qp-scenario');
+    box.appendChild(makeEl('span', 'qp-label', 'Scenariusz'));
+    box.appendChild(makeEl('span', 'qp-value', qp.scenarioId ?? 'showcase-demo'));
+    if (qp.difficulty) { box.appendChild(makeEl('span', 'qp-label', 'Trudność')); box.appendChild(makeEl('span', 'qp-meta', qp.difficulty)); }
+    if (qp.incidentCount != null) { box.appendChild(makeEl('span', 'qp-label', 'Incydenty')); box.appendChild(makeEl('span', 'qp-meta', qp.incidentCount + ' aktywnych')); }
+    var roles = qp.recommendedRoles ?? [];
+    if (roles.length > 0) {
+      box.appendChild(makeEl('span', 'qp-label', 'Role'));
+      var chips = makeEl('div', 'qp-roles');
+      roles.forEach(function (r) { chips.appendChild(makeEl('span', 'qp-role-chip', r)); });
+      box.appendChild(chips);
+    }
+    content.appendChild(box);
+    setText('m-role', qp.preferredRole ?? (roles[0] ?? '–'));
+    setText('m-role-sub', qp.difficulty ?? '–');
+  }
+
+  function applyShowcase(showcase) {
+    var badge = document.getElementById('showcase-badge');
+    if (showcase?.status !== 'ok') {
+      if (badge) badge.textContent = 'błąd';
+      setText('showcase-title', showcase?.error ?? 'Brak showcase.');
+      return;
+    }
+    if (badge) badge.textContent = showcase.recommendedRole ?? 'showcase';
+    setText('showcase-title', showcase.title ? (showcase.missionId ? showcase.title + ' · ' + showcase.missionId : showcase.title) : (showcase.missionId ?? 'Showcase mission'));
+    var steps = showcase.steps ?? [];
+    var stepsSection = document.getElementById('showcase-steps-section');
+    var stepsList    = document.getElementById('showcase-steps');
+    if (stepsSection && stepsList && steps.length > 0) {
+      stepsSection.style.display = '';
+      stepsList.innerHTML = '';
+      steps.slice(0, 8).forEach(function (step) {
+        var li = makeEl('li', 'showcase-step', null);
+        li.textContent = step.title ?? step.description ?? step.type ?? JSON.stringify(step);
+        stepsList.appendChild(li);
+      });
+    }
+  }
+
+  async function loadDashboard() {
+    var dot = document.getElementById('api-status-dot');
+    var label = document.getElementById('api-status-label');
+    if (dot) dot.className = 'status-bar-dot loading';
+    try {
+      var r = await fetch('/api/user/dashboard', { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) {
+        if (dot) dot.className = 'status-bar-dot err';
+        if (label) label.textContent = 'Dashboard zwrócił HTTP ' + r.status;
+        return;
+      }
+      var d = await r.json();
+      applyApiStatus(d.api);
+      applyHome(d.home);
+      applyChapters(d.chapters);
+      applyMissionEntry(d.missionEntry);
+      applyBriefing(d.briefing);
+      applyQuickPlay(d.quickPlay);
+      applyShowcase(d.showcase);
+    } catch (e) {
+      if (dot) dot.className = 'status-bar-dot err';
+      if (label) label.textContent = 'Brak połączenia: ' + e.message;
+      setText('m-api', 'ERR');
+      setText('m-api-sub', e.message);
+    }
+  }
+
+  loadDashboard();
 })();
