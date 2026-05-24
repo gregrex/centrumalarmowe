@@ -69,16 +69,16 @@ if (-not [string]::IsNullOrWhiteSpace($apiBase)) {
   $ready = Invoke-RestMethod "$apiBase/health/ready" -TimeoutSec 5
   if (-not $ready.ok) { throw "Readiness check failed" }
 
-  # Create test session
-  $session = Invoke-RestMethod "$apiBase/api/sessions" -Method POST -TimeoutSec 10 `
-    -ContentType "application/json" -Body '{"hostId":"smoke-v27"}'
+  # Create demo session (V26 — POST /api/sessions/demo, no body)
+  $session = Invoke-RestMethod "$apiBase/api/sessions/demo" -Method POST -TimeoutSec 10
   $sid = $session.sessionId
   if ([string]::IsNullOrWhiteSpace($sid)) { throw "Session creation failed — no sessionId" }
 
-  # Test dispatch-action endpoint (assign)
+  # Test dispatch-action endpoint — V26 requires all required fields
   $payload = @{
+    sessionId = $sid; actorId = "smoke-player"; actorRole = "Dispatcher";
     unitId = "smoke-unit-01"; incidentId = "smoke-inc-01";
-    actionType = "assign"; correlationId = [Guid]::NewGuid().ToString()
+    actionType = "assign"; correlationId = [Guid]::NewGuid().ToString(); isBot = $false
   } | ConvertTo-Json
   try {
     $result = Invoke-RestMethod "$apiBase/api/sessions/$sid/dispatch-action" `

@@ -201,7 +201,8 @@ if (requireAuth)
         var isPublicPath =
             path.StartsWith("/health", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase);
+            path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase);
 
         var requiresAuthPath =
             path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||

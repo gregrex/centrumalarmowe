@@ -71,20 +71,18 @@ if [ -n "$API_BASE" ]; then
   READY=$(curl -sf "$API_BASE/health/ready")
   echo "$READY" | grep -q '"ok":true' && { echo "  [OK] /health/ready"; ((PASS++)); } || { echo "  [FAIL] /health/ready"; ((FAIL++)); }
 
-  # Create session
-  SESSION=$(curl -sf -X POST "$API_BASE/api/sessions" \
-    -H "Content-Type: application/json" \
-    -d '{"hostId":"smoke-v27"}')
+  # Create demo session
+  SESSION=$(curl -sf -X POST "$API_BASE/api/sessions/demo")
   SID=$(echo "$SESSION" | grep -o '"sessionId":"[^"]*"' | cut -d'"' -f4)
   if [ -n "$SID" ]; then
     echo "  [OK] Created session: $SID"
     ((PASS++))
 
-    # Dispatch action
+    # Dispatch action — V26 endpoint requires all required fields
     HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
       "$API_BASE/api/sessions/$SID/dispatch-action" \
       -H "Content-Type: application/json" \
-      -d "{\"unitId\":\"u01\",\"incidentId\":\"i01\",\"actionType\":\"assign\",\"correlationId\":\"smoke-$(date +%s)\"}")
+      -d "{\"sessionId\":\"$SID\",\"actorId\":\"smoke-player\",\"actorRole\":\"Dispatcher\",\"actionType\":\"assign\",\"unitId\":\"u01\",\"incidentId\":\"i01\",\"correlationId\":\"smoke-$(date +%s)\",\"isBot\":false}")
     if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "400" ] || [ "$HTTP_CODE" = "404" ]; then
       echo "  [OK] POST /dispatch-action → HTTP $HTTP_CODE"
       ((PASS++))
@@ -97,8 +95,8 @@ if [ -n "$API_BASE" ]; then
     ((FAIL++))
   fi
 
-  # Production HTTPS (if not localhost)
-  PROD_URL="https://centrumalarmowe.gbcom1.vps.ovh.net"
+  # Production HTTPS (sslip.io)
+  PROD_URL="https://centrumalarmowe.51-254-140-87.sslip.io"
   if curl -sf --max-time 5 "$PROD_URL/health/live" > /dev/null 2>&1; then
     echo "  [OK] Production HTTPS reachable: $PROD_URL"
     ((PASS++))

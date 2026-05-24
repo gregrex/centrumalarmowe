@@ -12,14 +12,16 @@ warn() { echo "  [WARN] $1"; ((WARN++)); }
 echo "=== Android Build Pre-check: 112 Centrum Alarmowe ==="
 echo ""
 
+PROD_HOST="centrumalarmowe.51-254-140-87.sslip.io"
+
 # 1. API URL in source
 echo "--- API URL ---"
 LOBBY="$ROOT/client-unity/Assets/Scripts/Runtime/Lobby/LobbyController.cs"
 if [ -f "$LOBBY" ]; then
-  if grep -q "centrumalarmowe.gbcom1.vps.ovh.net" "$LOBBY"; then
+  if grep -q "$PROD_HOST" "$LOBBY"; then
     ok "LobbyController._apiBaseUrl points to production"
   else
-    fail "LobbyController._apiBaseUrl NOT set to production URL"
+    fail "LobbyController._apiBaseUrl NOT set to production URL ($PROD_HOST)"
   fi
 else
   warn "LobbyController.cs not found at expected path"
@@ -28,10 +30,10 @@ fi
 # 2. ShowcaseController URL
 SHOWCASE="$ROOT/client-unity/Assets/Scripts/Runtime/Session/OperatorDispatcherShowcaseController.cs"
 if [ -f "$SHOWCASE" ]; then
-  if grep -q "centrumalarmowe.gbcom1.vps.ovh.net" "$SHOWCASE"; then
-    ok "ShowcaseController uses production URL"
+  if grep -q "$PROD_HOST" "$SHOWCASE"; then
+    ok "ShowcaseController uses production URL ($PROD_HOST)"
   else
-    warn "ShowcaseController may use non-production URL"
+    fail "ShowcaseController NOT using production URL ($PROD_HOST)"
   fi
 fi
 
