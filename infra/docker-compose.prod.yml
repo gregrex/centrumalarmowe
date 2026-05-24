@@ -1,0 +1,144 @@
+# =============================================================================
+# 112: Centrum Alarmowe — Standalone Production Compose
+# Uruchamiaj WYŁĄCZNIE ten plik w produkcji (samodzielny, nie wymaga base):
+#   cd /opt/alarm112/infra
+#   docker compose -p alarm112 -f docker-compose.prod.yml up -d
+#
+# UWAGA: Baza i Redis NIE są eksponowane na host (tylko sieć wewnętrzna Docker).
+# =============================================================================
+
+services:
+  api:
+    image: alarm112-api:prod
+    container_name: alarm112_api
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: src/Alarm112.Api/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__Main=Host=alarm112_db;Port=5432;Database=${POSTGRES_DB:-alarm112};Username=${POSTGRES_USER:-alarm112app};Password=${POSTGRES_PASSWORD}
+      - Redis__Connection=alarm112_redis:6379,password=${REDIS_PASSWORD}
+      - ContentBundles__DataRoot=/app/data
+      - Security__Jwt__SigningKey=${JWT_SIGNING_KEY}
+      - Security__RequireAuth=${REQUIRE_AUTH:-true}
+      - Cors__AllowedOrigins=https://${DOMAIN}
+      - AllowedHosts=${DOMAIN}
+    ports:
+      - "${API_PORT:-7580}:8080"
+    networks:
+      - alarm112_internal
+      - alarm112_external
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  admin:
+    image: alarm112-admin:prod
+    container_name: alarm112_admin
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: src/Alarm112.AdminWeb/Dockerfile
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - ApiBaseUrl=http://alarm112_api:8080
+      - AdminAuth__Username=${ADMIN_USERNAME}
+      - AdminAuth__Password=${ADMIN_PASSWORD}
+      - ApiAuth__Jwt__SigningKey=${JWT_SIGNING_KEY}
+      - ApiAuth__Jwt__Issuer=Alarm112.Api
+      - ApiAuth__Jwt__Audience=Alarm112.Client
+    ports:
+      - "${ADMIN_PORT:-7581}:8080"
+    networks:
+      - alarm112_internal
+      - alarm112_external
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  db:
+    image: postgres:16
+    container_name: alarm112_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-alarm112}
+      POSTGRES_USER: ${POSTGRES_USER:-alarm112app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # Brak sekcji ports — baza NIEDOSTEPNA spoza sieci Docker
+    networks:
+      - alarm112_internal
+    volumes:
+      - alarm112_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alarm112app} -d ${POSTGRES_DB:-alarm112}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  redis:
+    image: redis:7
+    container_name: alarm112_redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    # Brak sekcji ports — Redis NIEDOSTEPNY spoza sieci Docker
+    networks:
+      - alarm112_internal
+    volumes:
+      - alarm112_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  alarm112_db_data:
+    name: alarm112_db_data
+  alarm112_redis_data:
+    name: alarm112_redis_data
+
+networks:
+  alarm112_internal:
+    name: alarm112_internal
+    driver: bridge
+    internal: true
+  alarm112_external:
+    name: alarm112_external
+    driver: bridge
