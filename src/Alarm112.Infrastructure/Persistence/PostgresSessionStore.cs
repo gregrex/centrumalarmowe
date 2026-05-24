@@ -8,16 +8,14 @@ using Npgsql;
 namespace Alarm112.Infrastructure.Persistence;
 
 /// <summary>
-/// PostgreSQL-backed session store.
-/// Requires table: sessions (session_id TEXT PK, snapshot JSONB, updated_at TIMESTAMPTZ).
-/// See db/schema/001_init.sql for schema.
-/// Register via: builder.Services.AddSingleton&lt;ISessionStore&gt;(sp => new PostgresSessionStore(connStr, sp.GetRequiredService&lt;ILogger&lt;PostgresSessionStore&gt;&gt;()));
+/// PostgreSQL-backed session store using a dedicated <c>session_snapshots</c> table.
+/// The DDL <c>sessions</c> table stores game-session metadata — this store writes
+/// runtime JSON blobs to a separate table to avoid schema conflicts.
 /// </summary>
 public sealed class PostgresSessionStore : ISessionStore, IDisposable
 {
     private readonly NpgsqlDataSource _dataSource;
     private readonly ILogger<PostgresSessionStore> _logger;
-    // Local write-through cache: reduces DB round-trips for hot sessions
     private readonly ConcurrentDictionary<string, SessionSnapshotDto> _cache = new();
 
     private static readonly JsonSerializerOptions _json = new()
@@ -40,7 +38,7 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         try
         {
             using var cmd = _dataSource.CreateCommand(
-                "SELECT snapshot FROM sessions WHERE session_id = @id LIMIT 1");
+                "SELECT snapshot FROM session_snapshots WHERE session_id = @id LIMIT 1");
             cmd.Parameters.AddWithValue("id", sessionId);
             using var reader = cmd.ExecuteReader();
             if (reader.Read())
@@ -66,7 +64,7 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         try
         {
             using var cmd = _dataSource.CreateCommand(
-                "SELECT snapshot FROM sessions WHERE session_id = @id LIMIT 1");
+                "SELECT snapshot FROM session_snapshots WHERE session_id = @id LIMIT 1");
             cmd.Parameters.AddWithValue("id", sessionId);
             using var reader = cmd.ExecuteReader();
             if (reader.Read())
@@ -82,7 +80,6 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
             _logger.LogError(ex, "PostgresSessionStore.GetOrAdd: DB read failed for session {SessionId}", sessionId);
         }
 
-        // Not in DB — create via factory and persist
         var newSnapshot = factory(sessionId);
         Save(newSnapshot);
         return newSnapshot;
@@ -97,10 +94,10 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
             var json = JsonSerializer.Serialize(snapshot, _json);
             using var cmd = _dataSource.CreateCommand(
                 """
-                INSERT INTO sessions (session_id, snapshot, updated_at)
+                INSERT INTO session_snapshots (session_id, snapshot, updated_at)
                 VALUES (@id, @snap::jsonb, now())
                 ON CONFLICT (session_id) DO UPDATE
-                  SET snapshot = EXCLUDED.snapshot,
+                  SET snapshot   = EXCLUDED.snapshot,
                       updated_at = EXCLUDED.updated_at
                 """);
             cmd.Parameters.AddWithValue("id", snapshot.SessionId);
@@ -119,7 +116,7 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         {
             var ids = new List<string>();
             using var cmd = _dataSource.CreateCommand(
-                "SELECT session_id FROM sessions WHERE updated_at > now() - INTERVAL '2 hours'");
+                "SELECT session_id FROM session_snapshots WHERE updated_at > now() - INTERVAL '2 hours'");
             using var reader = cmd.ExecuteReader();
             while (reader.Read()) ids.Add(reader.GetString(0));
             return ids;
@@ -153,20 +150,21 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         {
             using var cmd = _dataSource.CreateCommand(
                 """
-                CREATE TABLE IF NOT EXISTS sessions (
+                CREATE TABLE IF NOT EXISTS session_snapshots (
                     session_id  TEXT PRIMARY KEY,
                     snapshot    JSONB NOT NULL,
                     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
                 );
-                CREATE INDEX IF NOT EXISTS idx_sessions_updated ON sessions(updated_at);
+                CREATE INDEX IF NOT EXISTS idx_session_snapshots_updated ON session_snapshots(updated_at);
                 """);
             cmd.ExecuteNonQuery();
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "PostgresSessionStore: could not ensure table exists (may already exist or no permissions)");
+            _logger.LogWarning(ex, "PostgresSessionStore: could not ensure session_snapshots table (may already exist)");
         }
     }
 
     public void Dispose() => _dataSource.Dispose();
 }
+
