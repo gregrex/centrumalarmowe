@@ -24,7 +24,7 @@ services:
       - Security__Jwt__SigningKey=${JWT_SIGNING_KEY}
       - Security__RequireAuth=${REQUIRE_AUTH:-true}
       - Cors__AllowedOrigins=https://${DOMAIN}
-      - AllowedHosts=${DOMAIN}
+      - AllowedHosts=${DOMAIN};localhost
     ports:
       - "${API_PORT:-7580}:8080"
     networks:
