@@ -23,6 +23,9 @@ WORKDIR /app
 COPY --from=build /app/out .
 # Copy content data bundles into the image
 COPY data/ /app/data/
+# Copy database schema migrations for DbUp to run at startup
+COPY db/schema/ /app/db/schema/
+COPY db/seeds/ /app/db/seeds/
 ENV ContentBundles__DataRoot=/app/data
 # Run as non-root
 USER appuser

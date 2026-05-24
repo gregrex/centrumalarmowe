@@ -76,11 +76,9 @@ curl http://localhost:5080/health/ready
 
 ## 4. Migracje i persistence
 
-- schematy SQL są w `db/schema/`
-- `docker-compose.yml` uruchamia teraz serwis `migrate`, który:
-  - czeka na zdrowego Postgresa,
-  - tworzy `schema_migrations`,
-  - aplikuje tylko nieuruchomione pliki SQL,
+- schematy SQL są w `db/schema/`, a dane początkowe w `db/seeds/`
+- API automatycznie aplikuje migracje schematu i seedowanie danych przy każdym starcie aplikacji przy użyciu biblioteki **DbUp**.
+- Nie jest wymagany osobny serwis `migrate` w Dockerze.
 - `PostgresSessionStore` nadal sam dba o tabelę `sessions`, jeśli jej nie ma.
 
 Ręczne uruchomienie migracji nadal jest dostępne:

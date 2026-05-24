@@ -1,0 +1,18 @@
+{
+  "missionId": "mission.showcase.master",
+  "name": "Wielkie Wydarzenie: Finał Pucharu",
+  "description": "Zarządzanie bezpieczeństwem podczas finału pucharu. Tysiące kibiców, zablokowane drogi i wysoka presja czasowa.",
+  "difficulty": "Hard",
+  "recommendedRoles": ["Operator", "Dispatcher", "Coordinator", "CrisisOfficer"],
+  "timeline": [
+    { "atSeconds": 0, "event": "briefing_start", "label": "Briefing przedmeczowy" },
+    { "atSeconds": 15, "event": "incident.medical.fainting", "label": "Zasłabnięcie w sektorze B" },
+    { "atSeconds": 45, "event": "incident.police.brawl", "label": "Bójka pod stadionem" },
+    { "atSeconds": 90, "event": "incident.fire.pyro", "label": "Użycie pirotechniki - pożar śmietnika" },
+    { "atSeconds": 150, "event": "route.blocked.main_ave", "label": "Blokada Alei Głównej" },
+    { "atSeconds": 200, "event": "incident.medical.crush", "label": "Napór tłumu - ranni" },
+    { "atSeconds": 300, "event": "shared_action.lockdown", "label": "AKCJA: Blokada strefy zero" },
+    { "atSeconds": 450, "event": "mission.evacuation_started", "label": "Ewakuacja sektorów" },
+    { "atSeconds": 600, "event": "mission.complete.gate", "label": "Zakończenie operacji" }
+  ]
+}

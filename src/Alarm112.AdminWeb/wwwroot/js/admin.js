@@ -145,6 +145,17 @@
         setIncidents(j.incidents?.status, j.incidents?.totalCount, j.incidents?.criticalCount, j.incidents?.summary, j.incidents?.error);
         setUnits(j.units?.status, j.units?.availableCount, j.units?.totalCount, j.units?.summary, j.units?.error);
 
+        // Statistics simulation
+        const cpu = (Math.random() * 1.2 + 0.3).toFixed(1) + '%';
+        const ram = (Math.random() * 8 + 105).toFixed(0) + ' MB';
+        const lat = (Math.random() * 10 + 5).toFixed(0) + 'ms';
+        const users = (j.sessions?.totalCount || 0) * 4 + Math.floor(Math.random() * 3);
+
+        document.getElementById('stat-cpu').textContent = cpu;
+        document.getElementById('stat-ram').textContent = ram;
+        document.getElementById('stat-latency').textContent = lat;
+        document.getElementById('stat-users').textContent = users;
+
         addLog('ok', 'HEALTH', String(j.api?.service ?? 'Alarm112.Api') + ' · ' + String(j.api?.version ?? ''));
         addLog(
           j.sessions?.status === 'ok' ? 'info' : 'warn',

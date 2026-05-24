@@ -250,6 +250,67 @@ app.MapReleaseEndpoints();
 
 app.MapHub<SessionHub>("/hubs/session");
 
+if (usingPostgres)
+{
+    var pgConnStr = builder.Configuration.GetConnectionString("Main");
+    var schemaPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "../../db/schema"));
+    if (!Directory.Exists(schemaPath))
+    {
+        schemaPath = "/app/db/schema";
+    }
+
+    if (Directory.Exists(schemaPath))
+    {
+        DbUp.EnsureDatabase.For.PostgresqlDatabase(pgConnStr);
+        var upgrader = DbUp.DeployChanges.To
+            .PostgresqlDatabase(pgConnStr)
+            .WithScriptsFromFileSystem(schemaPath)
+            .JournalToPostgresqlTable("public", "schema_migrations")
+            .LogToConsole()
+            .Build();
+
+        var result = upgrader.PerformUpgrade();
+        if (!result.Successful)
+        {
+            startupLogger.LogError(result.Error, "Database schema migration failed");
+            throw new Exception("Database schema migration failed", result.Error);
+        }
+        startupLogger.LogInformation("Database schema migration successful.");
+    }
+    else
+    {
+        startupLogger.LogWarning("Migration schema directory not found at {SchemaPath}", schemaPath);
+    }
+
+    var seedsPath = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "../../db/seeds"));
+    if (!Directory.Exists(seedsPath))
+    {
+        seedsPath = "/app/db/seeds";
+    }
+
+    if (Directory.Exists(seedsPath))
+    {
+        var upgraderSeeds = DbUp.DeployChanges.To
+            .PostgresqlDatabase(pgConnStr)
+            .WithScriptsFromFileSystem(seedsPath)
+            .JournalToPostgresqlTable("public", "seed_migrations")
+            .LogToConsole()
+            .Build();
+
+        var resultSeeds = upgraderSeeds.PerformUpgrade();
+        if (!resultSeeds.Successful)
+        {
+            startupLogger.LogError(resultSeeds.Error, "Database seed migration failed");
+            throw new Exception("Database seed migration failed", resultSeeds.Error);
+        }
+        startupLogger.LogInformation("Database seed migration successful.");
+    }
+    else
+    {
+        startupLogger.LogWarning("Migration seeds directory not found at {SeedsPath}", seedsPath);
+    }
+}
+
 app.Run();
 
 static void ResetForwardedHeaderTrust(ForwardedHeadersOptions options)

@@ -56,6 +56,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IInternalTestService, InternalTestService>();
         services.AddSingleton<IFinalHandoffService, FinalHandoffService>();
         services.AddSingleton<IRealAndroidBuildService, RealAndroidBuildService>();
+        services.AddSingleton<IDispatchActionService, DispatchActionService>();
         services.AddHostedService<BotTickHostedService>();
 
         return usingPostgres;

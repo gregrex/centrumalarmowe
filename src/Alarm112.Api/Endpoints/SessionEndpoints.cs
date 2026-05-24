@@ -14,6 +14,21 @@ public static class SessionEndpoints
 
     public static WebApplication MapSessionEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/sessions",
+            async (ISessionService sessionService, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default) =>
+            {
+                var result = await sessionService.GetActiveSessionsAsync(page, pageSize, cancellationToken);
+                // The tests expect a list of IDs in 'items'
+                return Results.Ok(new
+                {
+                    result.Page,
+                    result.PageSize,
+                    result.TotalCount,
+                    result.TotalPages,
+                    Items = result.Items.Select(s => s.SessionId).ToList()
+                });
+            });
+
         app.MapPost("/api/sessions/demo",
             async (ISessionService sessionService, CancellationToken cancellationToken) =>
             {
@@ -154,29 +169,62 @@ public static class SessionEndpoints
             async (string sessionId, IQuickPlayService qp, CancellationToken cancellationToken) =>
                 Results.Ok(await qp.GetReportAsync(sessionId, cancellationToken)));
 
-        // List all active sessions with pagination (admin/debug use)
-        app.MapGet("/api/sessions",
-            (ISessionStore store, int page = 1, int pageSize = 20) =>
+        // ── V26: Operator + Dispatcher action flow ────────────────────────────
+        app.MapPost("/api/sessions/{sessionId}/dispatch-action",
+            async (string sessionId, DispatchActionDto? action, IDispatchActionService dispatchSvc,
+                   IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
-                if (page < 1) page = 1;
-                pageSize = Math.Clamp(pageSize, 1, 100);
+                if (action is null)
+                    return Results.Problem(
+                        title: "Request body is required.",
+                        detail: "Provide a valid DispatchActionDto JSON body.",
+                        statusCode: StatusCodes.Status400BadRequest);
 
-                var allIds = store.GetActiveSessionIds();
-                var totalCount = allIds.Count;
-                var items = allIds
-                    .Skip((page - 1) * pageSize)
-                    .Take(pageSize)
-                    .ToList();
+                if (!IsValidSessionId(sessionId))
+                    return InvalidSessionIdResult();
 
-                return Results.Ok(new
+                var validationResults = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+                var ctx = new System.ComponentModel.DataAnnotations.ValidationContext(action);
+                if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(action, ctx, validationResults, true))
                 {
-                    page,
-                    pageSize,
-                    totalCount,
-                    totalPages = (int)Math.Ceiling(totalCount / (double)pageSize),
-                    items
-                });
-            });
+                    var errors = validationResults
+                        .GroupBy(v => v.MemberNames.FirstOrDefault() ?? "general")
+                        .ToDictionary(g => g.Key, g => g.Select(v => v.ErrorMessage ?? "Invalid value.").ToArray());
+                    return Results.ValidationProblem(errors);
+                }
+
+                if (!string.Equals(action.SessionId, sessionId, StringComparison.Ordinal))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["sessionId"] = ["SessionId in body must match the route sessionId."]
+                    });
+                }
+
+                var result = await dispatchSvc.ExecuteAsync(sessionId, action, cancellationToken);
+
+                if (!result.Duplicate)
+                {
+                    var envelope = new RealtimeEnvelopeDto(
+                        Guid.NewGuid().ToString("N"), sessionId, "session.dispatch-action.result",
+                        DateTimeOffset.UtcNow, action.ActorRole, action.ActionType, "1.0",
+                        new
+                        {
+                            sessionId,
+                            action.UnitId,
+                            action.IncidentId,
+                            result.ResultCode,
+                            result.OutcomeMessage,
+                            result.CooldownSeconds,
+                            result.Accepted
+                        });
+                    await hub.Clients.Group(sessionId).SendAsync("session.envelope", envelope, cancellationToken);
+                }
+
+                return result.Accepted
+                    ? Results.Ok(result)
+                    : Results.BadRequest(result);
+            }).RequireRateLimiting("fixed");
 
         return app;
     }

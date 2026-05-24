@@ -7,8 +7,10 @@
   <meta name="description" content="Dashboard gracza — quickplay, briefing misji i showcase flow na żywych danych API." />
   <link rel="stylesheet" href="/css/site.css" />
   <link rel="stylesheet" href="/css/user-dashboard.css" />
+  <link rel="stylesheet" href="/css/radar.css" />
 </head>
 <body class="site-body">
+  <div class="hud-scanline"></div>
   <header class="site-header">
     <a class="brand" href="/">
       <span class="brand-badge">112</span>
@@ -28,6 +30,15 @@
 
     <!-- HERO -->
     <section class="app-hero">
+      <div class="radar-container" style="float: right; margin-left: 24px; margin-top: 20px;">
+        <div class="radar-sweep"></div>
+        <div class="radar-ring"></div>
+        <div class="radar-ring"></div>
+        <div class="radar-ring"></div>
+        <div class="radar-dot" style="top: 30%; left: 40%;"></div>
+        <div class="radar-dot" style="top: 70%; left: 80%;"></div>
+        <div class="radar-dot" style="top: 50%; left: 20%;"></div>
+      </div>
       <div>
         <p class="eyebrow">Dashboard gracza · demo</p>
         <h1>Centrum Alarmowe — gotowe do gry.</h1>
@@ -200,6 +211,10 @@
             <a class="launch-btn" href="{{apiBase}}/api/showcase-mission/demo" target="_blank" rel="noreferrer">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               Showcase API
+            </a>
+            <a class="launch-btn" style="border-color: var(--accent); color: var(--accent);" href="{{apiBase}}/api/mission-runtime/demo" target="_blank" rel="noreferrer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Master Scenario (Finał)
             </a>
             <a class="launch-btn" href="{{apiBase}}/swagger" target="_blank" rel="noreferrer">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>

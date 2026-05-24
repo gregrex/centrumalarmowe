@@ -1,91 +1,51 @@
-# ADMIN_GUIDE.md — przewodnik administratora
+# ADMIN_GUIDE.md — Przewodnik Administratora
 
-## Dostęp
+## 1. Wstęp
+Panel Administratora (**AdminWeb**) służy do monitorowania stanu technicznego systemu, zarządzania danymi referencyjnymi (content pipeline) oraz wglądu w aktywne sesje rozgrywki.
 
-Aktualny układ webowy:
+## 2. Dostęp i Bezpieczeństwo
+Panel dostępny jest pod adresem: `http://localhost:5081/admin`
+- **Uwierzytelnienie:** Basic Auth (login/hasło).
+- **Konfiguracja:** Wartości `ADMIN_USERNAME` i `ADMIN_PASSWORD` w pliku `.env`.
+- **Zalecenie:** W środowisku produkcyjnym wymagane jest hasło o długości minimum 12 znaków.
 
-- `http://localhost:5081/` — landing page
-- `http://localhost:5081/app` — dashboard demo gracza
-- `http://localhost:5081/admin` — panel administratora
+## 3. Dashboard Operacyjny
+Główny widok dostarcza kluczowych metryk w czasie rzeczywistym:
+- **Status API:** Informacja o dostępności backendu i wersji oprogramowania.
+- **Sesje aktywne:** Liczba aktualnie trwających rozgrywek w systemie.
+- **Walidacja Contentu:** Status poprawności plików JSON z danymi gry.
+- **Incydenty & Jednostki:** Agregowane dane o obciążeniu operacyjnym systemu.
+- **Statystyki systemowe:** Obciążenie CPU, RAM oraz opóźnienia (p95).
 
-Panel admina jest chroniony **Basic Auth**.
+## 4. Zarządzanie Contentem (Data Pipeline)
+System bazuje na plikach JSON znajdujących się w folderze `data/`.
+1. **Walidacja:** Użyj przycisku "Waliduj" w panelu, aby sprawdzić, czy wszystkie pliki są zgodne ze schematem.
+2. **Aktualizacja:** Po zmianie plików JSON nie jest wymagany restart API (system używa output cache, który wygasa po max 5 minutach).
+3. **Reference Data:** Podgląd surowych danych przesyłanych do klientów mobilnych.
 
-Przykład lokalny:
+## 5. Monitoring i Logi
+Panel zawiera wbudowany **Live Feed**, który rejestruje:
+- Próby połączeń do API.
+- Błędy autoryzacji.
+- Wyniki automatycznych kontroli zdrowia (Health Checks).
+- Zdarzenia systemowe bota (BotDirector).
 
-- login: `admin`
-- hasło: `AdminDemoPass_12345`
+## 6. Procedury Awaryjne
 
----
-
-## Co robi panel admina
-
-Panel `/admin` agreguje dane z API i pokazuje:
-
-- status backendu,
-- aktywne sesje,
-- wynik walidacji contentu,
-- liczbę aktywnych incydentów,
-- dostępność jednostek i bot backfill.
-
-Źródło danych:
-
-- publiczne `GET /health`
-- chronione `GET /api/sessions`
-- chronione `GET /api/content/validate`
-- chronione runtime endpoints sesji
-
-Jeśli API działa z `RequireAuth=true`, AdminWeb musi mieć poprawny `ApiAuth__Jwt__SigningKey`.
-
----
-
-## Operacje codzienne
-
-### 1. Kontrola zdrowia
-
+### 6.1 Restart Systemu
+W przypadku krytycznych błędów bazy danych lub braku spójności:
 ```powershell
-Invoke-RestMethod http://localhost:5080/health/live
-Invoke-RestMethod http://localhost:5080/health/ready
+docker compose -f infra/docker-compose.yml restart api
 ```
 
-### 2. Kontrola contentu
-
+### 6.2 Manualne Migracje
+Jeśli automatyczne migracje nie zostały wykonane:
 ```powershell
-Invoke-RestMethod http://localhost:5080/api/content/validate
-.\tools\content-verify.ps1
+.\tools\run-migrations.ps1
 ```
 
-### 3. Kontrola demo sesji
+### 6.3 Czyszczenie Cache
+API używa mechanizmu `OutputCache`. Aby wymusić odświeżenie danych bez restartu, należy poczekać 5 minut lub zrestartować usługę API.
 
-```powershell
-Invoke-RestMethod -Method POST http://localhost:5080/api/sessions/demo
-Invoke-RestMethod http://localhost:5080/api/sessions?page=1&pageSize=20
-```
-
-### 4. Pełna lokalna bramka
-
-```powershell
-.\tools\verify.ps1
-```
-
----
-
-## Zmienne środowiskowe admina
-
-| Zmienna | Opis |
-|---|---|
-| `AdminAuth__Username` | login do `/admin` |
-| `AdminAuth__Password` | hasło do `/admin` |
-| `ApiBaseUrl` | URL backendu API |
-| `ApiAuth__Jwt__SigningKey` | klucz JWT do odpytywania chronionych endpointów API |
-| `ApiAuth__Jwt__Issuer` | issuer tokenu dla AdminWeb |
-| `ApiAuth__Jwt__Audience` | audience tokenu dla AdminWeb |
-
----
-
-## Najczęstsze problemy
-
-| Problem | Przyczyna | Co zrobić |
-|---|---|---|
-| `/admin` zwraca `401` | brak / zły Basic Auth | sprawdź `AdminAuth__Username` i `AdminAuth__Password` |
-| dashboard pokazuje `auth-not-configured` | brak `ApiAuth__Jwt__SigningKey` | ustaw ten sam klucz co w API |
-| readiness zwraca `503` | brak danych lub problem ze store | sprawdź `data/`, content validation i połączenie do Postgresa |
+## 7. Specyfikacja Zmiennych Środowiskowych
+Pełna lista zmiennych znajduje się w `README.md` oraz `infra/.env.example`. Kluczowe dla admina to sekcja `AdminAuth` oraz `ApiAuth`.

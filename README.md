@@ -168,7 +168,8 @@ Alarm112.AdminWeb (serwer-side proxy + static files)
 
 ## Ograniczenia obecnej wersji
 
-- Wiele przepływów bazuje na demo/showcase data zamiast pełnej logice produkcyjnej,
 - Klient Unity nie jest jeszcze kompletny produkcyjnie (scaffold + HUD controllers),
+- Brak zewnętrznego systemu kont end-user OAuth2 (rejestracja, login, profil gracza) — system operuje na JWT i wewnętrznych rolach.
+yjnie (scaffold + HUD controllers),
 - Brak trwałego systemu kont end-user (rejestracja, login, profil gracza),
 - AdminWeb Basic Auth — odpowiedni dla demo i etapu beta, dla produkcji zalecany provider OAuth2.

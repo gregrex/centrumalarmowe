@@ -21,7 +21,7 @@
 - [ ] Redis — AOF lub RDB persistence włączone, backup
 - [ ] Health checks — `GET /health/live` i `GET /health/ready` dostępne z load balancera
 - [ ] Restart policies — `restart: unless-stopped` lub `always` na wszystkich serwisach
-- [ ] Migracje DB — serwis `migrate` uruchamia się przed API i kończy sukcesem
+- [x] Migracje DB — API automatycznie aplikuje migracje schematu i seedowanie przy starcie (DbUp)
 - [ ] Zasoby — CPU i memory limits skonfigurowane w docker-compose
 
 ### Monitoring i logowanie

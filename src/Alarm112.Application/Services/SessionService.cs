@@ -34,6 +34,31 @@ public sealed class SessionService : ISessionService
         return Task.FromResult(snapshot);
     }
 
+    public Task<PaginatedListDto<SessionSnapshotDto>> GetActiveSessionsAsync(int page, int pageSize, CancellationToken cancellationToken)
+    {
+        if (page < 1) page = 1;
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var ids = _store.GetActiveSessionIds();
+        var totalCount = ids.Count;
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        var items = ids
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(id => _store.TryGet(id))
+            .Where(s => s != null)
+            .Cast<SessionSnapshotDto>()
+            .ToList();
+
+        return Task.FromResult(new PaginatedListDto<SessionSnapshotDto>(
+            page,
+            pageSize,
+            totalCount,
+            totalPages,
+            items));
+    }
+
     public async Task<SessionActionResultDto> ApplyActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

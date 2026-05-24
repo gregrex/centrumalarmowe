@@ -1,64 +1,46 @@
-# USER_GUIDE.md — przewodnik użytkownika / demo
+# USER_GUIDE.md — Przewodnik Użytkownika / Demo
 
-## Gdzie wejść
+## 1. Wstęp
+**112: Centrum Alarmowe** to innowacyjna gra mobilna typu co-op, w której gracze wcielają się w role pracowników centrum powiadamiania ratunkowego. System zarządza incydentami w czasie rzeczywistym, wymagając ścisłej współpracy między operatorami, dyspozytorami i koordynatorami.
 
-Aktualny publiczny surface produktu:
+## 2. Dostęp do Demo
+Publiczny interfejs demonstracyjny dostępny jest pod adresem:
+- **Landing Page:** `http://localhost:5081/`
+- **Dashboard Gracza:** `http://localhost:5081/app`
 
-- `http://localhost:5081/` — landing page
-- `http://localhost:5081/app` — dashboard demo gracza
+### 2.1 Dashboard Gracza (`/app`)
+To centrum dowodzenia dla demo. Pozwala na:
+- Podgląd stanu połączenia z API.
+- Przegląd dostępnych kampanii i misji.
+- Odczytanie briefingu misji (cele, trudność, rekomendowane role).
+- Symulację startu rozgrywki przez system "Quickplay".
 
-Dashboard `/app` prezentuje player-facing dane z API:
+## 3. Procesy Biznesowe (Gameplay Flow)
 
-- home hub,
-- kampanię i mission entry,
-- mission briefing,
-- quickplay bootstrap,
-- showcase mission.
+### 3.1 Przyjęcie zgłoszenia (Call Operator)
+1. System generuje nowy incydent (np. "Wypadek drogowy").
+2. Operator odbiera połączenie, kategoryzuje zdarzenie i określa priorytet.
+3. Incydent trafia na tablicę oczekujących.
 
----
+### 3.2 Dysponowanie jednostek (Dispatcher)
+1. Dyspozytor widzi listę oczekujących incydentów na mapie miasta.
+2. Wybiera najbliższą dostępną jednostkę (Policja, Straż, Pogotowie).
+3. Wysyła jednostkę na miejsce zdarzenia (status `dispatched`).
 
-## Konto demo / dostęp demo
+### 3.3 Zarządzanie operacyjne (Coordinator)
+1. Monitoruje czas dotarcia jednostek i statusy wszystkich akcji.
+2. W przypadku komplikacji zarządza wsparciem lub eskaluje incydent.
+3. Dba o optymalne wykorzystanie zasobów w całym mieście.
 
-Repo nie ma jeszcze trwałego systemu kont końcowego użytkownika.
+### 3.4 Zamknięcie incydentu (Resolution)
+1. Po wykonaniu zadania jednostka zgłasza zakończenie działań.
+2. System oznacza incydent jako `resolved`.
+3. Jednostka wraca do bazy lub staje się dostępna (`available`).
 
-W trybie `Development` demo access do API uzyskasz przez dev token:
+## 4. Rola AI (BotDirector)
+Jeśli w sesji brakuje ludzkich graczy na kluczowych stanowiskach, system automatycznie aktywuje **BotDirector**. Boty przejmują obowiązki nieobsadzonych ról, zapewniając ciągłość rozgrywki (np. automatyczne dysponowanie jednostek do niskopriorytetowych zdarzeń).
 
-```powershell
-$body = @{ subject = "demo-player"; role = "Dispatcher" } | ConvertTo-Json
-Invoke-RestMethod -Method POST http://localhost:5080/auth/dev-token -ContentType "application/json" -Body $body
-```
-
-Przykładowa rola demo:
-
-- `Dispatcher`
-
-Dostęp do dashboardu `/app` nie wymaga logowania; to publiczny widok demonstracyjny.
-
----
-
-## Co zobaczysz na `/app`
-
-1. Stan API i store.
-2. Liczbę kart home huba i skrót bieżącej zmiany.
-3. Rozdziały kampanii i liczbę węzłów misji.
-4. Mission entry z rolą rekomendowaną.
-5. Mission briefing z celami.
-6. Showcase mission z krokami demo.
-
----
-
-## Jak pokazać demo klientowi
-
-1. Uruchom API.
-2. Uruchom AdminWeb.
-3. Otwórz `/`.
-4. Przejdź do `/app`.
-5. Pokaż `/admin` jako panel operacyjny zaplecza.
-
----
-
-## Ograniczenia
-
-- To nadal jest dashboard demo, nie pełny portal użytkownika.
-- Dane pochodzą z flow showcase/content bundles.
-- Pełny login/rejestracja użytkownika końcowego nie są jeszcze zaimplementowane.
+## 5. Rozwiązywanie problemów
+- **Brak połączenia:** Upewnij się, że backend API (`Alarm112.Api`) jest uruchomiony.
+- **Brak danych:** Sprawdź, czy baza danych została zmigrowana (system robi to automatycznie przy starcie, jeśli ma dostęp do Postgresa).
+- **Wolne działanie:** Sprawdź statusy w panelu admina (`/admin`).
