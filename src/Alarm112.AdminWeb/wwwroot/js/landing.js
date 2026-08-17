@@ -1,6 +1,15 @@
 (function () {
   'use strict';
 
+  var i18n = window.Alarm112I18n;
+  var t = i18n ? i18n.t : function (key) { return key; };
+
+  function applyRoleLabels() {
+    document.querySelectorAll('[data-role-label]').forEach(function (el) {
+      if (i18n) el.textContent = i18n.translateRole(el.getAttribute('data-role-label'));
+    });
+  }
+
   // Mobile menu toggle
   var menuBtn = document.getElementById('mobile-menu-btn');
   var nav = document.querySelector('.site-nav');
@@ -18,11 +27,13 @@
   // Contact form
   var form = document.getElementById('contact-form');
   var statusEl = document.getElementById('contact-status');
+  applyRoleLabels();
+  window.addEventListener('alarm112:language-changed', applyRoleLabels);
   if (!form || !statusEl) return;
 
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
-    statusEl.textContent = 'Wysyłanie...';
+    statusEl.textContent = t('landing.form.sending');
     statusEl.className = 'form-status';
 
     var payload = {
@@ -42,16 +53,16 @@
 
       var data = await response.json();
       if (response.ok) {
-        statusEl.textContent = data.message || 'Dziękujemy. Odpiszemy wkrótce.';
+        statusEl.textContent = t('landing.form.success');
         statusEl.className = 'form-status ok';
         form.reset();
       } else {
-        var msg = data.errors?.general?.[0] || data.title || 'Nie udało się wysłać zapytania.';
+        var msg = data.errors?.general?.[0] || data.title || t('landing.form.failed');
         statusEl.textContent = msg;
         statusEl.className = 'form-status err';
       }
     } catch (error) {
-      statusEl.textContent = 'Nie udało się połączyć. Spróbuj ponownie.';
+      statusEl.textContent = t('landing.form.connectionFailed');
       statusEl.className = 'form-status err';
     }
   });

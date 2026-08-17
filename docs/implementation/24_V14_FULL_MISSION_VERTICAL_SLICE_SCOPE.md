@@ -46,7 +46,7 @@ Ta wersja ma być dalej łatwa do budowy przez agenta, dlatego:
 - objective tracker API,
 - mission script API,
 - mission complete gate API,
-- Unity controllers dla runtime HUD,
+- Stride controllers dla runtime HUD,
 - objective tracker i event feed,
 - kontrolery gate/report transition,
 - dane contentowe dla jednej pełnej misji,

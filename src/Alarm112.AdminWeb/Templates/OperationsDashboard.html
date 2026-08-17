@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>112: Centrum Alarmowe — Stanowisko operacyjne</title>
+  <meta name="description" content="Pełnoekranowy panel dyspozytorski 112." />
+  <link rel="stylesheet" href="/css/operations-dashboard.css" />
+</head>
+<body class="ops-body">
+  <header class="ops-topbar">
+    <a class="ops-brand" href="/app" aria-label="Przejdź do dashboardu gracza"><strong>112</strong><span>CENTRUM ALARMOWE</span></a>
+    <div class="ops-title"><b>DYŻUR AKTYWNY</b><span id="city-label">MIASTO: ŁADOWANIE</span></div>
+    <div class="ops-system"><span class="live-dot"></span><span id="system-status">SIEĆ: ŁĄCZENIE</span><span id="clock-label">--:--</span></div>
+    <button class="top-action" id="open-settings" type="button">USTAWIENIA</button>
+    <button class="top-action" id="toggle-fullscreen" type="button">PEŁNY EKRAN</button>
+  </header>
+
+  <main class="ops-layout">
+    <aside class="ops-panel incident-panel" aria-label="Kolejka zgłoszeń">
+      <div class="panel-heading"><div><span>KOLEJKA ZGŁOSZEŃ</span><small id="incident-count">0 AKTYWNYCH</small></div><b class="priority-badge">01 PILNE</b></div>
+      <div class="incident-list" id="incident-list"></div>
+      <p class="panel-hint">Wybierz zgłoszenie, aby zmienić cel dyspozycji.</p>
+    </aside>
+
+    <section class="map-stage" aria-label="Mapa operacyjna miasta">
+      <div class="map-background"></div>
+      <div class="map-shade"></div>
+      <div class="map-heading">MAPA OPERACYJNA <span>• WARSTWY: RUCH / RYZYKO / JEDNOSTKI</span></div>
+      <div class="map-legend"><span class="legend incident"></span>ZGŁ. <span class="legend medical"></span>MED <span class="legend fire"></span>STRAŻ <span class="legend police"></span>POL.</div>
+      <svg class="routes" id="routes" aria-hidden="true"></svg>
+      <div id="map-markers"></div>
+      <div class="selection-card" id="selection-card"><b>WYBIERZ ZGŁOSZENIE</b><span>Pozycje jednostek są symulowane.</span></div>
+    </section>
+
+    <aside class="ops-panel units-panel" aria-label="Jednostki pomocnicze">
+      <div class="panel-heading"><div><span>JEDNOSTKI</span><small id="unit-count">0 W DRODZE</small></div><b class="online-badge">AI ONLINE</b></div>
+      <div class="unit-list" id="unit-list"></div>
+      <p class="panel-hint">Kolor jednostki odpowiada jej znacznikowi na mapie.</p>
+    </aside>
+
+    <section class="decision-bar" aria-label="Akcje dla wybranego zgłoszenia">
+      <div class="decision-context"><b id="selected-id">ZGŁ. --</b><span id="selected-summary">Wybierz zgłoszenie z kolejki.</span></div>
+      <div class="decision-actions">
+        <button class="dispatch-button medical" type="button" data-action="MEDYCY">MEDYCY</button>
+        <button class="dispatch-button fire" type="button" data-action="STRAŻ">STRAŻ</button>
+        <button class="dispatch-button police" type="button" data-action="POLICJA">POLICJA</button>
+        <button class="dispatch-button escalate" type="button" data-action="ESKALUJ">ESKALUJ</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" class="settings-card">
+      <div class="settings-header"><div><p>STANOWISKO DYSPOTORA</p><h1 id="settings-title">Ustawienia widoku</h1></div><button class="dialog-close" value="cancel" aria-label="Zamknij ustawienia">×</button></div>
+      <label class="setting-row">WIELKOŚĆ FONTÓW <output id="font-output">100%</output><input id="font-scale" type="range" min="80" max="150" step="5" value="100" /></label>
+      <label class="setting-row">GĘSTOŚĆ PANELI <output id="density-output">100%</output><input id="density-scale" type="range" min="80" max="125" step="5" value="100" /></label>
+      <div class="setting-row screen-row"><span>TRYB EKRANU</span><button id="dialog-fullscreen" class="dialog-screen" type="button">PRZEŁĄCZ PEŁNY EKRAN</button></div>
+      <p class="settings-note">Ustawienia są przechowywane lokalnie w przeglądarce tego stanowiska.</p>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/js/operations-dashboard.js"></script>
+</body>
+</html>

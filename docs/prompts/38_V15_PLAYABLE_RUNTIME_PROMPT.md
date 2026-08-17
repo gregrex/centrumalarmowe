@@ -1,4 +1,4 @@
-ROLE: Senior Unity/.NET Gameplay Architect + Mission Runtime Designer + UX Systems Designer.
+ROLE: Senior Stride/.NET Gameplay Architect + Mission Runtime Designer + UX Systems Designer.
 
 CEL:
 Na podstawie dokumentacji v15 zbuduj pierwszy naprawdę grywalny runtime map flow jednej misji.

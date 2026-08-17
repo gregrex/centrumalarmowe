@@ -9,7 +9,7 @@
 - timeline demo exists,
 - dispatch endpoint contract exists,
 - timeline endpoint contract exists,
-- Unity has controllers for city map, units, incident card and timeline,
+- Stride has controllers for city map, units, incident card and timeline,
 - V6 smoke scripts pass,
 - docs cover readability, graphics, gameplay and bot fallback.
 

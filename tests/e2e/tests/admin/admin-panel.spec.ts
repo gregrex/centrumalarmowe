@@ -36,8 +36,8 @@ test.describe('AdminWeb dashboard', () => {
   });
 
   test('Landing page exposes CTA to user dashboard', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByText('Zobacz dashboard uzytkownika')).toBeVisible();
+    await page.goto('/?lang=en');
+    await expect(page.getByText('Open demo')).toBeVisible();
   });
 
   test('User dashboard returns 200', async ({ page }) => {
@@ -46,8 +46,18 @@ test.describe('AdminWeb dashboard', () => {
   });
 
   test('User dashboard has player-facing hero copy', async ({ page }) => {
-    await page.goto('/app');
-    await expect(page.getByText('Od home huba do quickplay w jednym widoku.')).toBeVisible();
+    await page.goto('/app?lang=en');
+    await expect(page.getByText('ready to play', { exact: false })).toBeVisible();
+  });
+
+  test('Landing page switches to German', async ({ page }) => {
+    await page.goto('/?lang=de');
+    await expect(page.getByText('Demo öffnen')).toBeVisible();
+  });
+
+  test('Unsupported EU locale falls back to English', async ({ page }) => {
+    await page.goto('/?lang=it');
+    await expect(page.getByText('Open demo')).toBeVisible();
   });
 
   test.describe('Protected admin dashboard', () => {

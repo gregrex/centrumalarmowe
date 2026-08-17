@@ -18,11 +18,6 @@ $required = @(
   "src/Alarm112.Contracts/DemoMissionPolishDto.cs",
   "src/Alarm112.Application/Interfaces/IRuntimePolishService.cs",
   "src/Alarm112.Application/Services/RuntimePolishService.cs",
-  "client-unity/Assets/Scripts/Runtime/Map/LiveRouteRendererController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/RoundTimerController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/ChainEscalationController.cs",
-  "client-unity/Assets/Scripts/Runtime/UI/ObjectiveTransitionHudController.cs",
-  "client-unity/Assets/Scripts/Runtime/Art/DemoMissionPolishController.cs"
 )
 foreach ($item in $required) { if (-not (Test-Path (Join-Path $Root $item))) { throw "Missing required file: $item" } }
 $program = Get-Content (Join-Path $Root "src/Alarm112.Api/Program.cs") -Raw

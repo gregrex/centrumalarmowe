@@ -50,13 +50,13 @@ Alarm112.AdminWeb      → panel admina (Blazor)
 
 Zależności idą jednostronnie: Api → Application → Domain. Contracts to osobna warstwa współdzielona przez wszystkich.
 
-### Klient (Unity 2D, mobile portrait)
-`client-unity/Assets/Scripts/Runtime/` — podkatalogi: Core, Game, UI, Networking, Session, Map, Lobby, Menu, Bots, Coop, QuickPlay, Config, Art, Audio.
+### Klient (Stride 2D, mobile portrait)
+`client-stride/Assets/Scripts/Runtime/` — podkatalogi: Core, Game, UI, Networking, Session, Map, Lobby, Menu, Bots, Coop, QuickPlay, Config, Art, Audio.
 
 ### Infrastruktura
 - PostgreSQL 16 — stan gry i sesji
 - Redis 7 — real-time pub/sub i cache
-- SignalR (`/hubs/session`) — push zdarzeń do klientów Unity
+- SignalR (`/hubs/session`) — push zdarzeń do klientów Stride
 
 ### Dane (content-driven)
 - `data/config/` — role, AI boty, HUD layouts, reguły directora
@@ -94,7 +94,7 @@ Wszystkie akcje gracza mają być idempotentne (pole `ActionId` w `SessionAction
 Hub pod `/hubs/session`. Klient wywołuje `JoinSession(sessionId)`, serwer wysyła `"session.envelope"` i `"session.heartbeat.ack"`.
 
 ### Content pipeline
-- **Nigdy nie hardcoduj** danych scenariuszy, tekstów ani konfiguracji ról bezpośrednio w kodzie C# lub Unity.
+- **Nigdy nie hardcoduj** danych scenariuszy, tekstów ani konfiguracji ról bezpośrednio w kodzie C# lub Stride.
 - Dane ładuj z JSON bundli przez `IReferenceDataService` lub odpowiedni serwis aplikacyjny.
 - Nowe typy zdarzeń/misji dodawaj do plików w `data/content/` i do odpowiedniego `reference-data.vXX.json`.
 

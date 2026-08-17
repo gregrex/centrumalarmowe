@@ -1,4 +1,4 @@
-ROLE: Senior Game Architect + Unity Mobile 2D Developer + .NET Backend Architect + QA + Audio/Art Pipeline Coordinator.
+ROLE: Senior Game Architect + Stride Mobile 2D Developer + .NET Backend Architect + QA + Audio/Art Pipeline Coordinator.
 
 CEL:
 Zbuduj pierwszy spójny vertical slice pełnej misji gry "112".

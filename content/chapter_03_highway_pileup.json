@@ -1,0 +1,13 @@
+{
+  "id": "chapter_03_highway_pileup",
+  "title": "Rozdział 3: Trasa Toruńska — Karambol Masowy",
+  "chapterNumber": 3,
+  "map": "torunska_highway_hub",
+  "timeLimitSeconds": 1080,
+  "rolesSupported": ["CallOperator", "Dispatcher", "Coordinator", "CrisisOfficer"],
+  "initialIncidents": ["highway-pileup-multi", "medical-collapse"],
+  "rewards": {
+    "xp": 950,
+    "unlockedBadges": ["frame.blackout.pulse", "title.highway_master"]
+  }
+}

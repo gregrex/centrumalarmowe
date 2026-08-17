@@ -103,10 +103,10 @@
 92. Dodaj `/api/menu-flow`.
 93. Dodaj `/api/meta-progression/demo`.
 94. Dodaj ThemePackService.
-95. Dodaj MenuFlow controller in Unity.
-96. Dodaj MenuMusic controller in Unity.
-97. Dodaj Parallax scene loader in Unity.
-98. Dodaj profile panel controller in Unity.
+95. Dodaj MenuFlow controller in Stride.
+96. Dodaj MenuMusic controller in Stride.
+97. Dodaj Parallax scene loader in Stride.
+98. Dodaj profile panel controller in Stride.
 99. Dodaj smoke-v9 script.
 100. Dodaj acceptance checklist v9.
 

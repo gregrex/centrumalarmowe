@@ -1,0 +1,134 @@
+{
+  "chapters": [
+    {
+      "id": "chapter-01",
+      "title": "Rozdział 1: Śródmieście — Poranny Paraliż",
+      "theme": "downtown_urban",
+      "difficulty": "Łatwy / Normalny",
+      "missions": [
+        {
+          "id": "c1-m1",
+          "title": "Stłuczka na Rondzie Dmowskiego",
+          "durationMinutes": 10,
+          "severity": "Medium",
+          "recommendedRoles": ["CallOperator", "Dispatcher"],
+          "weather": "Klarownie",
+          "timeOfDay": "08:15"
+        },
+        {
+          "id": "c1-m2",
+          "title": "Pożar w Gastronomii (Pasaż Wiecha)",
+          "durationMinutes": 12,
+          "severity": "High",
+          "recommendedRoles": ["Dispatcher", "Coordinator"],
+          "weather": "Deszczowo",
+          "timeOfDay": "12:30"
+        },
+        {
+          "id": "c1-m3",
+          "title": "Zasłabnięcie na Stacji Metro Centrum",
+          "durationMinutes": 8,
+          "severity": "High",
+          "recommendedRoles": ["CallOperator", "CrisisOfficer"],
+          "weather": "Pochmurno",
+          "timeOfDay": "17:45"
+        }
+      ]
+    },
+    {
+      "id": "chapter-02",
+      "title": "Rozdział 2: Dzielnica Przemysłowa — Wyciek Chemiczny",
+      "theme": "industrial_zone",
+      "difficulty": "Wyznanie",
+      "missions": [
+        {
+          "id": "c2-m1",
+          "title": "Pożar Magazynu Opadów Niebezpiecznych",
+          "durationMinutes": 15,
+          "severity": "Critical",
+          "recommendedRoles": ["Coordinator", "CrisisOfficer"],
+          "weather": "Mgła",
+          "timeOfDay": "02:10"
+        },
+        {
+          "id": "c2-m2",
+          "title": "Wyciek Amoniaku w Zakładzie Chłodniczym",
+          "durationMinutes": 14,
+          "severity": "Critical",
+          "recommendedRoles": ["Dispatcher", "Coordinator"],
+          "weather": "Wiatr",
+          "timeOfDay": "14:00"
+        }
+      ]
+    },
+    {
+      "id": "chapter-03",
+      "title": "Rozdział 3: Trasa Toruńska — Karambol Masowy",
+      "theme": "highway_transit",
+      "difficulty": "Ekspert",
+      "missions": [
+        {
+          "id": "c3-m1",
+          "title": "Zderzenie 12 Pojazdów na Węźle Głębocka",
+          "durationMinutes": 18,
+          "severity": "Critical",
+          "recommendedRoles": ["CallOperator", "Dispatcher", "Coordinator", "CrisisOfficer"],
+          "weather": "Gołoledź",
+          "timeOfDay": "06:45"
+        },
+        {
+          "id": "c3-m2",
+          "title": "Ewakuacja Medyczna LPR na Estakadzie",
+          "durationMinutes": 16,
+          "severity": "Critical",
+          "recommendedRoles": ["Coordinator", "CrisisOfficer"],
+          "weather": "Śnieżyca",
+          "timeOfDay": "19:20"
+        }
+      ]
+    },
+    {
+      "id": "chapter-04",
+      "title": "Rozdział 4: Port Czerniakowski — Sztorm i Ewakuacja Nabrzeża",
+      "theme": "waterfront_harbor",
+      "difficulty": "Wyznanie",
+      "missions": [
+        {
+          "id": "c4-m1",
+          "title": "Zalanie Bulwarów i Wywrócenie Łodzi Wycieczkowej",
+          "durationMinutes": 15,
+          "severity": "High",
+          "recommendedRoles": ["Dispatcher", "Coordinator"],
+          "weather": "Burza z ulewą",
+          "timeOfDay": "21:00"
+        },
+        {
+          "id": "c4-m2",
+          "title": "Awaria Awaryjnego Zasilania w Szpitalu Polowym",
+          "durationMinutes": 13,
+          "severity": "Critical",
+          "recommendedRoles": ["CrisisOfficer", "CallOperator"],
+          "weather": "Wichura",
+          "timeOfDay": "23:45"
+        }
+      ]
+    },
+    {
+      "id": "chapter-05",
+      "title": "Rozdział 5: Sztab Kryzysowy — Stołeczny Blackout",
+      "theme": "metropolitan_crisis",
+      "difficulty": "Koszmar (Legenda)",
+      "missions": [
+        {
+          "id": "c5-m1",
+          "title": "Równoległe Awarie we Wszystkich 4 Strefach Miasteczka",
+          "durationMinutes": 25,
+          "severity": "Critical",
+          "recommendedRoles": ["CallOperator", "Dispatcher", "Coordinator", "CrisisOfficer"],
+          "weather": "Nawałnica",
+          "timeOfDay": "00:00"
+        }
+      ]
+    }
+  ]
+}

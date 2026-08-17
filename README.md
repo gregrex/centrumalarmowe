@@ -13,11 +13,11 @@ Gra mobilna coop w reżimie real-time dispatch/management. Backend, panel operac
 | `src/Alarm112.Application` | Logika aplikacyjna — 28 serwisów content-driven |
 | `src/Alarm112.Infrastructure` | `InMemorySessionStore` i `PostgresSessionStore` |
 | `data/` | JSON bundles: config, content, reference, art, audio, ui |
-| `tests/Alarm112.Api.Tests` | 155 testów xUnit (unit + integracyjne) |
+| `tests/Alarm112.Api.Tests` | 183 testów xUnit (unit + integracyjne) |
 | `tests/e2e` | Playwright — testy API i AdminWeb |
 | `infra/docker-compose.yml` | Stack: API, AdminWeb, PostgreSQL 16, Redis 7 |
 | `infra/docker-compose.proxy.yml` | Opcjonalny Caddy gateway z TLS |
-| `db/schema/` | 21 migracji SQL |
+| `db/schema/` | 22 migracji SQL |
 | `db/seeds/` | 24 pliki seed danych |
 | `tools/` | Skrypty weryfikacyjne i smoke testy |
 
@@ -27,49 +27,81 @@ Gra mobilna coop w reżimie real-time dispatch/management. Backend, panel operac
 
 Projekt jest w stanie **showcase / demo-ready backend pack v26** z production-minded hardeningiem:
 
-- build i 155 testów przechodzą (0 błędów, 0 ostrzeżeń),
+- build i 183 testy przechodzą (0 błędów, 0 ostrzeżeń),
 - API ma JWT auth, RBAC (4 role), CORS, rate limiting, security headers, health endpoints,
 - akcje sesji są idempotentne po `CorrelationId` — retry nie emituje duplikatów przez SignalR,
 - AI fallback (BotDirector) przejmuje brakujące role i eskaluje/rozwiązuje incydenty,
 - Docker stack automatycznie aplikuje migracje SQL przez serwis `migrate`,
 - AdminWeb serwuje: landing page produktu, dashboard gracza i chroniony panel admina,
+- AdminWeb ma przełączanie języka dla `pl`, `en`, `de`, `es`, `fr`, `cs`, `uk` oraz fallback do `en` dla pozostałych locale UE,
+- API udostępnia także lokalizowane payloady UI/content przez `lang`, m.in. `/api/localization/ui`, `/api/home-hub/localized`, `/api/campaign-chapters/localized/demo`, `/api/mission-entry/localized/demo`, `/api/mission-briefing/localized/demo`, `/api/quickplay/bootstrap/localized`, `/api/showcase-mission/localized/demo`,
 - output cache na statycznych endpointach (reference-data: 5 min, city-map: 1 min).
 
 ---
 
-## Szybki start — lokalnie
+## Quick Start
 
 ```powershell
-dotnet build Alarm112.sln
-dotnet test Alarm112.sln
-dotnet run --project src\Alarm112.Api
+Copy-Item .env.example .env
+.\tools\check-prerequisites.ps1
 ```
 
-Endpointy API:
-- `http://localhost:5080/swagger` — dokumentacja interaktywna
-- `http://localhost:5080/health/live` — liveness probe
-- `http://localhost:5080/health/ready` — readiness probe
+### Lokalnie
 
-### Pełna weryfikacja lokalna
+Domyślnie uruchamia API i AdminWeb z kodu źródłowego oraz używa pamięciowego session store.
 
 ```powershell
-.\tools\verify.ps1
+.\tools\run-local.ps1
+.\tools\verify-running.ps1
 ```
 
----
-
-## Szybki start — Docker
+Stop:
 
 ```powershell
-Copy-Item infra\.env.example infra\.env
-# Uzupełnij wartości w infra\.env (patrz sekcja Zmienne środowiskowe)
-docker compose -f infra\docker-compose.yml up -d --build
+.\tools\stop-local.ps1
+```
+
+### Docker
+
+```powershell
+.\tools\run-docker.ps1
+.\tools\verify-running.ps1
+```
+
+Stop:
+
+```powershell
+.\tools\stop-docker.ps1
 ```
 
 Punkty wejścia:
+
+- `http://localhost:5080/swagger` — dokumentacja interaktywna API
+- `http://localhost:5080/health/live` — liveness probe
+- `http://localhost:5080/health/ready` — readiness probe
 - `http://localhost:5081/` — landing page produktu
-- `http://localhost:5081/app` — dashboard gracza (demo)
+- `http://localhost:5081/app` — dashboard gracza demo
+- `http://localhost:5081/ops` — pełnoekranowy webowy dashboard operacyjny
 - `http://localhost:5081/admin` — panel administracyjny
+
+### Baza lokalna
+
+Migracje i seed demo są aplikowane przez API przy starcie, gdy ustawione jest `ConnectionStrings__Main`.
+Skrypty robią to automatycznie:
+
+```powershell
+.\tools\db-init.ps1
+.\tools\db-reset.ps1
+```
+
+Pełne instrukcje:
+
+- `RUN_LOCAL.md`
+- `RUN_DOCKER.md`
+- `FIRST_RUN_CHECKLIST.md`
+- `TROUBLESHOOTING.md`
+- `ENV_REFERENCE.md`
+- `STARTUP_AUDIT.md`
 
 ---
 
@@ -123,7 +155,7 @@ Dostępne role: `CallOperator`, `Dispatcher`, `OperationsCoordinator`, `CrisisOf
 | `API_PORT` | Nie | Port API (domyślnie: `5080`) |
 | `ADMIN_PORT` | Nie | Port AdminWeb (domyślnie: `5081`) |
 
-Pełny przykład: `infra/.env.example`
+Pełny przykład: `.env.example`. Pełny opis: `ENV_REFERENCE.md`.
 
 ---
 
@@ -140,7 +172,7 @@ Pełny przykład: `infra/.env.example`
 
 ```
 Alarm112.Api (Minimal API + SignalR)
-  └── Alarm112.Application (28 serwisów, interfejsy)
+  └── Alarm112.Application (30 serwisów, interfejsy)
         └── Alarm112.Domain (enums: Role, Severity, Category, State)
   └── Alarm112.Infrastructure (session stores: InMemory, Postgres)
   └── Alarm112.Contracts (160+ DTO)
@@ -156,8 +188,12 @@ Alarm112.AdminWeb (serwer-side proxy + static files)
 | Dokument | Opis |
 |---|---|
 | `docs/BUILD.md` | Budowanie i weryfikacja |
-| `docs/RUN_LOCAL.md` | Uruchomienie lokalne |
-| `docs/RUN_DOCKER.md` | Docker Compose |
+| `RUN_LOCAL.md` | Uruchomienie lokalne |
+| `RUN_DOCKER.md` | Docker Compose |
+| `FIRST_RUN_CHECKLIST.md` | Checklista pierwszego uruchomienia |
+| `TROUBLESHOOTING.md` | Typowe błędy startowe i naprawy |
+| `ENV_REFERENCE.md` | Pełna lista zmiennych środowiskowych |
+| `STARTUP_AUDIT.md` | Raport audytu uruchomieniowego |
 | `docs/DEPLOY.md` | Wdrożenie produkcyjne |
 | `docs/QA_GUIDE.md` | Procedury QA |
 | `docs/RBAC_v26.md` | Role i uprawnienia |
@@ -168,8 +204,9 @@ Alarm112.AdminWeb (serwer-side proxy + static files)
 
 ## Ograniczenia obecnej wersji
 
-- Klient Unity nie jest jeszcze kompletny produkcyjnie (scaffold + HUD controllers),
+- Klient Stride nie jest jeszcze kompletny produkcyjnie (scaffold + HUD controllers),
 - Brak zewnętrznego systemu kont end-user OAuth2 (rejestracja, login, profil gracza) — system operuje na JWT i wewnętrznych rolach.
 yjnie (scaffold + HUD controllers),
 - Brak trwałego systemu kont end-user (rejestracja, login, profil gracza),
 - AdminWeb Basic Auth — odpowiedni dla demo i etapu beta, dla produkcji zalecany provider OAuth2.
+- Trasy `/admin`, `/opis` i `/instrukcja` wymagają Basic Auth; dane wdrożeniowe są przechowywane lokalnie w ignorowanym pliku `haslo.md`.

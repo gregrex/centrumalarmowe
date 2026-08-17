@@ -34,5 +34,5 @@ Wersja v7 ma zmniejszyć chaos interfejsu i pokazać, że gra może być:
 - `tools/smoke-v7.sh` przechodzi,
 - nowe JSON-y są poprawne,
 - API ma endpointy v7,
-- klient Unity ma starter controlery v7,
+- klient Stride ma starter controlery v7,
 - dokumentacja art/UI/gameplay/backend/testy jest spójna.

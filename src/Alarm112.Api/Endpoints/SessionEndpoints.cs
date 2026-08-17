@@ -2,6 +2,7 @@ using Alarm112.Application.Interfaces;
 using Alarm112.Api.Hubs;
 using Alarm112.Contracts;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Alarm112.Api.Endpoints;
 
@@ -15,7 +16,7 @@ public static class SessionEndpoints
     public static WebApplication MapSessionEndpoints(this WebApplication app)
     {
         app.MapGet("/api/sessions",
-            async (ISessionService sessionService, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default) =>
+            async ([FromServices] ISessionService sessionService, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default) =>
             {
                 var result = await sessionService.GetActiveSessionsAsync(page, pageSize, cancellationToken);
                 // The tests expect a list of IDs in 'items'
@@ -30,14 +31,14 @@ public static class SessionEndpoints
             });
 
         app.MapPost("/api/sessions/demo",
-            async (ISessionService sessionService, CancellationToken cancellationToken) =>
+            async ([FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
             {
                 var snapshot = await sessionService.CreateDemoSessionAsync(cancellationToken);
                 return Results.Ok(snapshot);
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}",
-            async (string sessionId, ISessionService sessionService, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
             {
                 if (!IsValidSessionId(sessionId))
                     return InvalidSessionIdResult();
@@ -51,8 +52,8 @@ public static class SessionEndpoints
             });
 
         app.MapPost("/api/sessions/{sessionId}/actions",
-            async (string sessionId, SessionActionDto? action, ISessionService sessionService,
-                   IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+            async (string sessionId, SessionActionDto? action, [FromServices] ISessionService sessionService,
+                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (action is null)
                     return Results.Problem(
@@ -98,15 +99,15 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}/timeline",
-            async (string sessionId, ICityMapService cityMapService, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] ICityMapService cityMapService, CancellationToken cancellationToken) =>
             {
                 var payload = await cityMapService.GetTimelineAsync(sessionId, cancellationToken);
                 return Results.Ok(payload);
             });
 
         app.MapPost("/api/sessions/{sessionId}/dispatch",
-            async (string sessionId, DispatchCommandDto command, ICityMapService cityMapService,
-                   IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+            async (string sessionId, DispatchCommandDto command, [FromServices] ICityMapService cityMapService,
+                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (!IsValidSessionId(sessionId))
                     return InvalidSessionIdResult();
@@ -121,7 +122,7 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}/active-incidents",
-            async (string sessionId, IOperationsBoardService ops, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] IOperationsBoardService ops, CancellationToken cancellationToken) =>
             {
                 var payload = await ops.GetActiveIncidentsAsync(sessionId, cancellationToken);
                 return Results.Ok(payload);
@@ -129,15 +130,15 @@ public static class SessionEndpoints
 
         app.MapPost("/api/sessions/{sessionId}/route-preview",
             async (string sessionId, RoutePreviewRequestDto request,
-                   IOperationsBoardService ops, CancellationToken cancellationToken) =>
+                   [FromServices] IOperationsBoardService ops, CancellationToken cancellationToken) =>
             {
                 var payload = await ops.PreviewRouteAsync(sessionId, request, cancellationToken);
                 return Results.Ok(payload);
             }).RequireRateLimiting("fixed");
 
         app.MapPost("/api/sessions/{sessionId}/shared-actions",
-            async (string sessionId, SharedActionDto action, IOperationsBoardService ops,
-                   IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+            async (string sessionId, SharedActionDto action, [FromServices] IOperationsBoardService ops,
+                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 var payload = await ops.ResolveSharedActionAsync(sessionId, action, cancellationToken);
                 var envelope = new RealtimeEnvelopeDto(
@@ -150,29 +151,29 @@ public static class SessionEndpoints
 
         app.MapGet("/api/sessions/{sessionId}/route-overlay",
             async (string sessionId, string incidentId, string unitId,
-                   IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
+                   [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
                 Results.Ok(await rrt.GetRouteOverlayAsync(sessionId, incidentId, unitId, cancellationToken)));
 
         app.MapGet("/api/sessions/{sessionId}/round-state",
-            async (string sessionId, IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
                 Results.Ok(await rrt.GetRoundStateAsync(sessionId, cancellationToken)));
 
         app.MapGet("/api/sessions/{sessionId}/live-deltas",
-            async (string sessionId, IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
                 Results.Ok(await rrt.GetLiveDeltasAsync(sessionId, cancellationToken)));
 
         app.MapGet("/api/sessions/{sessionId}/units/runtime",
-            async (string sessionId, IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
                 Results.Ok(await rrt.GetUnitsRuntimeAsync(sessionId, cancellationToken)));
 
         app.MapGet("/api/sessions/{sessionId}/report",
-            async (string sessionId, IQuickPlayService qp, CancellationToken cancellationToken) =>
+            async (string sessionId, [FromServices] IQuickPlayService qp, CancellationToken cancellationToken) =>
                 Results.Ok(await qp.GetReportAsync(sessionId, cancellationToken)));
 
         // ── V26: Operator + Dispatcher action flow ────────────────────────────
         app.MapPost("/api/sessions/{sessionId}/dispatch-action",
-            async (string sessionId, DispatchActionDto? action, IDispatchActionService dispatchSvc,
-                   IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+            async (string sessionId, DispatchActionDto? action, [FromServices] IDispatchActionService dispatchSvc,
+                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (action is null)
                     return Results.Problem(
@@ -190,15 +191,17 @@ public static class SessionEndpoints
                     var errors = validationResults
                         .GroupBy(v => v.MemberNames.FirstOrDefault() ?? "general")
                         .ToDictionary(g => g.Key, g => g.Select(v => v.ErrorMessage ?? "Invalid value.").ToArray());
-                    return Results.ValidationProblem(errors);
+                    return Results.ValidationProblem(errors, statusCode: StatusCodes.Status422UnprocessableEntity);
                 }
 
                 if (!string.Equals(action.SessionId, sessionId, StringComparison.Ordinal))
                 {
-                    return Results.ValidationProblem(new Dictionary<string, string[]>
-                    {
-                        ["sessionId"] = ["SessionId in body must match the route sessionId."]
-                    });
+                    return Results.ValidationProblem(
+                        new Dictionary<string, string[]>
+                        {
+                            ["sessionId"] = ["SessionId in body must match the route sessionId."]
+                        },
+                        statusCode: StatusCodes.Status422UnprocessableEntity);
                 }
 
                 var result = await dispatchSvc.ExecuteAsync(sessionId, action, cancellationToken);

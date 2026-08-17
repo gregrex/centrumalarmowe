@@ -20,11 +20,6 @@ $required = @(
   "src/Alarm112.Contracts/ReportProgressionDto.cs",
   "src/Alarm112.Application/Interfaces/IPlayableRuntimeService.cs",
   "src/Alarm112.Application/Services/PlayableRuntimeService.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/PlayableRuntimeMapController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/DispatcherLoopController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/LiveCityStatusController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/ObjectiveStateMachineController.cs",
-  "client-unity/Assets/Scripts/Runtime/UI/Reports/ReportProgressionController.cs"
 )
 foreach ($rel in $required) {
   $full = Join-Path $Root $rel

@@ -1,4 +1,4 @@
-ROLE: Jesteś Senior Unity UI Architect + Senior .NET Backend Architect + Systems Designer.
+ROLE: Jesteś Senior Stride UI Architect + Senior .NET Backend Architect + Systems Designer.
 
 CEL:
 Zaimplementuj runtime chapter map, role selection, bot fill preview i round bootstrap dla gry 112.

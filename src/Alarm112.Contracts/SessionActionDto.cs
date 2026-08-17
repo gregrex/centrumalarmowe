@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Alarm112.Contracts;
 
-public sealed class SessionActionDto
+public sealed class SessionActionDto : IValidatableObject
 {
     [Required(ErrorMessage = "SessionId is required.")]
     [StringLength(128, MinimumLength = 1, ErrorMessage = "SessionId must be 1-128 characters.")]
@@ -29,4 +29,16 @@ public sealed class SessionActionDto
     [Required(ErrorMessage = "CorrelationId is required.")]
     [StringLength(64, MinimumLength = 1, ErrorMessage = "CorrelationId must be 1-64 characters.")]
     public required string CorrelationId { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        // Business rule: transport-layer validation must reject actions that cannot be executed
+        // without a payload; service-layer validation still performs semantic checks on JSON shape.
+        if (ActionType is "dispatch" or "escalate" or "resolve" && string.IsNullOrWhiteSpace(PayloadJson))
+        {
+            yield return new ValidationResult(
+                "PayloadJson is required for dispatch, escalate and resolve actions.",
+                [nameof(PayloadJson)]);
+        }
+    }
 }

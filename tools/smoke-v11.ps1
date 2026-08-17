@@ -8,7 +8,6 @@ $files = @(
   "data/content/mission-entry-flow.v1.json",
   "src/Alarm112.Contracts/CampaignChapterDto.cs",
   "src/Alarm112.Application/Services/CampaignEntryService.cs",
-  "client-unity/Assets/Scripts/Runtime/Menu/CampaignChapterMapController.cs"
 )
 
 foreach ($file in $files) {

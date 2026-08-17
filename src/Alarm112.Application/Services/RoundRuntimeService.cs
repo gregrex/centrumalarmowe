@@ -3,8 +3,18 @@ using Alarm112.Contracts;
 
 namespace Alarm112.Application.Services;
 
+/// <summary>
+/// Obsługuje runtime rundy: nakładki tras na mapie, live delta incydentów i stan jednostek w czasie rzeczywistym.
+/// W vertical-slice zwraca dane statyczne; docelowo zasilany przez <see cref="ISessionStore"/> i system eventów.
+/// </summary>
 public sealed class RoundRuntimeService : IRoundRuntimeService
 {
+    /// <summary>Zwraca nakładkę trasy na mapę dla podanej jednostki jadącej do incydentu.</summary>
+    /// <param name="sessionId">Identyfikator aktywnej sesji.</param>
+    /// <param name="incidentId">Identyfikator incydentu docelowego.</param>
+    /// <param name="unitId">Identyfikator jednostki w drodze.</param>
+    /// <param name="cancellationToken">Token anulowania operacji.</param>
+    /// <returns>DTO z segmentami trasy, stylami wizualnymi i ostrzeżeniami nawigacyjnymi.</returns>
     public Task<RouteOverlayDto> GetRouteOverlayAsync(string sessionId, string incidentId, string unitId, CancellationToken cancellationToken)
     {
         var payload = new RouteOverlayDto(
@@ -23,6 +33,10 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
         return Task.FromResult(payload);
     }
 
+    /// <summary>Zwraca live delta incydentów dla aktywnej sesji (zmiany statusu, eskalacje, rozwiązania).</summary>
+    /// <param name="sessionId">Identyfikator aktywnej sesji.</param>
+    /// <param name="cancellationToken">Token anulowania operacji.</param>
+    /// <returns>Kolekcja deltów incydentów posortowana chronologicznie.</returns>
     public Task<IReadOnlyCollection<IncidentDeltaDto>> GetLiveDeltasAsync(string sessionId, CancellationToken cancellationToken)
     {
         IReadOnlyCollection<IncidentDeltaDto> payload = new[]
@@ -36,6 +50,10 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
         return Task.FromResult(payload);
     }
 
+    /// <summary>Zwraca bieżący stan wszystkich jednostek w sesji (pozycja, status, cooldown, przypisanie bota).</summary>
+    /// <param name="sessionId">Identyfikator aktywnej sesji.</param>
+    /// <param name="cancellationToken">Token anulowania operacji.</param>
+    /// <returns>Kolekcja DTO jednostek gotowa do renderowania na mapie i w HUD dyspozytora.</returns>
     public Task<IReadOnlyCollection<UnitRuntimeDto>> GetUnitsRuntimeAsync(string sessionId, CancellationToken cancellationToken)
     {
         IReadOnlyCollection<UnitRuntimeDto> payload = new[]

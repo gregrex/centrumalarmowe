@@ -149,6 +149,48 @@ public sealed class AdminDashboardEndpointTests
     }
 
     [Fact]
+    public async Task InstructionPage_RequiresBasicAuth_NoIndexed_AndSupportsBothPaths()
+    {
+        await using var stubApi = await StubApiHost.StartAsync(requireAuth: false);
+        await using var factory = new AdminWebFactory(stubApi.BaseUrl, apiSigningKey: ApiSigningKey);
+        using var client = factory.CreateClient();
+
+        var unauthorized = await client.GetAsync("/instrukcja");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = CreateBasicAuthHeader();
+        var redirect = await client.GetAsync("/instrukcja");
+        Assert.True(redirect.IsSuccessStatusCode);
+        Assert.Equal("noindex, nofollow, noarchive, nosnippet, noimageindex", redirect.Headers.GetValues("X-Robots-Tag").Single());
+
+        var page = await client.GetAsync("/instrukcja/");
+        var body = await page.Content.ReadAsStringAsync();
+        Assert.True(page.IsSuccessStatusCode);
+        Assert.Contains("Instrukcja testów ręcznych", body);
+        Assert.Contains("noindex, nofollow, noarchive, nosnippet, noimageindex", body);
+        Assert.DoesNotContain("<script", body, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("noindex, nofollow, noarchive, nosnippet, noimageindex", page.Headers.GetValues("X-Robots-Tag").Single());
+    }
+
+    [Fact]
+    public async Task DescriptionPage_RequiresBasicAuth()
+    {
+        await using var stubApi = await StubApiHost.StartAsync(requireAuth: false);
+        await using var factory = new AdminWebFactory(stubApi.BaseUrl, apiSigningKey: ApiSigningKey);
+        using var client = factory.CreateClient();
+
+        var unauthorized = await client.GetAsync("/opis");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = CreateBasicAuthHeader();
+        var response = await client.GetAsync("/opis/");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.IsSuccessStatusCode);
+        Assert.Contains("Opis projektu", body);
+    }
+
+    [Fact]
     public async Task ContactEndpoint_IsRateLimited()
     {
         await using var stubApi = await StubApiHost.StartAsync(requireAuth: false);

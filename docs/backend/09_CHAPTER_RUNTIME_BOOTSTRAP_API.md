@@ -8,4 +8,4 @@
 - GET /api/final-vertical-slice/scenes
 
 ## Zasada
-Wszystkie payloady demo mają być małe, czytelne i gotowe do podpięcia w Unity bez transformacji po stronie widoku.
+Wszystkie payloady demo mają być małe, czytelne i gotowe do podpięcia w Stride bez transformacji po stronie widoku.

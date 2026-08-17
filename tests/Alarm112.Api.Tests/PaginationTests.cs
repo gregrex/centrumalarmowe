@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Alarm112.Api.Tests;
 
 /// <summary>
-/// Tests for the paginated sessions list endpoint: GET /api/sessions?page=&pageSize=
+/// Tests for the paginated sessions list endpoint: GET /api/sessions?page=&amp;pageSize=
 /// </summary>
 public sealed class PaginationTests(Alarm112ApiFactory factory)
     : IClassFixture<Alarm112ApiFactory>

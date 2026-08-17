@@ -44,7 +44,7 @@ V6 must prove the **moment-to-moment loop**:
 - `/api/city-map` returns a valid city map payload,
 - `/api/sessions/{id}/timeline` returns timeline data,
 - `/api/sessions/{id}/dispatch` accepts a dispatch command and returns a result,
-- Unity starter contains controllers for map, live units, incident card and timeline,
+- Stride starter contains controllers for map, live units, incident card and timeline,
 - content validation includes city-map and incident-actions packs,
 - smoke script validates V6 critical files,
 - docs explain build simplicity and art quality rules.

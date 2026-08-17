@@ -5,7 +5,7 @@
 - istnieje team readiness i role cards,
 - istnieje post-round report i rewards,
 - istnieją audio/data/art packi dla briefing/report,
-- istnieją endpointy API i Unity controllery,
+- istnieją endpointy API i Stride controllery,
 - smoke-v13 przechodzi.
 
 ## Demo script

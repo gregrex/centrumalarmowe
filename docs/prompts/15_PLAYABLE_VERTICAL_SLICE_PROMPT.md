@@ -1,7 +1,7 @@
 
 # Prompt 15 — Playable Vertical Slice
 
-ROLE: Jesteś autonomicznym agentem: Senior Unity 2D Mobile Developer + .NET Backend Architect + Realtime Systems Engineer + UX Designer + QA Engineer.
+ROLE: Jesteś autonomicznym agentem: Senior Stride 2D Mobile Developer + .NET Backend Architect + Realtime Systems Engineer + UX Designer + QA Engineer.
 
 CEL:
 Na podstawie całej dokumentacji repo doprowadź projekt do pierwszego grywalnego vertical slice end-to-end.
@@ -18,7 +18,7 @@ WYMAGANIA:
 - prosty smoke test po każdej większej zmianie.
 
 UTWÓRZ LUB UZUPEŁNIJ:
-- klient Unity 2D,
+- klient Stride 2D,
 - API Quick Play,
 - modele raportu sesji,
 - pliki content JSON,

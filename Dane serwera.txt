@@ -1,0 +1,20 @@
+Dane serwera
+
+IP 51.254.140.87
+
+vps-ba55f795.vps.ovh.net
+
+gbcom1.vps.ovh.net
+Ubuntu 22.04
+
+Dane do logowania
+ubuntu@vps-ba55f795
+;;KKll009912345QAZ
+
+https://help.ovhcloud.com/csm/pl-vps-security-tips?id=kb_article_view&sysparm_article=KB0047701
+
+Zainstalować dokera - chyba, że już jest
+Użyć kontenerów i caddy
+Wdrożyć aplikacje web - osobno stronę produktu , osobno aplikację web
+
+subdomena 

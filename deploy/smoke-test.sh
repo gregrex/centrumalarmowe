@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-DOMAIN="${1:-centrumalarmowe.gbcom1.vps.ovh.net}"
+DOMAIN="${1:-centrumalarmowe.gbcom.pl}"
 API_PORT="${API_PORT:-7580}"
 ADMIN_PORT="${ADMIN_PORT:-7581}"
 

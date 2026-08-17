@@ -1,0 +1,105 @@
+name: centrum-alarmowe
+
+networks:
+  proxy:
+    external: true
+    name: gbcom_proxy
+  internal:
+    name: centrum_alarmowe_internal
+    internal: true
+
+volumes:
+  postgres_data:
+    name: centrum_alarmowe_postgres_data
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: centrum-alarmowe-db
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-alarm112_db}
+      POSTGRES_USER: ${POSTGRES_USER:-alarm112_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alarm112_user} -d ${POSTGRES_DB:-alarm112_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ../..
+      dockerfile: src/Alarm112.Api/Dockerfile
+    container_name: centrum-alarmowe-api
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+      AllowedHosts: "centrumalarmowe.gbcom.pl;api.centrumalarmowe.gbcom.pl;centrumalarmowe.51.38.129.135.sslip.io;api.centrumalarmowe.51.38.129.135.sslip.io;centrum-alarmowe-api;localhost;127.0.0.1"
+      ConnectionStrings__Main: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"
+      ConnectionStrings__DefaultConnection: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"
+      Security__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
+      RequireAuth: "true"
+      Cors__AllowedOrigins: "https://centrumalarmowe.gbcom.pl,https://centrumalarmowe.51.38.129.135.sslip.io"
+    networks:
+      - proxy
+      - internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --header='Host: localhost' http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ../..
+      dockerfile: src/Alarm112.AdminWeb/Dockerfile
+    container_name: centrum-alarmowe-web
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: "http://+:8080"
+      ApiBaseUrl: "http://centrum-alarmowe-api:8080"
+      AdminAuth__Username: ${ADMIN_USERNAME:-admin}
+      AdminAuth__Password: ${ADMIN_PASSWORD:?required}
+      ApiAuth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
+    networks:
+      - proxy
+      - internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

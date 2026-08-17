@@ -6,8 +6,21 @@ public interface ISessionService
 {
     Task<SessionSnapshotDto?> GetSnapshotAsync(string sessionId, CancellationToken cancellationToken);
     Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken);
+    Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken);
     Task<SessionActionResultDto> ApplyActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken);
     Task<PaginatedListDto<SessionSnapshotDto>> GetActiveSessionsAsync(int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Oznacza rolę gracza jako bot-takeover po rozłączeniu.
+    /// Ustawia HasHuman=false, HasBot=true w snapsocie sesji.
+    /// </summary>
+    Task HandlePlayerDisconnectAsync(string sessionId, string role, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Przywraca rolę ludzkiemu graczowi po reconnect.
+    /// Ustawia HasHuman=true, HasBot=false w snapsocie sesji.
+    /// </summary>
+    Task HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken);
 }
 
 public sealed record PaginatedListDto<T>(

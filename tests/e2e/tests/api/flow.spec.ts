@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 /**
  * E2E tests — Full session flow (integration scenario)
- * Mimics what the Unity client would do: create session → read state → dispatch unit → read updated state
+ * Mimics what the Stride client would do: create session → read state → dispatch unit → read updated state
  */
 
 test.describe('Session full flow', () => {

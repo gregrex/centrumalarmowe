@@ -49,7 +49,7 @@ Brakowało jednak **jednego, spójnego entry flow**, które:
 - smoke test v11 przechodzi,
 - content verify obejmuje nowe JSON-y,
 - API ma endpointy dla campaign chapters, mission entry, cosmetics i home-to-round audio,
-- klient Unity ma szkielety controllerów dla chapter map, mission entry, identity i weather animation.
+- klient Stride ma szkielety controllerów dla chapter map, mission entry, identity i weather animation.
 
 ## Poza zakresem
 - finalny renderer runtime z prawdziwymi sprite atlasami,

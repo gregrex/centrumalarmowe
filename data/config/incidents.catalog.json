@@ -4,25 +4,65 @@
       "id": "medical-collapse",
       "category": "Medical",
       "severity": "High",
-      "zone": "Downtown"
+      "zone": "Downtown",
+      "title": "Zasłabnięcie w przejściu podziemnym",
+      "requiredUnits": ["unit.ambulance.basic"]
     },
     {
       "id": "kitchen-fire",
       "category": "Fire",
       "severity": "Medium",
-      "zone": "HousingA"
+      "zone": "HousingA",
+      "title": "Pożar kuchni w wieżowcu",
+      "requiredUnits": ["unit.fire.engine"]
     },
     {
       "id": "bus-driver-unconscious",
       "category": "Medical",
       "severity": "Critical",
-      "zone": "Transit"
+      "zone": "Transit",
+      "title": "Utrata przytomności kierowcy autobusu z pasażerami",
+      "requiredUnits": ["unit.ambulance.basic", "unit.police.patrol"]
     },
     {
       "id": "domestic-violence",
       "category": "Police",
       "severity": "High",
-      "zone": "HousingB"
+      "zone": "HousingB",
+      "title": "Interwencja domowa z bronią białą",
+      "requiredUnits": ["unit.police.patrol"]
+    },
+    {
+      "id": "chemical-leak-warehouse",
+      "category": "Hazmat",
+      "severity": "Critical",
+      "zone": "Industrial",
+      "title": "Wyciek substancji żrącej w hucie",
+      "requiredUnits": ["unit.fire.engine", "unit.ambulance.basic"]
+    },
+    {
+      "id": "highway-pileup-multi",
+      "category": "Transit",
+      "severity": "Critical",
+      "zone": "Highway",
+      "title": "Karambol 12 aut i cysterny z paliwem",
+      "requiredUnits": ["unit.fire.engine", "unit.ambulance.basic", "unit.police.patrol"]
+    },
+    {
+      "id": "boat-capsized-harbor",
+      "category": "WaterRescue",
+      "severity": "High",
+      "zone": "Harbor",
+      "title": "Wywrócona łódź z wędkarzami na Wiśle",
+      "requiredUnits": ["unit.fire.engine", "unit.ambulance.basic"]
+    },
+    {
+      "id": "subway-power-blackout",
+      "category": "Crisis",
+      "severity": "Critical",
+      "zone": "MetroCentral",
+      "title": "Awarie zasilania w tunelu metra – 500 osób uwięzionych",
+      "requiredUnits": ["unit.fire.engine", "unit.police.patrol", "unit.ambulance.basic"]
     }
   ]
 }

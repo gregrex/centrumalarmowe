@@ -212,7 +212,7 @@ if (snapshot is null)
 
 ---
 
-## Walidacja po stronie klienta (Unity)
+## Walidacja po stronie klienta (Stride)
 
 Przed wysłaniem każdego żądania do API:
 1. Sprawdź wymagane pola (nie null/empty)

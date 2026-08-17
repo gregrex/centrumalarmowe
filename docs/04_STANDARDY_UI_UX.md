@@ -1,6 +1,6 @@
 # 04 — Standardy UI/UX: 112 Centrum Alarmowe
 
-> Design system projektu. Obowiązuje dla Web (AdminWeb) i Mobile (Unity 2D).
+> Design system projektu. Obowiązuje dla Web (AdminWeb) i Mobile (Stride 2D).
 
 ---
 
@@ -144,7 +144,7 @@ tr:hover { background: rgba(255,255,255,0.03) }
 
 ---
 
-## Komponenty mobile (Unity 2D)
+## Komponenty mobile (Stride 2D)
 
 ### HUD Layout
 

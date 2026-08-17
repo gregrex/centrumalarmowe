@@ -7,11 +7,11 @@
 4. Live deltas endpoint istnieje.
 5. Round state endpoint istnieje.
 6. Units runtime endpoint istnieje.
-7. Unity ma route overlay controller.
-8. Unity ma live delta feed controller.
-9. Unity ma split panel controller.
-10. Unity ma unit runtime list controller.
-11. Unity ma half playable round controller.
+7. Stride ma route overlay controller.
+8. Stride ma live delta feed controller.
+9. Stride ma split panel controller.
+10. Stride ma unit runtime list controller.
+11. Stride ma half playable round controller.
 12. Dokumentacja v8 jest dodana do indeksu.
 
 ## Scenariusz ręczny

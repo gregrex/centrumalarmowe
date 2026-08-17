@@ -15,6 +15,6 @@
 - `weather.heavy_rain`
 
 ## Zakazy
-- nie używaj surowych stringów w Unity UI,
+- nie używaj surowych stringów w Stride UI,
 - nie duplikuj tych samych statusów w kilku plikach,
 - nie mieszaj enumów technicznych i contentowych.

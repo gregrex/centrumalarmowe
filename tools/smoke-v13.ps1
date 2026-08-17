@@ -19,10 +19,6 @@ $files = @(
   'src/Alarm112.Contracts/PostRoundReportDto.cs',
   'src/Alarm112.Application/Interfaces/IMissionFlowService.cs',
   'src/Alarm112.Application/Services/MissionFlowService.cs',
-  'client-unity/Assets/Scripts/Runtime/Menu/MissionBriefingController.cs',
-  'client-unity/Assets/Scripts/Runtime/Menu/TeamReadinessController.cs',
-  'client-unity/Assets/Scripts/Runtime/UI/Reports/PostRoundReportController.cs',
-  'client-unity/Assets/Scripts/Runtime/Session/MissionCompleteFlowController.cs'
 )
 foreach ($file in $files) {
   $full = Join-Path $Root $file

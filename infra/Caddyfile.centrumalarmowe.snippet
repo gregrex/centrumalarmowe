@@ -1,0 +1,17 @@
+# Add this block to the shared host Caddyfile.
+# PUBLIC DOMAIN (sslip): centrumalarmowe.51-254-140-87.sslip.io
+
+centrumalarmowe.51-254-140-87.sslip.io {
+    encode zstd gzip
+
+    # API and SignalR hub go to backend container port exposed on localhost.
+    @api path /api/* /health* /hubs/*
+    handle @api {
+        reverse_proxy 127.0.0.1:17680
+    }
+
+    # Everything else goes to web/landing/admin app.
+    handle {
+        reverse_proxy 127.0.0.1:17681
+    }
+}

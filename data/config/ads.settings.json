@@ -1,0 +1,31 @@
+{
+  "version": "1.0",
+  "adsEnabled": false,
+  "adSensePublisherId": "ca-pub-8606963515245446",
+  "adSenseAutoAdsEnabled": false,
+  "adsForAnonymousUsers": false,
+  "adsForAuthenticatedUsers": false,
+  "disableAdsForPaidUsers": true,
+  "disabledAdsUserRoles": ["CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer"],
+  "disabledAdsUserTypes": [],
+  "adMobPublisherId": "pub-8606963515245446",
+  "android": {
+    "appId": "ca-app-pub-8606963515245446~5759778469",
+    "rewardedAdUnitId": "ca-app-pub-8606963515245446/5672148557"
+  },
+  "ios": {
+    "appId": null,
+    "rewardedAdUnitId": null
+  },
+  "rewardedAdsEnabled": false,
+  "rewardedSsvEnabled": false,
+  "rewardedSsvStrictMode": true,
+  "rewardType": "content_access",
+  "rewardAmount": 1,
+  "rewardUnlockDurationMinutes": 0,
+  "rewardUnlockUsageLimit": 0,
+  "cmpProvider": "Google UMP / Google certified CMP",
+  "cmpConfiguredForProduction": false,
+  "testAdsEnabled": false,
+  "adsDisabledAccessPolicy": "KeepContentLocked"
+}

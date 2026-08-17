@@ -2,6 +2,10 @@ using Alarm112.Contracts;
 
 namespace Alarm112.Application.Interfaces;
 
+/// <summary>
+/// DEV-ONLY: Śledzi wewnętrzny proces wydawniczy (RC checklist, bug bash, release notes, Android RC pipeline).
+/// Nie jest częścią logiki produktowej gry. Może być przeniesiony do DevTools przed wdrożeniem produkcyjnym.
+/// </summary>
 public interface IReleaseCandidateService
 {
     Task<ReleaseCandidatePackageDto> GetReleaseCandidatePackageAsync(CancellationToken cancellationToken);

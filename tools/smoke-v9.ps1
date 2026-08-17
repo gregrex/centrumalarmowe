@@ -8,8 +8,6 @@ $required = @(
   "data/audio/menu_music_states.v1.json",
   "src/Alarm112.Contracts/ThemePackDto.cs",
   "src/Alarm112.Application/Services/ThemePackService.cs",
-  "client-unity/Assets/Scripts/Runtime/Menu/MainMenuSceneController.cs",
-  "client-unity/Assets/Scripts/Runtime/Audio/MenuMusicStateController.cs"
 )
 foreach ($item in $required) {
   $path = Join-Path $Root $item

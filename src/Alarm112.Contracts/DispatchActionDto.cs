@@ -6,7 +6,7 @@ namespace Alarm112.Contracts;
 /// Polecenie akcji dyspozytora — assign / reroute / reinforce / hold.
 /// Idempotentne: CorrelationId zabezpiecza przed duplikatami.
 /// </summary>
-public sealed class DispatchActionDto
+public sealed class DispatchActionDto : IValidatableObject
 {
     [Required]
     [StringLength(128, MinimumLength = 1)]
@@ -43,4 +43,15 @@ public sealed class DispatchActionDto
     public required string CorrelationId { get; set; }
 
     public bool IsBot { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        // Business rule: only the hold action may omit an incident target.
+        if (ActionType is not "hold" && string.IsNullOrWhiteSpace(IncidentId))
+        {
+            yield return new ValidationResult(
+                "IncidentId is required for assign, reroute and reinforce actions.",
+                [nameof(IncidentId)]);
+        }
+    }
 }

@@ -8,7 +8,7 @@ Zbuduj pełny system słownikowy i contentowy dla gry "112".
 WYMAGANIA:
 - wszystkie statusy, role, typy incydentów, typy jednostek i teksty UI mają pochodzić ze słowników,
 - API ma zwracać referencyjne paczki danych,
-- klient Unity ma wczytywać słowniki i mieć fallback,
+- klient Stride ma wczytywać słowniki i mieć fallback,
 - admin ma być gotowy do późniejszego importu/exportu.
 
 UTWÓRZ LUB UZUPEŁNIJ:

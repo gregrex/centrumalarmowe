@@ -10,4 +10,7 @@ public interface ISessionStore
     SessionSnapshotDto GetOrAdd(string sessionId, Func<string, SessionSnapshotDto> factory);
     void Save(SessionSnapshotDto snapshot);
     IReadOnlyList<string> GetActiveSessionIds();
+
+    /// <summary>Usuwa sesję ze store. Używane przez SessionCleanupHostedService.</summary>
+    bool Remove(string sessionId);
 }

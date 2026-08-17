@@ -14,7 +14,7 @@
 - [ ] Panel zmiany hasła i odzyskiwania konta dla graczy.
 
 ## Faza 3: Rozbudowa Gameplay (Q3 2026)
-- [ ] Pełny klient Unity 3D (obecnie w fazie scaffold).
+- [ ] Pełny klient Stride 3D (obecnie w fazie scaffold).
 - [ ] System dynamicznej pogody i pory dnia wpływającej na czas dotarcia jednostek.
 - [ ] Edytor misji (UI dla adminów do tworzenia nowych scenariuszy bez dotykania JSON).
 - [ ] Rozszerzone AI BotDirector (uczenie maszynowe dla optymalizacji dysponowania).

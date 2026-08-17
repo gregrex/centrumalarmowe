@@ -31,5 +31,5 @@ Wersja v8 ma połączyć dotychczasowe elementy w bardziej namacalną rundę coo
 - `tools/smoke-v8.sh` przechodzi,
 - nowe JSON-y v8 są poprawne,
 - API ma endpointy route overlay / round state / live deltas / units runtime,
-- klient Unity ma starter kontrolery v8,
+- klient Stride ma starter kontrolery v8,
 - dokumentacja gameplay/UI/backend/audio/art/testy jest spójna.

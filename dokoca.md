@@ -26,7 +26,7 @@ Production scope (pełna wersja):
 - Kampania wielomisyjna, matchmaking, persistent progression, liveops + content pipeline, 4-player coop z AI botami dowolnej roli, rozbudowany panel admina.
 
 Proponowana struktura repo (top-level):
-- game/                      — kod klienta (Unity, Godot lub custom engine) z podfolderami `ui`, `gameplay`, `audio`, `assets`.
+- game/                      — kod klienta (Stride, Godot lub custom engine) z podfolderami `ui`, `gameplay`, `audio`, `assets`.
 - server/                    — backend sesji (Node/Go/.NET) z `auth`, `rooms`, `events`, `matchmaking`.
 - admin-panel/               — panel admina (React + API klienta do server/).
 - bots/                      — logika AI botów + test harness.
@@ -40,7 +40,7 @@ Proponowana struktura repo (top-level):
 Lista braków (najważniejsze):
 1. Brak istniejącego pliku `dokoca.md` w repo (utworzono teraz).
 2. Brak specyfikacji technicznej backendu (stack, API spec).
-3. Brak wytycznych engine klienta (Unity vs Godot vs native).
+3. Brak wytycznych engine klienta (Stride vs Godot vs native).
 4. Brak content bundles (misje w JSON): słowniki, event templates.
 5. Brak testów sieciowych/synchronizacji i test harness dla botów.
 6. Brak CI/CD konfiguracji i playtest harness.
@@ -56,7 +56,7 @@ Kolejność implementacji (wysoki priorytet):
 
 Zadania wykonawcze — pierwsze 50 (opisane krótką frazą):
 1. Utworzyć plik `dokoca.md` i raport discovery (TEN PLIK).
-2. Zdecydować silnik klienta (Unity/Godot) i zapisać uzasadnienie.
+2. Zdecydować silnik klienta (Stride/Godot) i zapisać uzasadnienie.
 3. Wybrać stack backendu (Node/Go/.NET) i zapisać API style guide.
 4. Zdefiniować format JSON content bundle (mission schema).
 5. Scaffold repo: utworzyć foldery `game/ server/ admin-panel/ content/ bots/ assets/ docs/`.
@@ -112,13 +112,13 @@ Status na teraz:
 - Plik `dokoca.md` utworzony i Zadanie 1 wykonane (raport discovery i lista 50 zadań).
 
 Decyzja silnika klienta:
-- Wybrany silnik: Unity (2D, Mobile) — decyzja domyślna dla szybkiego prototypu oraz najszerszego wsparcia mobilnego i ekosystemu narzędzi.
-- Uzasadnienie: Unity zapewnia szybki start dla 2D mobile, szerokie wsparcie platform, duży ekosystem assetów i narzędzi (profiling, remote build), oraz łatwiejszą integrację z usługami sieciowymi i CI/CD. Zalecane przechowywanie jedynie `Assets/` i `ProjectSettings/` w repo lub użycie oddzielnego repo dla dużych assetów + Git LFS.
+- Wybrany silnik: Stride (2D, Mobile) — decyzja domyślna dla szybkiego prototypu oraz najszerszego wsparcia mobilnego i ekosystemu narzędzi.
+- Uzasadnienie: Stride zapewnia szybki start dla 2D mobile, szerokie wsparcie platform, duży ekosystem assetów i narzędzi (profiling, remote build), oraz łatwiejszą integrację z usługami sieciowymi i CI/CD. Zalecane przechowywanie jedynie `Assets/` i `ProjectSettings/` w repo lub użycie oddzielnego repo dla dużych assetów + Git LFS.
 
-Zadanie 2: decyzja silnika klienta zapisana (Unity) — wykonane.
+Zadanie 2: decyzja silnika klienta zapisana (Stride) — wykonane.
 
 Braki / prośba o potwierdzenie:
-- Potwierdź wybór silnika klienta (Unity rekomendowane dla szybki start + mobilne wsparcie) — jeśli potwierdzasz, zacznę od scaffoldu Unity w `game/`.
+- Potwierdź wybór silnika klienta (Stride rekomendowane dla szybki start + mobilne wsparcie) — jeśli potwierdzasz, zacznę od scaffoldu Stride w `game/`.
 - Potwierdź preferowany backend (najbardziej prawdopodobne: Node.js + WebSocket dla szybkiego prototypu). Jeśli zgadzasz, zacznę scaffold `server/`.
 
 Następne kroki (wykonam domyślnie jeśli brak odpowiedzi):

@@ -5,10 +5,7 @@ $checks = @(
   "src/Alarm112.Contracts/DispatchActionResultDto.cs",
   "src/Alarm112.Application/Interfaces/IDispatchActionService.cs",
   "src/Alarm112.Application/Services/DispatchActionService.cs",
-  # V26 deliverables (Unity HUD)
-  "client-unity/Assets/Scripts/Runtime/UI/Huds/OperatorHudController.cs",
-  "client-unity/Assets/Scripts/Runtime/UI/Huds/DispatcherHudController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/OperatorDispatcherShowcaseController.cs",
+  # V26 deliverables (Stride HUD)
   # Deployment
   "infra/docker-compose.prod.yml",
   "deploy/caddy-alarm112.conf",
@@ -22,14 +19,12 @@ foreach ($check in $checks) {
 }
 
 # Verify OperatorHudController has required V26 additions
-$opHud = Get-Content (Join-Path $root "client-unity/Assets/Scripts/Runtime/UI/Huds/OperatorHudController.cs") -Raw
 if ($opHud -notmatch "OperatorHudState") { throw "OperatorHudController missing OperatorHudState enum" }
 if ($opHud -notmatch "MaxVisibleAlerts") { throw "OperatorHudController missing MaxVisibleAlerts constant" }
 if ($opHud -notmatch "EscalateTopIncident") { throw "OperatorHudController missing EscalateTopIncident method" }
 if ($opHud -notmatch "MarkFail") { throw "OperatorHudController missing MarkFail method" }
 
 # Verify DispatcherHudController has required V26 additions
-$disHud = Get-Content (Join-Path $root "client-unity/Assets/Scripts/Runtime/UI/Huds/DispatcherHudController.cs") -Raw
 if ($disHud -notmatch "AssignUnit") { throw "DispatcherHudController missing AssignUnit" }
 if ($disHud -notmatch "RerouteUnit") { throw "DispatcherHudController missing RerouteUnit" }
 if ($disHud -notmatch "ReinforceUnit") { throw "DispatcherHudController missing ReinforceUnit" }
@@ -38,7 +33,6 @@ if ($disHud -notmatch "IsUnitOnCooldown") { throw "DispatcherHudController missi
 if ($disHud -notmatch "LastOutcomeMessage") { throw "DispatcherHudController missing LastOutcomeMessage" }
 
 # Verify ShowcaseController is not a stub
-$showcase = Get-Content (Join-Path $root "client-unity/Assets/Scripts/Runtime/Session/OperatorDispatcherShowcaseController.cs") -Raw
 if ($showcase -notmatch "RunShowcaseFlow") { throw "ShowcaseController missing RunShowcaseFlow coroutine" }
 if ($showcase -notmatch "EscalateTopIncident") { throw "ShowcaseController does not call EscalateTopIncident" }
 

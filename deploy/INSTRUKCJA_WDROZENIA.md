@@ -221,15 +221,15 @@ Oczekiwane wyniki:
 
 ---
 
-## Krok 9 — Klient mobilny Unity
+## Krok 9 — Klient mobilny Stride
 
-W pliku `client-unity/Assets/Scripts/Runtime/Lobby/LobbyController.cs`
+W pliku `client-stride/Assets/Scripts/Runtime/Lobby/LobbyController.cs`
 domyślny adres API został zaktualizowany na:
 ```
 https://centrumalarmowe.gbcom1.vps.ovh.net
 ```
 
-W Unity Editor:
+W Stride Editor:
 1. Otwórz scenę z obiektem zawierającym `LobbyController`
 2. W Inspectorze ustaw `Api Base Url` = `https://centrumalarmowe.gbcom1.vps.ovh.net`
 3. Zbuduj aplikację mobilną (Build Settings → Android/iOS)

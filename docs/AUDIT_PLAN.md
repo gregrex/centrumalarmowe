@@ -59,8 +59,8 @@
 
 ### B-P0-06 — Brak CORS w API
 
-**Problem:** API nie ma `AddCors` / `UseCors`. Klient Unity (WebGL/Android) nie może wykonać cross-origin requests.  
-**Ryzyko:** Unity client nie może się połączyć z API przez HTTP.  
+**Problem:** API nie ma `AddCors` / `UseCors`. Klient Stride (WebGL/Android) nie może wykonać cross-origin requests.  
+**Ryzyko:** Stride client nie może się połączyć z API przez HTTP.  
 **Rozwiązanie:** Dodaj CORS policy w `Program.cs` z parametryzacją przez appsettings/env.  
 **Estymacja:** 30 min  
 

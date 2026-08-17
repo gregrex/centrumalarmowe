@@ -8,4 +8,4 @@
 - GET /api/report-progression/demo
 
 ## Cel
-API ma zwracać komplet demo payloadów potrzebnych do lokalnego prototypu misji w kliencie Unity.
+API ma zwracać komplet demo payloadów potrzebnych do lokalnego prototypu misji w kliencie Stride.

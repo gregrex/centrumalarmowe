@@ -18,7 +18,6 @@ required = [
     root / 'docs/gameplay/11_FIRST_3_INCIDENT_TYPES_E2E.md',
     root / 'src/Alarm112.Contracts/SessionReportDto.cs',
     root / 'src/Alarm112.Application/Services/QuickPlayService.cs',
-    root / 'client-unity/Assets/Scripts/Runtime/Menu/HomeMenuController.cs',
 ]
 missing = [str(p) for p in required if not p.exists()]
 if missing:

@@ -5,12 +5,19 @@ using System.Security.Claims;
 using System.Text;
 using System.ComponentModel.DataAnnotations;
 using Alarm112.Contracts;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "artifacts", "data-protection", "Alarm112.AdminWeb");
+Directory.CreateDirectory(dataProtectionKeysPath);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
+    .SetApplicationName("Alarm112");
 var apiBase = builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5080";
 if (!Uri.TryCreate(apiBase, UriKind.Absolute, out var apiBaseUri))
     throw new InvalidOperationException("ApiBaseUrl must be an absolute URI.");
@@ -99,6 +106,7 @@ var app = builder.Build();
 var landingHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "Landing.html", apiBase);
 var dashboardHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "Dashboard.html", apiBase);
 var userDashboardHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "UserDashboard.html", apiBase);
+var operationsHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "OperationsDashboard.html", apiBase);
 
 app.UseForwardedHeaders();
 
@@ -113,6 +121,9 @@ app.Use(async (context, next) =>
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'";
     headers.Remove("Server");
     headers.Remove("X-Powered-By");
+
+    if (context.Request.Path.StartsWithSegments("/instrukcja"))
+        headers["X-Robots-Tag"] = "noindex, nofollow, noarchive, nosnippet, noimageindex";
 
     await next();
 });
@@ -240,6 +251,26 @@ app.MapGet("/api/user/dashboard",
                 "Otworz panel operatora i scenariusz showcase od razu po starcie stacka.")));
     }).RequireRateLimiting("public");
 
+app.MapGet("/api/ops/dashboard", () => Results.Ok(new
+{
+    city = "Nowogród",
+    updatedAt = "09:42",
+    status = "SIEĆ STABILNA",
+    incidents = new[]
+    {
+        new { id = "ZGŁ. 01", location = "UL. RZECZNA", type = "WYPAD. DROGOWY", priority = 1, x = 52, y = 53 },
+        new { id = "ZGŁ. 02", location = "OS. PÓŁNOC", type = "ZADYMIENIE", priority = 2, x = 32, y = 27 },
+        new { id = "ZGŁ. 03", location = "PARK MIEJSKI", type = "POMOC PATROLU", priority = 3, x = 72, y = 68 }
+    },
+    units = new[]
+    {
+        new { id = "ZRM-02", role = "MEDYCZNA", eta = "1 MIN", state = "W DRODZE", marker = "M", color = "medical", x = 29, y = 72 },
+        new { id = "JRG-1", role = "STRAŻ", eta = "2 MIN", state = "W DRODZE", marker = "S", color = "fire", x = 69, y = 69 },
+        new { id = "PATROL-4", role = "POLICJA", eta = "3 MIN", state = "W DRODZE", marker = "P", color = "police", x = 80, y = 35 },
+        new { id = "BOT-OPS", role = "WSPARCIE AI", eta = "GOTOWY", state = "ONLINE", marker = "B", color = "bot", x = 61, y = 31 }
+    }
+})).RequireRateLimiting("public");
+
 app.MapGet("/api/admin/dashboard",
     async (IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
     {
@@ -254,41 +285,121 @@ app.MapGet("/api/admin/dashboard",
         {
             return Results.Ok(new AdminDashboardSummaryDto(
                 health,
-                new AdminDashboardSessionsDto("auth-not-configured", null, "Skonfiguruj ApiAuth:Jwt:* w AdminWeb.", null),
+                new AdminDashboardSessionsDto("auth-not-configured", null, "Skonfiguruj ApiAuth:Jwt:* w AdminWeb.", null, null, null),
                 new AdminDashboardContentDto("auth-not-configured", null, "Skonfiguruj ApiAuth:Jwt:* w AdminWeb.", null),
                 new AdminDashboardIncidentsDto("auth-not-configured", null, null, "Skonfiguruj ApiAuth:Jwt:* w AdminWeb.", null),
-                new AdminDashboardUnitsDto("auth-not-configured", null, null, null, "Skonfiguruj ApiAuth:Jwt:* w AdminWeb.", null)));
+                new AdminDashboardUnitsDto("auth-not-configured", null, null, null, "Skonfiguruj ApiAuth:Jwt:* w AdminWeb.", null),
+                new AdminDashboardBotActivityDto("auth-not-configured", null, [], null),
+                new AdminDashboardFeatureFlagsDto("auth-not-configured", 0, 0, [], null)));
         }
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
-        var sessions = await FetchSessionsAsync(client, logger, cancellationToken);
-        var content = await FetchContentAsync(client, logger, cancellationToken);
         var sessionIds = await FetchSessionIdsAsync(client, logger, cancellationToken);
+        var sessions = await FetchSessionsAsync(client, logger, sessionIds, cancellationToken);
+        var content = await FetchContentAsync(client, logger, cancellationToken);
         var incidents = await FetchIncidentsAsync(client, logger, sessionIds, cancellationToken);
         var units = await FetchUnitsAsync(client, logger, sessionIds, cancellationToken);
+        var botActivity = await FetchBotActivityAsync(client, logger, sessionIds, cancellationToken);
+        var featureFlags = await FetchFeatureFlagsAsync(client, logger, cancellationToken);
 
-        return Results.Ok(new AdminDashboardSummaryDto(health, sessions, content, incidents, units));
+        return Results.Ok(new AdminDashboardSummaryDto(health, sessions, content, incidents, units, botActivity, featureFlags));
     }).RequireRateLimiting("admin");
 
 app.MapGet("/", () => Results.Content(landingHtml, "text/html")).RequireRateLimiting("public");
 app.MapGet("/app", () => Results.Content(userDashboardHtml, "text/html")).RequireRateLimiting("public");
+app.MapGet("/ops", () => Results.Content(operationsHtml, "text/html")).RequireRateLimiting("public");
 app.MapGet("/admin", () => Results.Content(dashboardHtml, "text/html")).RequireRateLimiting("admin");
+app.MapGet("/opis/{**path}", (string? path) =>
+    string.IsNullOrEmpty(path)
+        ? Results.File(
+            Path.Combine(app.Environment.ContentRootPath, "wwwroot", "opis", "index.html"),
+            contentType: "text/html; charset=utf-8")
+        : Results.NotFound()).RequireRateLimiting("admin");
+app.MapGet("/instrukcja/{**path}", (string? path) =>
+    string.IsNullOrEmpty(path)
+        ? Results.File(
+            Path.Combine(app.Environment.ContentRootPath, "wwwroot", "instrukcja", "index.html"),
+            contentType: "text/html; charset=utf-8")
+        : Results.NotFound()).RequireRateLimiting("admin");
+
+// ── Standalone admin proxy endpoints ─────────────────────────────────────
+app.MapGet("/api/admin/bot-activity-proxy",
+    async (string? sessionId, IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+    {
+        var logger = loggerFactory.CreateLogger("AdminBotActivity");
+        using var client = httpClientFactory.CreateClient();
+        client.BaseAddress = apiBaseUri;
+        client.Timeout = TimeSpan.FromSeconds(5);
+        ApplyApiTokenIfConfigured(client, adminApiAuth);
+
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            var ids = await FetchSessionIdsAsync(client, logger, cancellationToken);
+            sessionId = ids.FirstOrDefault();
+        }
+
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return Results.Ok(new AdminDashboardBotActivityDto("no-sessions", null, [], null));
+
+        var activity = await FetchBotActivityAsync(client, logger, [sessionId], cancellationToken);
+        return Results.Ok(activity);
+    }).RequireRateLimiting("admin");
+
+app.MapGet("/api/admin/feature-flags-proxy",
+    async (IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+    {
+        var logger = loggerFactory.CreateLogger("AdminFeatureFlags");
+        using var client = httpClientFactory.CreateClient();
+        client.BaseAddress = apiBaseUri;
+        client.Timeout = TimeSpan.FromSeconds(5);
+        ApplyApiTokenIfConfigured(client, adminApiAuth);
+        var flags = await FetchFeatureFlagsAsync(client, logger, cancellationToken);
+        return Results.Ok(flags);
+    }).RequireRateLimiting("admin");
+
+app.MapPost("/api/admin/feature-flags-proxy/{key}",
+    async (string key, FeatureFlagOverridePayload body, IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+    {
+        var logger = loggerFactory.CreateLogger("AdminFeatureFlags");
+        using var client = httpClientFactory.CreateClient();
+        client.BaseAddress = apiBaseUri;
+        client.Timeout = TimeSpan.FromSeconds(5);
+        ApplyApiTokenIfConfigured(client, adminApiAuth);
+        try
+        {
+            using var response = await client.PostAsJsonAsync($"/api/admin/feature-flags/{key}", body, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                return Results.Problem($"API returned {(int)response.StatusCode}");
+            return Results.Ok(new { key, value = body.Value, applied = true });
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "AdminWeb could not set feature flag {Key}", key);
+            return Results.Problem(ex.Message);
+        }
+    }).RequireRateLimiting("admin");
 
 app.Run();
 
 static bool IsPublicPath(string path) =>
     path.Equals("/", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/app", StringComparison.OrdinalIgnoreCase) ||
+    path.Equals("/ops", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
     path.StartsWith("/health/", StringComparison.OrdinalIgnoreCase) ||
     path.StartsWith("/css/", StringComparison.OrdinalIgnoreCase) ||
     path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase) ||
     path.StartsWith("/api/public/", StringComparison.OrdinalIgnoreCase) ||
-    path.Equals("/api/user/dashboard", StringComparison.OrdinalIgnoreCase);
+    path.Equals("/api/user/dashboard", StringComparison.OrdinalIgnoreCase) ||
+    path.Equals("/api/ops/dashboard", StringComparison.OrdinalIgnoreCase);
 
 static bool RequiresAdminAuth(string path) =>
     path.Equals("/admin", StringComparison.OrdinalIgnoreCase) ||
+    path.Equals("/opis", StringComparison.OrdinalIgnoreCase) ||
+    path.StartsWith("/opis/", StringComparison.OrdinalIgnoreCase) ||
+    path.Equals("/instrukcja", StringComparison.OrdinalIgnoreCase) ||
+    path.StartsWith("/instrukcja/", StringComparison.OrdinalIgnoreCase) ||
     path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase);
 
 static string GetRateLimitPartitionKey(HttpContext context, string policyName) =>
@@ -307,6 +418,20 @@ static async Task<AdminDashboardApiDto> FetchHealthAsync(
 {
     try
     {
+        using var backendResponse = await client.GetAsync("/health/backend", cancellationToken);
+        if (backendResponse.IsSuccessStatusCode)
+        {
+            var backendPayload = await backendResponse.Content.ReadFromJsonAsync<AdminBackendHealthResponseDto>(cancellationToken);
+            return new AdminDashboardApiDto(
+                "online",
+                backendPayload?.Version ?? "v26",
+                backendPayload?.Service ?? "Alarm112.Api",
+                backendPayload?.Store,
+                null,
+                backendPayload?.ActiveSessions,
+                backendPayload?.SessionGcEnabled);
+        }
+
         using var response = await client.GetAsync("/health", cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -315,7 +440,9 @@ static async Task<AdminDashboardApiDto> FetchHealthAsync(
                 null,
                 $"HTTP {(int)response.StatusCode}",
                 null,
-                $"Backend returned {(int)response.StatusCode}.");
+                $"Backend returned {(int)response.StatusCode}.",
+                null,
+                null);
         }
 
         var payload = await response.Content.ReadFromJsonAsync<AdminHealthResponseDto>(cancellationToken);
@@ -324,12 +451,14 @@ static async Task<AdminDashboardApiDto> FetchHealthAsync(
             payload?.Version ?? "v26",
             payload?.Service ?? "Alarm112.Api",
             payload?.Store,
+            null,
+            null,
             null);
     }
     catch (Exception ex)
     {
         logger.LogWarning(ex, "Dashboard could not read API health.");
-        return new AdminDashboardApiDto("offline", null, null, null, ex.Message);
+        return new AdminDashboardApiDto("offline", null, null, null, ex.Message, null, null);
     }
 }
 
@@ -515,27 +644,61 @@ static async Task<UserDashboardShowcaseDto> FetchShowcaseMissionAsync(
 static async Task<AdminDashboardSessionsDto> FetchSessionsAsync(
     HttpClient client,
     ILogger logger,
+    IReadOnlyCollection<string> sessionIds,
     CancellationToken cancellationToken)
 {
+    if (sessionIds.Count == 0)
+        return new AdminDashboardSessionsDto("ok", 0, "Brak aktywnych sesji.", "Role: H0/B0", 0, null);
+
     try
     {
-        using var response = await client.GetAsync("/api/sessions?page=1&pageSize=1", cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        var totalCount = sessionIds.Count;
+        using (var totalResponse = await client.GetAsync("/api/sessions?page=1&pageSize=1", cancellationToken))
         {
-            return new AdminDashboardSessionsDto(
-                "unavailable",
-                null,
-                $"HTTP {(int)response.StatusCode}",
-                $"Session endpoint returned {(int)response.StatusCode}.");
+            if (totalResponse.IsSuccessStatusCode)
+            {
+                var totalPayload = await totalResponse.Content.ReadFromJsonAsync<AdminSessionsResponseDto>(cancellationToken);
+                if (totalPayload is not null)
+                    totalCount = totalPayload.TotalCount;
+            }
         }
 
-        var payload = await response.Content.ReadFromJsonAsync<AdminSessionsResponseDto>(cancellationToken);
-        return new AdminDashboardSessionsDto("ok", payload?.TotalCount ?? 0, "Aktywne sesje z API.", null);
+        var roleSummary = (string?)null;
+        var botBackfillCount = (int?)null;
+
+        var snapshotResponses = await Task.WhenAll(sessionIds.Select(async sessionId =>
+        {
+            using var response = await client.GetAsync($"/api/sessions/{sessionId}", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            return await response.Content.ReadFromJsonAsync<SessionSnapshotDto>(cancellationToken);
+        }));
+
+        var roles = snapshotResponses
+            .Where(snapshot => snapshot is not null)
+            .SelectMany(snapshot => snapshot!.Roles)
+            .ToList();
+
+        if (roles.Count > 0)
+        {
+            var humanCount = roles.Count(role => role.HasHuman);
+            var botCount = roles.Count(role => role.HasBot);
+            roleSummary = $"Role: H{humanCount}/B{botCount}";
+            botBackfillCount = roles.Count(role => role.HasBot && !role.HasHuman);
+        }
+
+        return new AdminDashboardSessionsDto(
+            "ok",
+            totalCount,
+            "Aktywne sesje z API.",
+            roleSummary,
+            botBackfillCount,
+            null);
     }
     catch (Exception ex)
     {
         logger.LogWarning(ex, "Admin dashboard could not read session summary.");
-        return new AdminDashboardSessionsDto("unavailable", null, null, ex.Message);
+        return new AdminDashboardSessionsDto("unavailable", null, null, null, null, ex.Message);
     }
 }
 
@@ -679,6 +842,61 @@ static async Task<AdminDashboardUnitsDto> FetchUnitsAsync(
     }
 }
 
+static async Task<AdminDashboardBotActivityDto> FetchBotActivityAsync(
+    HttpClient client,
+    ILogger logger,
+    IReadOnlyCollection<string> sessionIds,
+    CancellationToken cancellationToken)
+{
+    if (sessionIds.Count == 0)
+        return new AdminDashboardBotActivityDto("no-sessions", null, [], null);
+
+    var sessionId = sessionIds.First();
+    try
+    {
+        using var response = await client.GetAsync($"/api/v26/bot-activity/{sessionId}", cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return new AdminDashboardBotActivityDto("unavailable", sessionId, [],
+                $"HTTP {(int)response.StatusCode}");
+
+        var payload = await response.Content.ReadFromJsonAsync<BotActivityResponseDto>(cancellationToken);
+        var entries = payload?.Entries?
+            .Select(e => new BotActionEntryDto(e.Role, e.ActionType, e.Reason, e.Timestamp))
+            .ToList() ?? [];
+
+        return new AdminDashboardBotActivityDto("ok", sessionId, entries, null);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Admin dashboard could not read bot activity for session {SessionId}", sessionId);
+        return new AdminDashboardBotActivityDto("unavailable", sessionId, [], ex.Message);
+    }
+}
+
+static async Task<AdminDashboardFeatureFlagsDto> FetchFeatureFlagsAsync(
+    HttpClient client,
+    ILogger logger,
+    CancellationToken cancellationToken)
+{
+    try
+    {
+        using var response = await client.GetAsync("/api/admin/feature-flags", cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            return new AdminDashboardFeatureFlagsDto("unavailable", 0, 0, [],
+                $"HTTP {(int)response.StatusCode}");
+
+        var payload = await response.Content.ReadFromJsonAsync<IReadOnlyCollection<FeatureFlagEntryDto>>(cancellationToken);
+        var flags = payload ?? [];
+        var enabledCount = flags.Count(f => f.Value);
+        return new AdminDashboardFeatureFlagsDto("ok", flags.Count, enabledCount, flags.ToList(), null);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Admin dashboard could not read feature flags.");
+        return new AdminDashboardFeatureFlagsDto("unavailable", 0, 0, [], ex.Message);
+    }
+}
+
 static string? TryCreateApiAccessToken(AdminApiAuthOptions options)
 {
     if (string.IsNullOrWhiteSpace(options.SigningKey) || options.SigningKey.Length < 32)
@@ -745,7 +963,9 @@ internal sealed record AdminDashboardSummaryDto(
     AdminDashboardSessionsDto Sessions,
     AdminDashboardContentDto Content,
     AdminDashboardIncidentsDto Incidents,
-    AdminDashboardUnitsDto Units);
+    AdminDashboardUnitsDto Units,
+    AdminDashboardBotActivityDto BotActivity,
+    AdminDashboardFeatureFlagsDto FeatureFlags);
 
 internal sealed record UserDashboardSummaryDto(
     AdminDashboardApiDto Api,
@@ -817,12 +1037,16 @@ internal sealed record AdminDashboardApiDto(
     string? Version,
     string? Service,
     string? Store,
-    string? Error);
+    string? Error,
+    int? ActiveSessions,
+    bool? SessionGcEnabled);
 
 internal sealed record AdminDashboardSessionsDto(
     string Status,
     int? TotalCount,
     string? Summary,
+    string? RoleSummary,
+    int? BotBackfillCount,
     string? Error);
 
 internal sealed record AdminDashboardContentDto(
@@ -852,6 +1076,15 @@ internal sealed record AdminHealthResponseDto(
     string Version,
     string? Store);
 
+internal sealed record AdminBackendHealthResponseDto(
+    bool Ok,
+    string Status,
+    string Service,
+    string Version,
+    string? Store,
+    int ActiveSessions,
+    bool SessionGcEnabled);
+
 internal sealed record AdminSessionsResponseDto(
     int Page,
     int PageSize,
@@ -869,5 +1102,41 @@ internal sealed record ContactLeadResponseDto(
     string Status,
     string Message,
     DateTimeOffset Utc);
+
+internal sealed record FeatureFlagOverridePayload(bool Value);
+
+internal sealed record BotActivityResponseDto(
+    string SessionId,
+    IReadOnlyCollection<BotActivityEntryApiDto>? Entries);
+
+internal sealed record BotActivityEntryApiDto(
+    string Role,
+    string ActionType,
+    string Reason,
+    DateTimeOffset Timestamp);
+
+internal sealed record AdminDashboardBotActivityDto(
+    string Status,
+    string? SessionId,
+    IReadOnlyCollection<BotActionEntryDto> RecentActions,
+    string? Error);
+
+internal sealed record BotActionEntryDto(
+    string Role,
+    string ActionType,
+    string Reason,
+    DateTimeOffset Timestamp);
+
+internal sealed record AdminDashboardFeatureFlagsDto(
+    string Status,
+    int TotalCount,
+    int EnabledCount,
+    IReadOnlyCollection<FeatureFlagEntryDto> Flags,
+    string? Error);
+
+internal sealed record FeatureFlagEntryDto(
+    string Key,
+    bool Value,
+    string Description);
 
 public partial class Program { }

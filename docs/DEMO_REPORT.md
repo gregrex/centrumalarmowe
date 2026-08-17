@@ -22,7 +22,7 @@
 | Skrypty weryfikacji | ✅ DONE | verify.ps1, docker-verify.ps1, smoke-v26.ps1, find-free-port.ps1 |
 | Infrastruktura | ✅ DONE | Dockerfile z data/ copy, healthchecks, named volumes |
 | AI Bot system | 🟡 PARTIAL | BotTickHostedService działa; ExecuteBotTickAsync wymaga mutacji stanu |
-| Unity client | 🟡 PARTIAL | Szkielety klientów C# w `client-unity/Assets/Scripts/` |
+| Stride client | 🟡 PARTIAL | Szkielety klientów C# w `client-stride/Assets/Scripts/` |
 | Autentykacja | 🔲 OUT-OF-SCOPE | Poza zakresem v26 per dokumentacja |
 
 ---
@@ -134,7 +134,7 @@ docker compose -f infra/docker-compose.yml up --build -d
 | BotDirector | `ExecuteBotTickAsync` nie mutuje stanu sesji | P1 | Boty "tykają" ale nie zmieniają stanu gry |
 | PostgreSQL | `InMemorySessionStore` — stan nie przeżywa restartu | P1 | Restart = reset; MVP behaviour |
 | Autentykacja | Brak JWT/auth na żadnym endpoincie | OUT-OF-SCOPE v26 | Plan: v27 |
-| Unity client | Szkielety C# bez logiki UI | OUT-OF-SCOPE backend-only | Niezależny projekt Unity |
+| Stride client | Szkielety C# bez logiki UI | OUT-OF-SCOPE backend-only | Niezależny projekt Stride |
 | Redis | Skonfigurowany w compose, brak implementacji w kodzie | P1 | Fallback to in-memory |
 
 ---

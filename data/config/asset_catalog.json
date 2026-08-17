@@ -1,0 +1,86 @@
+{
+  "version": "v26",
+  "updatedAtUtc": "2026-05-27T00:00:00Z",
+  "items": [
+    {
+      "id": "hud_calloperator_base",
+      "category": "ui",
+      "priority": 1,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/ui/hud/calloperator/hud_calloperator_base.png",
+      "notes": "Podstawowy layout HUD roli CallOperator."
+    },
+    {
+      "id": "hud_dispatcher_base",
+      "category": "ui",
+      "priority": 1,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/ui/hud/dispatcher/hud_dispatcher_base.png",
+      "notes": "Podstawowy layout HUD roli Dispatcher."
+    },
+    {
+      "id": "hud_operations_base",
+      "category": "ui",
+      "priority": 1,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/ui/hud/operations/hud_operations_base.png",
+      "notes": "Podstawowy layout HUD roli OperationsCoordinator."
+    },
+    {
+      "id": "hud_crisis_base",
+      "category": "ui",
+      "priority": 1,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/ui/hud/crisis/hud_crisis_base.png",
+      "notes": "Podstawowy layout HUD roli CrisisOfficer."
+    },
+    {
+      "id": "unit_icons_set_a",
+      "category": "icons",
+      "priority": 2,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/ui/icons/unit_icons_set_a.png",
+      "notes": "Ikony jednostek: policja, straz, medyczne."
+    },
+    {
+      "id": "incident_markers_set_a",
+      "category": "icons",
+      "priority": 2,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/map/markers/incident_markers_set_a.png",
+      "notes": "Markery mapy dla kategorii incydentow."
+    },
+    {
+      "id": "city_tiles_day_core",
+      "category": "environment",
+      "priority": 3,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/map/tiles/city_tiles_day_core.png",
+      "notes": "Podstawowe tile sety miasta (day)."
+    },
+    {
+      "id": "city_tiles_night_core",
+      "category": "environment",
+      "priority": 3,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/map/tiles/city_tiles_night_core.png",
+      "notes": "Podstawowe tile sety miasta (night)."
+    },
+    {
+      "id": "showcase_background_pack",
+      "category": "environment",
+      "priority": 4,
+      "targetPlatforms": [ "pc", "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/scenes/showcase/showcase_background_pack.png",
+      "notes": "Tla i warstwy parallax dla showcase."
+    },
+    {
+      "id": "promo_store_capsule_set",
+      "category": "marketing",
+      "priority": 5,
+      "targetPlatforms": [ "android", "ios", "web" ],
+      "placeholderPath": "data/art/placeholders/marketing/store/promo_store_capsule_set.png",
+      "notes": "Materiały sklepowe i screenshoty promocyjne."
+    }
+  ]
+}

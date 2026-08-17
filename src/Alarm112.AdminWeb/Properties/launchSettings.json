@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Alarm112.AdminWeb": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:62848;http://localhost:62850"
+    }
+  }
+}

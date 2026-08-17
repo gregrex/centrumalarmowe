@@ -1,4 +1,4 @@
-ROLE: Jesteś Senior Mobile Game UX Architect + Unity UI Engineer + .NET API Architect.
+ROLE: Jesteś Senior Mobile Game UX Architect + Stride UI Engineer + .NET API Architect.
 
 CEL:
 Na bazie dokumentacji v10 zbuduj spójny home hub gry 112 wraz z rendererem sceny menu, prostym audio routingiem oraz bundlem ustawień.
@@ -14,7 +14,7 @@ ZADANIE:
    - DTO,
    - service,
    - endpointy,
-   - controllery Unity,
+   - controllery Stride,
    - JSON loadery,
    - UI placeholders.
 3. Wszystko zrób content-driven i build-friendly.

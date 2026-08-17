@@ -9,7 +9,7 @@ ZADANIE:
 - trzymaj się stylu premium dark operations,
 - priorytetem jest czytelność mobilna,
 - przygotuj bibliotekę ikon, alertów, portretów i mapowych presetów,
-- dodaj zasady atlasowania i importu do Unity,
+- dodaj zasady atlasowania i importu do Stride,
 - ogranicz liczbę materiałów i efektów do produkcyjnego minimum.
 
 OUTPUT:

@@ -13,10 +13,6 @@ $required = @(
     "src/Alarm112.Contracts/DispatchCommandDto.cs",
     "src/Alarm112.Application/Interfaces/ICityMapService.cs",
     "src/Alarm112.Application/Services/CityMapService.cs",
-    "client-unity/Assets/Scripts/Runtime/Map/CityMapController.cs",
-    "client-unity/Assets/Scripts/Runtime/Map/LiveUnitListController.cs",
-    "client-unity/Assets/Scripts/Runtime/Map/IncidentCardController.cs",
-    "client-unity/Assets/Scripts/Runtime/Map/RoundTimelineController.cs"
 )
 
 foreach ($item in $required) {

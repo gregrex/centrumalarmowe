@@ -194,7 +194,7 @@ docker compose -f infra/docker-compose.yml down
 1. **Architektura DDD**: Domain → Application → API z unidirektionalnymi zależnościami
 2. **Content-driven**: dane ładowane z JSON bundli, nie hardkodowane
 3. **AI Bot fallback**: BotTickHostedService automatycznie obsługuje nieobsadzone role
-4. **SignalR real-time**: eventy sesji wysyłane do klientów Unity przez WebSocket
+4. **SignalR real-time**: eventy sesji wysyłane do klientów Stride przez WebSocket
 5. **In-Memory store**: na v26 sesje przechowywane w pamięci; PostgreSQL docelowo
 6. **Rate limiting + CORS**: zabezpieczenia produkcyjne włączone
 7. **Structured error handling**: ProblemDetails dla wszystkich błędów

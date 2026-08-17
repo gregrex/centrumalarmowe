@@ -9,4 +9,4 @@ ZADANIE:
 4. Dodaj next mission handoff.
 5. Zachowaj pełną spójność art/audio/UI.
 
-OUTPUT: pliki w /docs, /data, /src i /client-unity zgodnie z dokumentacją v19.
+OUTPUT: pliki w /docs, /data, /src i /client-stride zgodnie z dokumentacją v19.

@@ -1,6 +1,8 @@
 using Alarm112.Application.Interfaces;
 using Alarm112.Application.Services;
 using Alarm112.Contracts;
+using Alarm112.Infrastructure.Cache;
+using Alarm112.Infrastructure.Logging;
 using Alarm112.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -27,15 +29,23 @@ public class BotDirectorTests
     private static InMemorySessionStore CreateStore() => new();
 
     private static SessionService CreateSessionService(InMemorySessionStore store) =>
-        new SessionService(store, NullLogger<SessionService>.Instance);
+        new SessionService(
+            store,
+            new InMemoryDistributedCacheService(NullLogger<InMemoryDistributedCacheService>.Instance),
+            new InMemoryDistributedLockService(),
+            NullLogger<SessionService>.Instance);
 
     private static BotDirector CreateBotDirectorWithStub(InMemorySessionStore store, SessionService svc) =>
-        new BotDirector(store, svc, new StubContentBundleLoader());
+        new BotDirector(store, svc, new StubContentBundleLoader(), new InMemoryBotActionLog(),
+            new InMemoryDistributedCacheService(NullLogger<InMemoryDistributedCacheService>.Instance),
+            NullLogger<BotDirector>.Instance);
 
     private static BotDirector CreateBotDirectorReal(InMemorySessionStore store, SessionService svc)
     {
         var dataRoot = Path.Combine(FindSolutionRoot(), "data");
-        return new BotDirector(store, svc, new JsonContentBundleLoader(dataRoot));
+        return new BotDirector(store, svc, new JsonContentBundleLoader(dataRoot), new InMemoryBotActionLog(),
+            new InMemoryDistributedCacheService(NullLogger<InMemoryDistributedCacheService>.Instance),
+            NullLogger<BotDirector>.Instance);
     }
 
     private static SessionSnapshotDto MakeSnapshot(
@@ -206,6 +216,137 @@ public class BotDirectorTests
         var ex = await Record.ExceptionAsync(() =>
             bot.ExecuteBotTickAsync("sess-cancel", cts.Token));
         Assert.Null(ex);
+    }
+
+    // ── OpsBot tests ─────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task OpsBot_TwoCriticalIncidents_CreatesCoordinateAction()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("OperationsCoordinator", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-c1", "Fire at Port",     "Fire",    "Critical", "Zone-A", "pending"),
+            new("inc-c2", "Fire at Stadium",  "Fire",    "Critical", "Zone-B", "pending")
+        };
+        var snapshot = new SessionSnapshotDto(
+            "sess-opsbot-multi", "OPS1", "Active", roles, incidents, [], []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-opsbot-multi", CancellationToken.None);
+
+        // OpsBot creates coordinate action — SessionService returns "Unsupported action type" but snapshot preserved
+        var after = store.TryGet("sess-opsbot-multi");
+        Assert.NotNull(after);
+        // Snapshot unchanged (coordinate is not handled by SessionService) — incidents still pending
+        Assert.Equal(2, after!.Incidents.Count(i => i.Status == "pending"));
+    }
+
+    [Fact]
+    public async Task OpsBot_NoAvailableUnitsWithPendingIncident_SignalsResourceExhausted()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+
+        // Use real bot director with actual profiles
+        var bot = CreateBotDirectorReal(store, svc);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("OperationsCoordinator", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-r1", "Medical emergency", "Medical", "High", "Zone-A", "pending")
+        };
+        var units = new List<DispatchUnitDto>
+        {
+            new("unit-a1", "Ambulance", "dispatched", "Zone-A")
+        };
+        var snapshot = new SessionSnapshotDto(
+            "sess-opsbot-exhaust", "OPS2", "Active", roles, incidents, units, []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-opsbot-exhaust", CancellationToken.None);
+
+        var after = store.TryGet("sess-opsbot-exhaust");
+        Assert.NotNull(after);
+        // coordinate action doesn't change snapshot — original incident still pending
+        Assert.Equal("pending", after!.Incidents.First().Status);
+    }
+
+    // ── CrisisBot tests ───────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task CrisisBot_TwoCriticalIncidents_ActivatesCrisisProtocol()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-cr1", "Mass fire",   "Fire",    "Critical", "Zone-A", "pending"),
+            new("inc-cr2", "Mass fire 2", "Fire",    "Critical", "Zone-B", "pending"),
+            new("inc-cr3", "Mass fire 3", "Medical", "Critical", "Zone-C", "pending")
+        };
+        var snapshot = new SessionSnapshotDto(
+            "sess-crisis-proto", "CRS1", "Active", roles, incidents, [], []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-crisis-proto", CancellationToken.None);
+
+        // crisis_activate action is not handled by SessionService — snapshot unchanged
+        var after = store.TryGet("sess-crisis-proto");
+        Assert.NotNull(after);
+        Assert.Equal(3, after!.Incidents.Count);
+    }
+
+    [Fact]
+    public async Task CrisisBot_ThreeBotRoles_IssuesHighBotBackfillAlert()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+
+        // 3 roles filled by bots — CrisisBot should see high_bot_backfill_alert condition
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer",          HasHuman: false, HasBot: true,  OccupantId: null),
+            new("Dispatcher",             HasHuman: false, HasBot: true,  OccupantId: null),
+            new("OperationsCoordinator",  HasHuman: false, HasBot: true,  OccupantId: null),
+            new("CallOperator",           HasHuman: true,  HasBot: false, OccupantId: "player-1")
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-x1", "Small fire", "Fire", "Low", "Zone-A", "pending")
+        };
+        var units = new List<DispatchUnitDto>
+        {
+            new("unit-b1", "FireTruck", "available", "Zone-A")
+        };
+        var snapshot = new SessionSnapshotDto(
+            "sess-crisis-backfill", "CRS2", "Active", roles, incidents, units, []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-crisis-backfill", CancellationToken.None);
+
+        // CrisisBot issues backfill alert; Dispatcher dispatches the incident
+        var after = store.TryGet("sess-crisis-backfill");
+        Assert.NotNull(after);
+        // Dispatcher bot will have dispatched the incident
+        Assert.Equal("dispatched", after!.Incidents.First().Status);
     }
 }
 

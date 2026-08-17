@@ -1,0 +1,126 @@
+name: ${COMPOSE_PROJECT_NAME:-centrumalarmowe}
+
+services:
+  centrumalarmowe_api:
+    image: ${STACK_PREFIX:-centrumalarmowe}-api:prod
+    container_name: ${STACK_PREFIX:-centrumalarmowe}_api
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: src/Alarm112.Api/Dockerfile
+    env_file:
+      - ./env/backend.prod.env
+      - ./env/stack.prod.env
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__Main=Host=${STACK_PREFIX:-centrumalarmowe}_db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      - Redis__Connection=${STACK_PREFIX:-centrumalarmowe}_redis:6379,password=${REDIS_PASSWORD}
+      - ContentBundles__DataRoot=/app/data
+      - Cors__AllowedOrigins=https://${PUBLIC_DOMAIN}
+      - AllowedHosts=${PUBLIC_DOMAIN};localhost
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-17680}:8080"
+    networks:
+      - centrumalarmowe_internal
+      - centrumalarmowe_proxy
+    depends_on:
+      centrumalarmowe_db:
+        condition: service_healthy
+      centrumalarmowe_redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  centrumalarmowe_web:
+    image: ${STACK_PREFIX:-centrumalarmowe}-web:prod
+    container_name: ${STACK_PREFIX:-centrumalarmowe}_web
+    restart: unless-stopped
+    build:
+      context: ..
+      dockerfile: src/Alarm112.AdminWeb/Dockerfile
+    env_file:
+      - ./env/web.prod.env
+      - ./env/stack.prod.env
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - ApiBaseUrl=http://${STACK_PREFIX:-centrumalarmowe}_api:8080
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-17681}:8080"
+    networks:
+      - centrumalarmowe_internal
+      - centrumalarmowe_proxy
+    depends_on:
+      centrumalarmowe_api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  centrumalarmowe_db:
+    image: postgres:16
+    container_name: ${STACK_PREFIX:-centrumalarmowe}_db
+    restart: unless-stopped
+    env_file:
+      - ./env/stack.prod.env
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    networks:
+      - centrumalarmowe_internal
+    volumes:
+      - centrumalarmowe_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  centrumalarmowe_redis:
+    image: redis:7
+    container_name: ${STACK_PREFIX:-centrumalarmowe}_redis
+    restart: unless-stopped
+    env_file:
+      - ./env/stack.prod.env
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    networks:
+      - centrumalarmowe_internal
+    volumes:
+      - centrumalarmowe_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  centrumalarmowe_db_data:
+    name: ${STACK_PREFIX:-centrumalarmowe}_db_data
+  centrumalarmowe_redis_data:
+    name: ${STACK_PREFIX:-centrumalarmowe}_redis_data
+
+networks:
+  centrumalarmowe_internal:
+    name: ${STACK_PREFIX:-centrumalarmowe}_internal
+    driver: bridge
+    internal: true
+  centrumalarmowe_proxy:
+    name: ${STACK_PREFIX:-centrumalarmowe}_proxy
+    driver: bridge

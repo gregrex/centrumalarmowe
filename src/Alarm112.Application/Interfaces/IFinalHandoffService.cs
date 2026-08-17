@@ -2,6 +2,10 @@ using Alarm112.Contracts;
 
 namespace Alarm112.Application.Interfaces;
 
+/// <summary>
+/// DEV-ONLY: Śledzi finalny handoff do sklepu (Store Compliance, demo package, playtest/release/liveops loop).
+/// Nie jest częścią logiki produktowej gry. Może być przeniesiony do DevTools przed wdrożeniem produkcyjnym.
+/// </summary>
 public interface IFinalHandoffService
 {
     Task<FinalHandoffPackDto> GetFinalHandoffPackAsync(CancellationToken cancellationToken);

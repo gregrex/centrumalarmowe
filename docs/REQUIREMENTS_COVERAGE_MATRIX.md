@@ -93,24 +93,24 @@
 
 ---
 
-## 5. Klient Unity
+## 5. Klient Stride
 
 | Wymaganie | Komponent | Status | Pliki / kod | Test | Uwagi |
 |-----------|-----------|--------|-------------|------|-------|
-| Splash screen | Unity/Menu | 🟡 PARTIAL | `Menu/` (29 plików) | brak | szkielety |
-| Main menu / home hub | Unity/Menu | 🟡 PARTIAL | `Menu/` | brak | |
-| Lobby / wybór trybu | Unity/Lobby | 🟡 PARTIAL | `Lobby/` (3 pliki) | brak | |
-| Wybór roli | Unity/Session | 🟡 PARTIAL | `Session/` (24 pliki) | brak | |
-| Briefing scenariusza | Unity/Session | 🟡 PARTIAL | `Session/` | brak | |
-| Ekran główny miasta (mapa) | Unity/Map | 🟡 PARTIAL | `Map/` (13 pliki) | brak | |
-| Panel zgłoszeń (operator HUD) | Unity/UI/Huds | 🟡 PARTIAL | `UI/Huds/` (4 pliki) | brak | |
-| Panel dyspozycji (dispatcher HUD) | Unity/UI/Huds | 🟡 PARTIAL | `UI/Huds/` | brak | |
-| Panel aktywnych zdarzeń | Unity/UI | 🟡 PARTIAL | `UI/` | brak | |
-| Raport końca zmiany | Unity/UI/Reports | 🟡 PARTIAL | `UI/Reports/` (7 pliki) | brak | |
-| AI boty w Unity | Unity/Bots | 🟡 PARTIAL | `Bots/` (4 pliki) | brak | |
-| Networking / SignalR | Unity/Networking | 🟡 PARTIAL | `Networking/` (2 pliki) | brak | |
-| Coop | Unity/Coop | 🟡 PARTIAL | `Coop/` (1 plik) | brak | minimalny |
-| Quick play | Unity/QuickPlay | 🟡 PARTIAL | `QuickPlay/` (2 pliki) | brak | |
+| Splash screen | Stride/Menu | 🟡 PARTIAL | `Menu/` (29 plików) | brak | szkielety |
+| Main menu / home hub | Stride/Menu | 🟡 PARTIAL | `Menu/` | brak | |
+| Lobby / wybór trybu | Stride/Lobby | 🟡 PARTIAL | `Lobby/` (3 pliki) | brak | |
+| Wybór roli | Stride/Session | 🟡 PARTIAL | `Session/` (24 pliki) | brak | |
+| Briefing scenariusza | Stride/Session | 🟡 PARTIAL | `Session/` | brak | |
+| Ekran główny miasta (mapa) | Stride/Map | 🟡 PARTIAL | `Map/` (13 pliki) | brak | |
+| Panel zgłoszeń (operator HUD) | Stride/UI/Huds | 🟡 PARTIAL | `UI/Huds/` (4 pliki) | brak | |
+| Panel dyspozycji (dispatcher HUD) | Stride/UI/Huds | 🟡 PARTIAL | `UI/Huds/` | brak | |
+| Panel aktywnych zdarzeń | Stride/UI | 🟡 PARTIAL | `UI/` | brak | |
+| Raport końca zmiany | Stride/UI/Reports | 🟡 PARTIAL | `UI/Reports/` (7 pliki) | brak | |
+| AI boty w Stride | Stride/Bots | 🟡 PARTIAL | `Bots/` (4 pliki) | brak | |
+| Networking / SignalR | Stride/Networking | 🟡 PARTIAL | `Networking/` (2 pliki) | brak | |
+| Coop | Stride/Coop | 🟡 PARTIAL | `Coop/` (1 plik) | brak | minimalny |
+| Quick play | Stride/QuickPlay | 🟡 PARTIAL | `QuickPlay/` (2 pliki) | brak | |
 
 ---
 
@@ -160,7 +160,7 @@
 | Wymaganie | Komponent | Status | Pliki | Uwagi |
 |-----------|-----------|--------|-------|-------|
 | 4 role (CallOperator, Dispatcher, OperationsCoordinator, CrisisOfficer) | Domain | ✅ DONE | `RoleType.cs` | |
-| Role-based HUD | Unity | 🟡 PARTIAL | `UI/Huds/` | |
+| Role-based HUD | Stride | 🟡 PARTIAL | `UI/Huds/` | |
 | Autentykacja API | API | ❌ MISSING | — | brak; uwaga: OUT-OF-SCOPE v26 per docs |
 
 ---
@@ -185,7 +185,7 @@
 | AI Boty | 2 | 1 | 2 |
 | Session State | 2 | 2 | 1 |
 | Admin Web | 1 | 0 | 8 |
-| Unity Client | 0 | 14 | 0 |
+| Stride Client | 0 | 14 | 0 |
 | Infrastruktura | 4 | 1 | 5 |
 | Content Pipeline | 3 | 1 | 0 |
 | Testy | 1 | 1 | 5 |

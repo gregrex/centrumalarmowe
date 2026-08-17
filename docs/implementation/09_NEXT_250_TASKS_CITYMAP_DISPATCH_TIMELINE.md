@@ -104,7 +104,7 @@
 99. Add timeline severity note.
 100. Freeze V6 API names.
 
-## Phase C — Unity starter
+## Phase C — Stride starter
 101. Add city map controller.
 102. Add city marker view model.
 103. Add live unit list controller.
@@ -154,7 +154,7 @@
 147. Add mobile perf notes.
 148. Add atlas notes.
 149. Add icon fallback notes.
-150. Freeze V6 Unity starter list.
+150. Freeze V6 Stride starter list.
 
 ## Phase D — Art, UX, audio
 151. Define premium 2D city map style.

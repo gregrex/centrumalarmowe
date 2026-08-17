@@ -1,4 +1,4 @@
-ROLE: Jesteś Senior Game Systems Designer + Unity UI Runtime Engineer + .NET API Integrator.
+ROLE: Jesteś Senior Game Systems Designer + Stride UI Runtime Engineer + .NET API Integrator.
 
 CEL:
 Rozbuduj vertical slice gry „112: Centrum Alarmowe” o:

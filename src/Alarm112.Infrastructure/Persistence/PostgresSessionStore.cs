@@ -31,6 +31,9 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         EnsureTableExists();
     }
 
+    /// <summary>Pobiera snapshot sesji z cache in-process lub z PostgreSQL.</summary>
+    /// <param name="sessionId">Identyfikator sesji.</param>
+    /// <returns>Snapshot sesji lub <c>null</c> jeśli sesja nie istnieje.</returns>
     public SessionSnapshotDto? TryGet(string sessionId)
     {
         if (_cache.TryGetValue(sessionId, out var cached)) return cached;
@@ -57,6 +60,13 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         }
     }
 
+    /// <summary>
+    /// Pobiera snapshot sesji lub tworzy nowy przez <paramref name="factory"/> jeśli nie istnieje.
+    /// Nowy snapshot jest natychmiast zapisywany do PostgreSQL.
+    /// </summary>
+    /// <param name="sessionId">Identyfikator sesji.</param>
+    /// <param name="factory">Delegat tworzący nowy snapshot gdy brak w bazie.</param>
+    /// <returns>Istniejący lub nowo utworzony snapshot sesji.</returns>
     public SessionSnapshotDto GetOrAdd(string sessionId, Func<string, SessionSnapshotDto> factory)
     {
         if (_cache.TryGetValue(sessionId, out var cached)) return cached;
@@ -85,6 +95,11 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         return newSnapshot;
     }
 
+    /// <summary>
+    /// Zapisuje snapshot sesji do PostgreSQL (UPSERT) i aktualizuje cache in-process.
+    /// Błąd zapisu do bazy jest logowany — cache pozostaje aktualny dla bieżącego węzła.
+    /// </summary>
+    /// <param name="snapshot">Snapshot sesji do zapisania.</param>
     public void Save(SessionSnapshotDto snapshot)
     {
         _cache[snapshot.SessionId] = snapshot;
@@ -110,6 +125,8 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         }
     }
 
+    /// <summary>Zwraca listę identyfikatorów aktywnych sesji (aktywność w ciągu ostatnich 2 godzin).</summary>
+    /// <returns>Lista session ID. Przy błędzie bazy — fallback do kluczy z cache in-process.</returns>
     public IReadOnlyList<string> GetActiveSessionIds()
     {
         try
@@ -128,6 +145,9 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         }
     }
 
+    /// <summary>Sprawdza czy połączenie z PostgreSQL jest aktywne przez wykonanie <c>SELECT 1</c>.</summary>
+    /// <param name="error">Komunikat błędu połączenia lub <c>null</c> jeśli sukces.</param>
+    /// <returns><c>true</c> jeśli baza jest osiągalna; <c>false</c> w przeciwnym razie.</returns>
     public bool CanConnect(out string? error)
     {
         try
@@ -139,6 +159,7 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         }
         catch (Exception ex)
         {
+            _logger.LogWarning(ex, "PostgresSessionStore.CanConnect: DB connectivity check failed");
             error = ex.Message;
             return false;
         }
@@ -166,5 +187,23 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
     }
 
     public void Dispose() => _dataSource.Dispose();
-}
 
+    /// <summary>Usuwa sesję z cache i bazy danych.</summary>
+    public bool Remove(string sessionId)
+    {
+        _cache.TryRemove(sessionId, out _);
+        try
+        {
+            using var conn = _dataSource.OpenConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM session_snapshots WHERE session_id = @id";
+            cmd.Parameters.AddWithValue("id", sessionId);
+            return cmd.ExecuteNonQuery() > 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "PostgresSessionStore.Remove: failed for session {SessionId}", sessionId);
+            return false;
+        }
+    }
+}

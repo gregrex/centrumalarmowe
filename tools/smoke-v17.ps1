@@ -19,11 +19,6 @@ $files = @(
   "src/Alarm112.Contracts/QuasiProductionDemoFlowDto.cs",
   "src/Alarm112.Application/Interfaces/IQuasiProductionDemoService.cs",
   "src/Alarm112.Application/Services/QuasiProductionDemoService.cs",
-  "client-unity/Assets/Scripts/Runtime/Map/VisualRuntimeRouteLayerController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/RecoveryDecisionCardsController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/MissionFailBranchController.cs",
-  "client-unity/Assets/Scripts/Runtime/UI/Reports/ReportRoomPolishController.cs",
-  "client-unity/Assets/Scripts/Runtime/Session/QuasiProductionDemoFlowController.cs"
 )
 foreach ($file in $files) {
   $full = Join-Path $Root $file

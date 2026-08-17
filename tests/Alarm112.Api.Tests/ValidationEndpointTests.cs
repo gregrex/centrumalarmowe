@@ -13,6 +13,14 @@ public sealed class ValidationEndpointTests(Alarm112ApiFactory factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 
+    private async Task<string> CreateSessionAsync()
+    {
+        var resp = await _client.PostAsync("/api/sessions/demo", null);
+        resp.EnsureSuccessStatusCode();
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        return json.GetProperty("sessionId").GetString()!;
+    }
+
     [Fact]
     public async Task PostActions_NullBody_Returns400()
     {
@@ -74,6 +82,62 @@ public sealed class ValidationEndpointTests(Alarm112ApiFactory factory)
             correlationId = "corr-001"
         });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostActions_DispatchWithoutPayload_Returns400WithPayloadJsonError()
+    {
+        var response = await _client.PostAsJsonAsync("/api/sessions/test123/actions", new
+        {
+            sessionId = "test123",
+            actorId = "player1",
+            role = "Dispatcher",
+            actionType = "dispatch",
+            payloadJson = (string?)null,
+            correlationId = "corr-003"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(payload.GetProperty("errors").TryGetProperty("PayloadJson", out _));
+    }
+
+    [Fact]
+    public async Task PostDispatchAction_AssignWithoutIncidentId_Returns422()
+    {
+        var sessionId = await CreateSessionAsync();
+        var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/dispatch-action", new
+        {
+            sessionId,
+            actorId = "player1",
+            actorRole = "Dispatcher",
+            actionType = "assign",
+            unitId = "AMB-01",
+            incidentId = (string?)null,
+            correlationId = "corr-assign-no-incident",
+            isBot = false
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostDispatchAction_HoldWithoutIncidentId_Returns200()
+    {
+        var sessionId = await CreateSessionAsync();
+        var response = await _client.PostAsJsonAsync($"/api/sessions/{sessionId}/dispatch-action", new
+        {
+            sessionId,
+            actorId = "player1",
+            actorRole = "Dispatcher",
+            actionType = "hold",
+            unitId = "AMB-01",
+            incidentId = (string?)null,
+            correlationId = "corr-hold-no-incident",
+            isBot = false
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]

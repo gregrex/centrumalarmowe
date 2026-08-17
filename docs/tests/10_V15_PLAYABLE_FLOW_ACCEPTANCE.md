@@ -14,5 +14,5 @@
 - pliki docs istnieją,
 - pliki data istnieją,
 - Program.cs ma endpointy v15,
-- Unity controllery istnieją,
+- Stride controllery istnieją,
 - smoke-v15 przechodzi.

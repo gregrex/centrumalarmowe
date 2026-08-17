@@ -8,7 +8,7 @@
 5. outcome resolved,
 6. objective delta applied,
 7. city pressure updated,
-8. new opportunity or escalation.
+8. new opportstride or escalation.
 
 ## Objective states
 - locked,

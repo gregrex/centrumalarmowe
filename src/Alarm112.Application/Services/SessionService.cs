@@ -3,29 +3,49 @@ using Alarm112.Application.Factories;
 using Alarm112.Application.Interfaces;
 using Alarm112.Contracts;
 using Microsoft.Extensions.Logging;
-using System.Collections.Concurrent;
 
 namespace Alarm112.Application.Services;
 
+/// <summary>
+/// Zarządza sesjami gry: tworzenie, odczyt, aplikowanie akcji gracza/bota oraz idempotentna deduplikacja.
+/// </summary>
+/// <remarks>
+/// Idempotency cache akcji jest przechowywany w <see cref="IDistributedCacheService"/>
+/// (Redis w produkcji, InMemory w dev/testach) — bezpieczne dla wdrożeń wielowęzłowych.
+/// Locki sesji używają <see cref="IDistributedLockService"/>: Redis w produkcji (multi-node safe),
+/// SemaphoreSlim w dev/testach.
+/// </remarks>
 public sealed class SessionService : ISessionService
 {
-    private readonly ISessionStore _store;
-    private readonly ILogger<SessionService> _logger;
-    private readonly ConcurrentDictionary<string, SessionActionResultDto> _processedActions = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _sessionLocks = new(StringComparer.Ordinal);
+    private static readonly TimeSpan ActionIdempotencyTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan SessionLockTtl = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan SessionLockTimeout = TimeSpan.FromSeconds(8);
 
-    public SessionService(ISessionStore store, ILogger<SessionService> logger)
+    private readonly ISessionStore _store;
+    private readonly IDistributedCacheService _cache;
+    private readonly IDistributedLockService _lockService;
+    private readonly ILogger<SessionService> _logger;
+
+    public SessionService(
+        ISessionStore store,
+        IDistributedCacheService cache,
+        IDistributedLockService lockService,
+        ILogger<SessionService> logger)
     {
         _store = store;
+        _cache = cache;
+        _lockService = lockService;
         _logger = logger;
     }
 
+    /// <summary>Zwraca snapshot sesji lub <c>null</c> gdy sesja nie istnieje.</summary>
     public Task<SessionSnapshotDto?> GetSnapshotAsync(string sessionId, CancellationToken cancellationToken)
     {
         var snapshot = _store.TryGet(sessionId);
         return Task.FromResult(snapshot);
     }
 
+    /// <summary>Tworzy nową sesję demo na podstawie <see cref="DemoFactory"/> i zapisuje ją w store.</summary>
     public Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken)
     {
         var sessionId = Guid.NewGuid().ToString("N");
@@ -34,6 +54,19 @@ public sealed class SessionService : ISessionService
         return Task.FromResult(snapshot);
     }
 
+    /// <summary>
+    /// Tworzy sesję showcase z polską treścią (4 incydenty, 5 jednostek) do demonstracji HUD-a
+    /// operatora i dyspozytora. Używana przez <c>POST /api/v26/showcase/start</c>.
+    /// </summary>
+    public Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken)
+    {
+        var sessionId = Guid.NewGuid().ToString("N");
+        var snapshot = ShowcaseSessionFactory.Create(sessionId);
+        _store.Save(snapshot);
+        return Task.FromResult(snapshot);
+    }
+
+    /// <summary>Zwraca stronicowaną listę aktywnych sesji.</summary>
     public Task<PaginatedListDto<SessionSnapshotDto>> GetActiveSessionsAsync(int page, int pageSize, CancellationToken cancellationToken)
     {
         if (page < 1) page = 1;
@@ -59,6 +92,10 @@ public sealed class SessionService : ISessionService
             items));
     }
 
+    /// <summary>
+    /// Przetwarza akcję gracza lub bota w kontekście sesji.
+    /// Idempotentne: ponowne wywołanie z tym samym <c>CorrelationId</c> zwraca poprzedni wynik z <c>Duplicate=true</c>.
+    /// </summary>
     public async Task<SessionActionResultDto> ApplyActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -72,15 +109,18 @@ public sealed class SessionService : ISessionService
                 "SessionId in the request body must match the route sessionId.");
         }
 
-        var actionKey = $"{sessionId}:{action.CorrelationId}";
-        if (_processedActions.TryGetValue(actionKey, out var cachedResult))
+        var cacheKey = $"session:idem:{sessionId}:{action.CorrelationId}";
+        var cachedResult = await _cache.GetAsync<SessionActionResultDto>(cacheKey, cancellationToken);
+        if (cachedResult is not null)
             return cachedResult with { Duplicate = true, Message = $"Action '{action.ActionType}' already processed for correlation '{action.CorrelationId}'." };
 
-        var sessionLock = _sessionLocks.GetOrAdd(sessionId, _ => new SemaphoreSlim(1, 1));
-        await sessionLock.WaitAsync(cancellationToken);
-        try
+        var sessionLock = await _lockService.AcquireAsync(
+            $"session:{sessionId}", SessionLockTtl, SessionLockTimeout, cancellationToken);
+        await using (sessionLock)
         {
-            if (_processedActions.TryGetValue(actionKey, out cachedResult))
+            // Double-check after acquiring lock
+            cachedResult = await _cache.GetAsync<SessionActionResultDto>(cacheKey, cancellationToken);
+            if (cachedResult is not null)
                 return cachedResult with { Duplicate = true, Message = $"Action '{action.ActionType}' already processed for correlation '{action.CorrelationId}'." };
 
             var snapshot = NormalizeSnapshot(_store.GetOrAdd(sessionId, id => DemoFactory.Create(id)));
@@ -100,12 +140,8 @@ public sealed class SessionService : ISessionService
                 action.ActionType,
                 outcome.Message);
 
-            _processedActions[actionKey] = result;
+            await _cache.SetAsync(cacheKey, result, ActionIdempotencyTtl, cancellationToken);
             return result;
-        }
-        finally
-        {
-            sessionLock.Release();
         }
     }
 
@@ -316,4 +352,57 @@ public sealed class SessionService : ISessionService
 
     private sealed record ActionPayload(string? IncidentId, string? UnitId);
     private sealed record ActionOutcome(SessionSnapshotDto Snapshot, bool Success, string Message);
+
+    // ── Presence — disconnect / reconnect ─────────────────────────────────────
+
+    /// <inheritdoc/>
+    public Task HandlePlayerDisconnectAsync(string sessionId, string role, CancellationToken cancellationToken)
+    {
+        var snapshot = _store.TryGet(sessionId);
+        if (snapshot is null)
+        {
+            _logger.LogWarning("HandlePlayerDisconnect: session {SessionId} not found", sessionId);
+            return Task.CompletedTask;
+        }
+
+        var updatedRoles = snapshot.Roles
+            .Select(r => string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase)
+                ? r with { HasHuman = false, HasBot = true }
+                : r)
+            .ToList();
+
+        var mutated = snapshot with { Roles = updatedRoles };
+        _store.Save(mutated);
+
+        _logger.LogInformation("Player disconnected from session {SessionId} role {Role} — bot takeover", sessionId, role);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public async Task HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken)
+    {
+        var snapshot = _store.TryGet(sessionId);
+        if (snapshot is null)
+        {
+            _logger.LogWarning("HandlePlayerReconnect: session {SessionId} not found", sessionId);
+            return;
+        }
+
+        var updatedRoles = snapshot.Roles
+            .Select(r => string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase)
+                ? r with { HasHuman = true, HasBot = false, OccupantId = occupantId }
+                : r)
+            .ToList();
+
+        var mutated = snapshot with { Roles = updatedRoles };
+        _store.Save(mutated);
+
+        // Okno ochronne: 10s po reconnect bot NIE ingeruje w tę rolę
+        var protectionKey = $"bot:protected:{sessionId}:{role}";
+        await _cache.SetAsync(protectionKey, "1", TimeSpan.FromSeconds(10), cancellationToken);
+
+        _logger.LogInformation(
+            "Player {OccupantId} reconnected to session {SessionId} role {Role} — bot released, protection window set",
+            occupantId, sessionId, role);
+    }
 }

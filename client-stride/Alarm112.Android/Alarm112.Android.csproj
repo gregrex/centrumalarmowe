@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android36.1</TargetFramework>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <RootNamespace>Alarm112.Android</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationId>pl.centrumalarmowe.alarm112</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Alarm112.Game\Alarm112.Game.csproj" />
+    <PackageReference Include="Stride.Engine" Version="4.3.0.2507" />
+    <PackageReference Include="Stride.Games" Version="4.3.0.2507" />
+    <!-- Stride.Engine carries the Android runtime assets; no separate Stride.Graphics.OpenGL package exists on NuGet. -->
+    <!-- Microsoft-maintained .NET bindings for the Google Mobile Ads SDK and UMP. -->
+    <PackageReference Include="Xamarin.GooglePlayServices.Ads" Version="125.4.0.2" />
+    <PackageReference Include="Xamarin.Google.UserMessagingPlatform" Version="4.0.0.3" />
+  </ItemGroup>
+
+</Project>

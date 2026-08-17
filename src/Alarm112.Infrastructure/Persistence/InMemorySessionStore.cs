@@ -19,4 +19,7 @@ public sealed class InMemorySessionStore : ISessionStore
 
     public IReadOnlyList<string> GetActiveSessionIds()
         => _sessions.Keys.ToList();
+
+    public bool Remove(string sessionId)
+        => _sessions.TryRemove(sessionId, out _);
 }

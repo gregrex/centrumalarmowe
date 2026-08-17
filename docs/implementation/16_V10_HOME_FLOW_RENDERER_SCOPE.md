@@ -41,7 +41,7 @@ Doprowadzić menu i home hub do poziomu spójnego produktu mobilnego, który:
    - DTO,
    - service,
    - endpoints,
-   - Unity controllers.
+   - Stride controllers.
 
 ## MVP v10
 - home hub działa na JSON,

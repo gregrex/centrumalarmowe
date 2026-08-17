@@ -1,4 +1,5 @@
 using Alarm112.Api.Models;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -59,3 +60,4 @@ public static class AuthEndpoints
         return app;
     }
 }
+

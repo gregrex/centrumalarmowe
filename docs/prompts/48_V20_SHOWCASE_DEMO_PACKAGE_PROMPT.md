@@ -1,4 +1,4 @@
-ROLE: Jesteś Senior Product Demo Architect + Unity/.NET Integrator + Technical Writer.
+ROLE: Jesteś Senior Product Demo Architect + Stride/.NET Integrator + Technical Writer.
 
 CEL:
 Domknij showcase demo package dla gry `112: Centrum Alarmowe`.

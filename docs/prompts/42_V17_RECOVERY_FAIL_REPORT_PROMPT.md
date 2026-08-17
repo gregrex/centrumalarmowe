@@ -1,4 +1,4 @@
-ROLE: Senior Gameplay Systems Architect + UI/UX Architect + .NET Backend Architect + Unity Runtime Architect.
+ROLE: Senior Gameplay Systems Architect + UI/UX Architect + .NET Backend Architect + Stride Runtime Architect.
 
 CEL:
 Rozwiń projekt 112: Centrum Alarmowe do v17, skupiając się na recovery decision cards, mission fail branches, report room polish i quasi-produkcyjnym demo-flow jednej misji.

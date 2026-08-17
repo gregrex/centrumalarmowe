@@ -8,6 +8,6 @@
 
 ## Contract goals
 - małe DTO,
-- łatwe mapowanie na Unity,
+- łatwe mapowanie na Stride,
 - content-driven ids,
 - brak logiki zaszytej w kliencie.

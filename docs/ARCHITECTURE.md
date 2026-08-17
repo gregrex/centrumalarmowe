@@ -2,7 +2,7 @@
 
 ## Przegląd
 
-**112: Centrum Alarmowe** to gra mobilna 2D real-time dispatch/management coop dla 4 graczy. Architektura opiera się na backendzie .NET 10 z SignalR do komunikacji real-time oraz kliencie Unity 2D.
+**112: Centrum Alarmowe** to gra mobilna 2D real-time dispatch/management coop dla 4 graczy. Architektura opiera się na backendzie .NET 10 z SignalR do komunikacji real-time oraz kliencie Stride 2D.
 
 ---
 
@@ -10,7 +10,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                     Klient Unity                        │
+│                     Klient Stride                        │
 │   Menu ─ Lobby ─ Map ─ Session ─ HUD ─ Bots           │
 └────────────────┬────────────────────────────────────────┘
                  │  HTTP REST + SignalR WebSocket
@@ -72,7 +72,7 @@ Alarm112.AdminWeb (oddzielny serwis HTTP)
 ## Przepływ danych — sesja gry
 
 ```
-Unity Client
+Stride Client
   │
   ├── POST /sessions/demo         → SessionService.CreateDemoSessionAsync()
   │                                  → DemoFactory.Create()
@@ -162,16 +162,16 @@ data/
 |---|---|---|
 | PostgreSQL 16 | Stan sesji i gry (docelowo) | 5432 |
 | Redis 7 | Real-time pub/sub, cache | 6379 |
-| SignalR Hub | Push zdarzeń do Unity | /hubs/session |
+| SignalR Hub | Push zdarzeń do Stride | /hubs/session |
 
 Aktualnie `InMemorySessionStore` zastępuje PostgreSQL (in-process, thread-safe). Swap na DB-backed wymaga tylko zmiany rejestracji DI.
 
 ---
 
-## Klient Unity
+## Klient Stride
 
 ```
-client-unity/Assets/Scripts/Runtime/
+client-stride/Assets/Scripts/Runtime/
   Core/        — wejście i zarządzanie cyklem życia
   Game/        — logika gry
   Session/     — sesja coop

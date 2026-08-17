@@ -137,8 +137,7 @@ jobs:
 ### Alarm112.Api/Dockerfile — poprawki
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-preview AS base
-# TODO: zmienić na 10.0 gdy stable
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 
 # Security: non-root user
 RUN groupadd -r appgroup && useradd -r -g appgroup appuser
@@ -146,7 +145,7 @@ RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 WORKDIR /app
 EXPOSE 8080
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-preview AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 # ... (bez zmian) ...
 RUN dotnet publish ... -o /app/out

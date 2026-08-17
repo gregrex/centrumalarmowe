@@ -4,7 +4,7 @@
 - istnieją pliki v18 docs/data/source,
 - Program.cs zawiera nowe endpointy,
 - nowe DTO i serwis istnieją,
-- Unity kontrolery istnieją,
+- Stride kontrolery istnieją,
 - smoke-v18 przechodzi.
 
 ## Dodatkowe

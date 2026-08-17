@@ -8,7 +8,7 @@ UTWÓRZ / UZUPEŁNIJ:
 - docs/network/05_REALTIME_MESSAGE_ENVELOPES.md
 - docs/ui/09_LOBBY_AND_MATCHMAKING_SCREENS.md
 - src/* DTO i serwisy lobby
-- client-unity/* modele i kontrolery lobby
+- client-stride/* modele i kontrolery lobby
 
 WYMAGANIA:
 - prostota i stabilność,

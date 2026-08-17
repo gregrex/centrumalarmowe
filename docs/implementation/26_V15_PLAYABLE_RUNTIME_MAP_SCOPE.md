@@ -17,5 +17,5 @@ Home -> Briefing -> Ready Check -> Runtime Map -> Dispatcher Loop -> Objective S
 - Dokumentacja runtime map, dispatcher loop i objective state transitions istnieje.
 - Są pliki JSON dla playable runtime, city pressure, report progression i objective state machine.
 - API ma endpointy demo dla v15.
-- Unity ma kontrolery pod runtime map, loop dispatchera, status miasta i progres raportu.
+- Stride ma kontrolery pod runtime map, loop dispatchera, status miasta i progres raportu.
 - Smoke-v15 przechodzi.

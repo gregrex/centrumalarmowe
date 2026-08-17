@@ -1,0 +1,54 @@
+{
+  "flags": [
+    {
+      "key": "coop_enabled",
+      "value": true,
+      "description": "Tryb coop 4-graczy aktywny. Wyłącz aby zablokować tworzenie sesji wieloosobowych."
+    },
+    {
+      "key": "bot_fallback_enabled",
+      "value": true,
+      "description": "Bot takeover dla brakujących graczy. Wyłącz aby wymagać pełnego składu ludzkich graczy."
+    },
+    {
+      "key": "session_gc_enabled",
+      "value": true,
+      "description": "Automatyczny GC starych sesji (SessionCleanupHostedService). Wyłącz na czas debugowania sesji."
+    },
+    {
+      "key": "reconnect_protection_enabled",
+      "value": true,
+      "description": "Okno ochronne 10s po reconnect gracza — bot nie ingeruje w tę rolę."
+    },
+    {
+      "key": "rate_limiter_enabled",
+      "value": true,
+      "description": "Rate limiting na endpointach API. Wyłącz wyłącznie w środowisku dev do testów obciążeniowych."
+    },
+    {
+      "key": "showcase_demo_enabled",
+      "value": true,
+      "description": "Endpoint POST /api/v26/showcase/start jest aktywny. Wyłącz na produkcji po zakończeniu demowania."
+    },
+    {
+      "key": "admin_bot_viewer_enabled",
+      "value": true,
+      "description": "Panel Bot Activity Viewer w admin dashboardzie. Przełącz na false aby ukryć logi botów."
+    },
+    {
+      "key": "dev_tools_enabled",
+      "value": false,
+      "description": "Serwisy DevTools (seed, debug endpoints). Domyślnie wyłączone — włącz tylko w środowisku dev."
+    },
+    {
+      "key": "android_build_enabled",
+      "value": true,
+      "description": "Informacje o buildzie Android widoczne w panelu. Wyłącz jeśli branch nie ma aktywnego buildu."
+    },
+    {
+      "key": "crisis_officer_hud_enabled",
+      "value": true,
+      "description": "HUD CrisisOfficer aktywny w V26. Wyłącz aby zablokować endpoint /api/v26/crisis-status/."
+    }
+  ]
+}

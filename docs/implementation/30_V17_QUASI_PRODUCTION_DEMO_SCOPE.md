@@ -19,6 +19,6 @@ Home -> Chapter Map -> Mission Entry -> Briefing -> Ready Check -> Runtime -> Re
 
 ## Done
 - istnieją endpointy demo dla v17,
-- istnieją kontrolery Unity do route layer, recovery cards, fail branches i report room polish,
+- istnieją kontrolery Stride do route layer, recovery cards, fail branches i report room polish,
 - są JSON-y contentowe, prompt packi i słowniki,
 - smoke-v17 przechodzi.

@@ -6,15 +6,15 @@
 
 ## 1. Środowisko budowania
 
-- [ ] Unity Editor ≥ 2022 LTS (zalecane 2022.3 LTS lub 6 LTS)
-- [ ] Android Build Support zainstalowany (via Unity Hub)
-- [ ] Android SDK / NDK w ścieżkach Unity Preferences → External Tools
+- [ ] Stride Editor ≥ 2022 LTS (zalecane 2022.3 LTS lub 6 LTS)
+- [ ] Android Build Support zainstalowany (via Stride Hub)
+- [ ] Android SDK / NDK w ścieżkach Stride Preferences → External Tools
 - [ ] JDK 11+ dostępny (`java -version`)
 - [ ] `tools/android-build-check.sh` przechodzi bez FAIL (uruchom przed buildem)
 
 ---
 
-## 2. Konfiguracja projektu Unity
+## 2. Konfiguracja projektu Stride
 
 ### Player Settings → Android
 
@@ -42,7 +42,7 @@
 
 - [ ] `Alarm112ApiClient.ProductionBaseUrl` = `https://centrumalarmowe.51-254-140-87.sslip.io`
 - [ ] `OperatorDispatcherShowcaseController._apiBaseUrl` = sslip.io URL (domyślnie z const)
-- [ ] Brak hardcoded `localhost` w kodzie produkcyjnym (sprawdź `grep -r "localhost" client-unity/Assets/Scripts/Runtime`)
+- [ ] Brak hardcoded `localhost` w kodzie produkcyjnym (sprawdź `grep -r "localhost" client-stride/Assets/Scripts/Runtime`)
 - [ ] `AndroidManifest.xml` ma `usesCleartextTraffic="false"` (HTTPS only)
 - [ ] `AndroidManifest.xml` ma permission `android.permission.INTERNET`
 
@@ -88,8 +88,8 @@ SMOKE_API_BASE=https://centrumalarmowe.51-254-140-87.sslip.io bash tools/smoke-v
 
 - [ ] Uruchom na fizycznym telefonie (nie tylko emulator)
 - [ ] Flow Operator → Dispatcher → Wynik przechodzi na urządzeniu
-- [ ] Brak błędów `Certificate` lub `SSL` w Unity Console
-- [ ] SignalR łączy się (`ws://` → `wss://`, sprawdź Unity Console)
+- [ ] Brak błędów `Certificate` lub `SSL` w Stride Console
+- [ ] SignalR łączy się (`ws://` → `wss://`, sprawdź Stride Console)
 - [ ] Reconnect po utracie sieci Wi-Fi → App wraca do sesji
 - [ ] Tryb fallback AI bota aktywuje się gdy gracz odejdzie z sesji
 

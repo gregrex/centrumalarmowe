@@ -92,6 +92,16 @@ main, footer, header { position: relative; z-index: 1; }
   margin-left: auto;
   flex-wrap: wrap;
 }
+
+.lang-switcher {
+  min-width: 118px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(10, 16, 28, 0.9);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+}
 .site-nav a {
   color: var(--muted);
   text-decoration: none;

@@ -16,7 +16,6 @@ PROD_HOST="centrumalarmowe.51-254-140-87.sslip.io"
 
 # 1. API URL in source
 echo "--- API URL ---"
-LOBBY="$ROOT/client-unity/Assets/Scripts/Runtime/Lobby/LobbyController.cs"
 if [ -f "$LOBBY" ]; then
   if grep -q "$PROD_HOST" "$LOBBY"; then
     ok "LobbyController._apiBaseUrl points to production"
@@ -28,7 +27,6 @@ else
 fi
 
 # 2. ShowcaseController URL
-SHOWCASE="$ROOT/client-unity/Assets/Scripts/Runtime/Session/OperatorDispatcherShowcaseController.cs"
 if [ -f "$SHOWCASE" ]; then
   if grep -q "$PROD_HOST" "$SHOWCASE"; then
     ok "ShowcaseController uses production URL ($PROD_HOST)"
@@ -40,7 +38,6 @@ fi
 # 3. Android Manifest
 echo ""
 echo "--- Android Manifest ---"
-MANIFEST="$ROOT/client-unity/Assets/Plugins/Android/AndroidManifest.xml"
 if [ -f "$MANIFEST" ]; then
   grep -q "INTERNET" "$MANIFEST" && ok "INTERNET permission present" || fail "INTERNET permission missing"
   grep -q "usesCleartextTraffic" "$MANIFEST" \
@@ -48,7 +45,7 @@ if [ -f "$MANIFEST" ]; then
     && ok "cleartext traffic disabled" \
     || warn "usesCleartextTraffic not explicitly set to false"
 else
-  warn "AndroidManifest.xml not found — using Unity defaults"
+  warn "AndroidManifest.xml not found — using Stride defaults"
 fi
 
 # 4. Contracts / DTO
@@ -60,8 +57,6 @@ echo "--- Backend Contracts ---"
 # 5. HUD controllers
 echo ""
 echo "--- HUD Controllers ---"
-OP="$ROOT/client-unity/Assets/Scripts/Runtime/UI/Huds/OperatorHudController.cs"
-DI="$ROOT/client-unity/Assets/Scripts/Runtime/UI/Huds/DispatcherHudController.cs"
 [ -f "$OP" ] && grep -q "OperatorHudState" "$OP" && ok "OperatorHudController has state machine" || fail "OperatorHudController incomplete"
 [ -f "$DI" ] && grep -q "AssignUnit"       "$DI" && ok "DispatcherHudController has dispatch methods" || fail "DispatcherHudController incomplete"
 

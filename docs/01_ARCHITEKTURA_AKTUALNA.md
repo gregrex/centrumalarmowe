@@ -1,6 +1,6 @@
 # 01 — Architektura Aktualna: 112 Centrum Alarmowe
 
-> **Wersja:** v26 | **Stack:** .NET 10 + SignalR + Unity 2D
+> **Wersja:** v26 | **Stack:** .NET 10 + SignalR + Stride 2D
 
 ---
 
@@ -9,7 +9,7 @@
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                   CLIENT LAYER                          │
-│   Unity 2D Mobile (client-unity/)  |  Admin Web Panel  │
+│   Stride 2D Mobile (client-stride/)  |  Admin Web Panel  │
 │   SignalR WebSocket  |  REST HTTP                       │
 └─────────────────────┬───────────────────────────────────┘
                       │

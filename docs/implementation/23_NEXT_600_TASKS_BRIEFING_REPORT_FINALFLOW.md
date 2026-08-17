@@ -83,7 +83,7 @@
 74. Dodaj dictionaries for performance tags.
 75. Dodaj dictionaries for mission states.
 76. Dodaj API endpoints.
-77. Dodaj Unity controllers.
+77. Dodaj Stride controllers.
 78. Dodaj db schema v13.
 79. Dodaj db seed v13.
 80. Dodaj smoke-v13.

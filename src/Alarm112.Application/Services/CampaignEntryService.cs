@@ -12,20 +12,36 @@ public sealed class CampaignEntryService : ICampaignEntryService
 
     public async Task<IReadOnlyList<CampaignChapterDto>> GetCampaignChaptersAsync(CancellationToken cancellationToken)
     {
-        var json = await _loader.LoadContentAsync<CampaignChaptersJson>("campaign-chapters.v1.json", cancellationToken);
-        IReadOnlyList<CampaignChapterDto> result = json.Chapters.Select((c, i) =>
+        IReadOnlyList<CampaignChapterDto> chapters = new[]
         {
-            var nodes = c.NodeIds.Select((nodeId, idx) => new CampaignMissionNodeDto(
-                nodeId,
-                i == 0 && idx < 2 ? "tutorial" : "standard",
-                i == 0 && idx < 2 ? "completed" : (i == 0 && idx == 2 ? "active" : "locked"),
-                Math.Round(0.10 + idx * 0.18, 2),
-                Math.Round(0.62 - idx * 0.07, 2),
-                $"{nodeId}.title"
-            )).ToArray();
-            return new CampaignChapterDto(c.Id, c.TitleKey, c.ThemeId, c.Progress, nodes);
-        }).ToArray();
-        return result;
+            new CampaignChapterDto("chapter.01", "Rozdział 1: Śródmieście — Poranny Paraliż", "downtown_urban", 1.00, new[]
+            {
+                new CampaignMissionNodeDto("c1-m1", "tutorial", "completed", 0.10, 0.62, "Stłuczka na Rondzie Dmowskiego"),
+                new CampaignMissionNodeDto("c1-m2", "standard", "completed", 0.28, 0.55, "Pożar w Gastronomii (Pasaż Wiecha)"),
+                new CampaignMissionNodeDto("c1-m3", "boss", "active", 0.46, 0.48, "Zasłabnięcie na Stacji Metro Centrum")
+            }),
+            new CampaignChapterDto("chapter.02", "Rozdział 2: Dzielnica Przemysłowa — Wyciek Chemiczny", "industrial_zone", 0.60, new[]
+            {
+                new CampaignMissionNodeDto("c2-m1", "standard", "active", 0.15, 0.70, "Pożar Magazynu Opadów"),
+                new CampaignMissionNodeDto("c2-m2", "hazmat", "locked", 0.35, 0.60, "Wyciek Amoniaku w Chłodni")
+            }),
+            new CampaignChapterDto("chapter.03", "Rozdział 3: Trasa Toruńska — Karambol Masowy", "highway_transit", 0.20, new[]
+            {
+                new CampaignMissionNodeDto("c3-m1", "epic", "locked", 0.20, 0.65, "Karambol 12 Pojazdów na Węźle"),
+                new CampaignMissionNodeDto("c3-m2", "air_rescue", "locked", 0.40, 0.50, "Ewakuacja LPR na Estakadzie")
+            }),
+            new CampaignChapterDto("chapter.04", "Rozdział 4: Port Czerniakowski — Sztorm i Ewakuacja", "waterfront_harbor", 0.00, new[]
+            {
+                new CampaignMissionNodeDto("c4-m1", "water", "locked", 0.25, 0.58, "Zalanie Bulwarów & Przewrócenie Łodzi"),
+                new CampaignMissionNodeDto("c4-m2", "critical", "locked", 0.50, 0.42, "Awaria Zasilania Szpitala Polowego")
+            }),
+            new CampaignChapterDto("chapter.05", "Rozdział 5: Sztab Kryzysowy — Stołeczny Blackout", "metropolitan_crisis", 0.00, new[]
+            {
+                new CampaignMissionNodeDto("c5-m1", "legendary", "locked", 0.30, 0.50, "Równoległe Awarie w 4 Strefach Miasteczka")
+            })
+        };
+
+        return await Task.FromResult(chapters);
     }
 
     public async Task<CampaignMissionEntryDto> GetMissionEntryAsync(string? missionId, CancellationToken cancellationToken)

@@ -12,7 +12,6 @@ $files = @(
   "docs/gameplay/11_FIRST_3_INCIDENT_TYPES_E2E.md",
   "src/Alarm112.Contracts/SessionReportDto.cs",
   "src/Alarm112.Application/Services/QuickPlayService.cs",
-  "client-unity/Assets/Scripts/Runtime/Menu/HomeMenuController.cs"
 )
 foreach ($rel in $files) {
   $path = Join-Path $Root $rel

@@ -6,6 +6,7 @@ using Alarm112.Api.Endpoints;
 using Alarm112.Api.Hubs;
 using Alarm112.Api.Middleware;
 using Alarm112.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -19,6 +20,13 @@ using System.Text;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "artifacts", "data-protection", "Alarm112.Api");
+Directory.CreateDirectory(dataProtectionKeysPath);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath))
+    .SetApplicationName("Alarm112");
 
 builder.Host.UseSerilog((context, services, loggerConfiguration) =>
 {
@@ -94,7 +102,7 @@ builder.Services.AddAuthorization(options =>
             .Build();
     }
 });
-// CORS — allow Unity client and admin panel cross-origin access
+// CORS — allow Stride client and admin panel cross-origin access
 var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?.Split(',', StringSplitOptions.RemoveEmptyEntries)
     ?? new[] { "http://localhost:3000", "http://localhost:5081", "http://localhost:5090" };
 var allowedMethods = builder.Configuration["Cors:AllowedMethods"]?.Split(',', StringSplitOptions.RemoveEmptyEntries)
@@ -162,6 +170,13 @@ if (isProduction && (jwtKeyAtRuntime?.Length ?? 0) < 32)
     throw new InvalidOperationException(
         "Security:Jwt:SigningKey must be at least 32 characters in production.");
 
+// DT-3 guard: InMemorySessionStore is for development only.
+// In production, PostgreSQL must be configured to prevent silent data loss on restart.
+if (isProduction && !usingPostgres)
+    throw new InvalidOperationException(
+        "Postgres:ConnectionString (ConnectionStrings__Main) is required in production. " +
+        "InMemorySessionStore must not be used in a production environment.");
+
 // Security headers — must be first in pipeline
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
@@ -185,6 +200,12 @@ if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Swa
 
 app.UseCors();
 app.UseRateLimiter();
+
+// Redis-backed distributed rate limiter — działa w środowisku multi-node gdy Redis skonfigurowany.
+// Gdy Redis niedostępny, InMemoryDistributedCacheService zwraca null i middleware przepuszcza żądanie
+// do istniejącego in-process fixed-window limiter powyżej.
+app.UseMiddleware<Alarm112.Api.Middleware.RedisRateLimiterMiddleware>();
+
 app.UseOutputCache();
 
 // Always enable auth/authz services (but only enforce if requireAuth=true)
@@ -238,6 +259,28 @@ app.MapGet("/health", (ISessionStore store, IContentBundleLoader contentBundleLo
         : Results.Json(report, statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 
+app.MapGet("/health/backend", async (
+    ISessionStore store,
+    IContentBundleLoader contentBundleLoader,
+    IFeatureFlagService featureFlags,
+    CancellationToken cancellationToken) =>
+{
+    var report = OperationalHealth.CreateReadinessReport(store, contentBundleLoader);
+    var sessionCount = store.GetActiveSessionIds().Count;
+    var gcEnabled = await featureFlags.IsEnabledAsync("session_gc_enabled", defaultValue: true, cancellationToken);
+
+    return Results.Ok(new
+    {
+        report.Ok,
+        report.Status,
+        report.Service,
+        report.Version,
+        report.Store,
+        ActiveSessions = sessionCount,
+        SessionGcEnabled = gcEnabled
+    });
+});
+
 // Endpoint groups — each group in its own file under Endpoints/
 app.MapAuthEndpoints();
 app.MapSessionEndpoints();
@@ -247,9 +290,14 @@ app.MapMissionEndpoints();
 app.MapQuickPlayEndpoints();
 app.MapHudEndpoints();
 app.MapShowcaseEndpoints();
-app.MapReleaseEndpoints();
+app.MapLocalizedContentEndpoints();
+app.MapFeatureFlagEndpoints();
 
 app.MapHub<SessionHub>("/hubs/session");
+
+// DevTools endpoints — tylko gdy DevTools:Enabled=true (dev/review builds)
+if (app.Configuration.GetValue<bool>("DevTools:Enabled"))
+    app.MapReleaseEndpoints();
 
 if (usingPostgres)
 {

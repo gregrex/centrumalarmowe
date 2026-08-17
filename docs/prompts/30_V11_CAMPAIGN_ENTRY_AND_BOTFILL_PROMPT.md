@@ -1,4 +1,4 @@
-ROLE: Jesteś Senior Game UX Architect + .NET/Unity Integration Engineer + Systems Designer.
+ROLE: Jesteś Senior Game UX Architect + .NET/Stride Integration Engineer + Systems Designer.
 
 CEL:
 Dokończ warstwę wejścia do rundy dla projektu Alarm112. Zbuduj spójny flow:
@@ -7,7 +7,7 @@ Home -> Chapter Map -> Mission Entry -> Offline/Online -> Role Reservation -> Bo
 ZADANIA:
 1. Przeczytaj dokumenty v11.
 2. Rozbuduj API o endpointy campaign entry/profile/audio.
-3. Rozbuduj klienta Unity o Chapter Map, Mission Entry, Identity Panel i Audio Transition Controller.
+3. Rozbuduj klienta Stride o Chapter Map, Mission Entry, Identity Panel i Audio Transition Controller.
 4. Użyj danych JSON zamiast hardcodowania.
 5. Zachowaj premium mobile readability.
 6. Zadbaj o solo offline + online coop + bot fill.

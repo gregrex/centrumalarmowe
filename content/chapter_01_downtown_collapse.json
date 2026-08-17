@@ -1,0 +1,13 @@
+{
+  "id": "chapter_01_downtown_collapse",
+  "title": "Rozdział 1: Śródmieście — Poranny Paraliż",
+  "chapterNumber": 1,
+  "map": "warsaw_downtown_grid",
+  "timeLimitSeconds": 720,
+  "rolesSupported": ["CallOperator", "Dispatcher", "Coordinator", "CrisisOfficer"],
+  "initialIncidents": ["c1-m1", "c1-m2", "c1-m3"],
+  "rewards": {
+    "xp": 450,
+    "unlockedBadges": ["badge.downtown_hero", "title.city_anchor"]
+  }
+}

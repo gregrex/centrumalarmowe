@@ -136,7 +136,7 @@ Invoke-RestMethod -Method POST http://localhost:5080/api/sessions/demo -Headers 
 |---|---|---|
 | Brak trwałych kont graczy | HIGH | Zaplanowane w kolejnej wersji; dev-token tylko w dev |
 | AdminWeb Basic Auth | MEDIUM | Wystarczające dla beta; produkcja → OAuth2/OIDC |
-| Unity client niekompletny | MEDIUM | Backend gotowy; client UI wymaga dodatkowej pracy |
+| Stride client niekompletny | MEDIUM | Backend gotowy; client UI wymaga dodatkowej pracy |
 | Bot AI rule-based | LOW | Wystarczające dla demo; ML opcjonalne w przyszłości |
 | Brak brute-force protection na /admin | MEDIUM | Rate limiting 240 req/min/IP; HTTPS + firewall |
 
@@ -156,4 +156,4 @@ Invoke-RestMethod -Method POST http://localhost:5080/api/sessions/demo -Headers 
 - [x] Dokumentacja: README, checklista, deploy guide, konta demo
 - [ ] HTTPS: TLS aktywne (wymaga konfiguracji domeny)
 - [ ] Persistent user accounts: kolejna faza rozwoju
-- [ ] Unity client: pełna produkcyjna implementacja
+- [ ] Stride client: pełna produkcyjna implementacja

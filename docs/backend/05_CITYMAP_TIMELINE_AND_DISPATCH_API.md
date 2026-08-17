@@ -38,7 +38,7 @@ Returns:
 
 ## API goals
 - easy to test,
-- easy to stub in Unity,
+- easy to stub in Stride,
 - stable for smoke tests,
 - dictionary-driven,
 - no heavy infrastructure required.

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RootNamespace>Alarm112.Windows</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Alarm112.Game\Alarm112.Game.csproj" />
+    <!-- The game project brings the Stride runtime. GameStudio is an editor, not a launcher dependency. -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\Generated\operations-center-background.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Generated\city-map-background.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

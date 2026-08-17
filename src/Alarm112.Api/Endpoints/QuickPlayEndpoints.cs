@@ -1,5 +1,6 @@
 using Alarm112.Application.Interfaces;
 using Alarm112.Contracts;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Alarm112.Api.Endpoints;
 
@@ -8,11 +9,11 @@ public static class QuickPlayEndpoints
     public static WebApplication MapQuickPlayEndpoints(this WebApplication app)
     {
         app.MapGet("/api/quickplay/bootstrap",
-            async (IQuickPlayService svc, CancellationToken ct) =>
+            async ([FromServices] IQuickPlayService svc, CancellationToken ct) =>
                 Results.Ok(await svc.GetBootstrapAsync(ct)));
 
         app.MapPost("/api/quickplay/start",
-            async (QuickPlayStartRequestDto request, IQuickPlayService svc, CancellationToken ct) =>
+            async (QuickPlayStartRequestDto request, [FromServices] IQuickPlayService svc, CancellationToken ct) =>
             {
                 var validationResults = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
                 var ctx = new System.ComponentModel.DataAnnotations.ValidationContext(request);
@@ -27,11 +28,11 @@ public static class QuickPlayEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapPost("/api/lobbies/demo",
-            async (ILobbyService svc, CancellationToken ct) =>
+            async ([FromServices] ILobbyService svc, CancellationToken ct) =>
                 Results.Ok(await svc.CreateDemoLobbyAsync(ct))).RequireRateLimiting("fixed");
 
         app.MapGet("/api/lobbies/{lobbyId}",
-            async (string lobbyId, ILobbyService svc, CancellationToken ct) =>
+            async (string lobbyId, [FromServices] ILobbyService svc, CancellationToken ct) =>
                 Results.Ok(await svc.GetLobbyAsync(lobbyId, ct)));
 
         return app;

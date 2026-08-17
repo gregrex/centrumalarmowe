@@ -7,7 +7,6 @@ $files = @(
   'data/content/round-bootstrap.v1.json',
   'src/Alarm112.Contracts/RoundBootstrapDto.cs',
   'src/Alarm112.Application/Services/RuntimeBootstrapService.cs',
-  'client-unity/Assets/Scripts/Runtime/Menu/ChapterRuntimeController.cs'
 )
 foreach ($file in $files) {
   $full = Join-Path $root $file

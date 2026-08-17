@@ -13,10 +13,6 @@ $files = @(
   'src/Alarm112.Contracts/RoutePreviewDto.cs',
   'src/Alarm112.Application/Interfaces/IOperationsBoardService.cs',
   'src/Alarm112.Application/Services/OperationsBoardService.cs',
-  'client-unity/Assets/Scripts/Runtime/Map/ActiveIncidentBoardController.cs',
-  'client-unity/Assets/Scripts/Runtime/Map/MapFilterBarController.cs',
-  'client-unity/Assets/Scripts/Runtime/Map/RoutePreviewController.cs',
-  'client-unity/Assets/Scripts/Runtime/Coop/SharedActionPanelController.cs'
 )
 foreach ($file in $files) {
   $full = Join-Path $Root $file

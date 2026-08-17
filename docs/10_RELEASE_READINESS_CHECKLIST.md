@@ -83,7 +83,7 @@
 ## 5. Infrastruktura
 
 - [x] Docker: non-root user (`USER appuser`) w obu Dockerfile ✅
-- [ ] Docker: .NET stable (nie `10.0-preview`) — czekamy na .NET 10 GA ⚠️
+- [x] Docker: stabilne obrazy .NET `10.0` (bez tagu preview) ✅
 - [x] Health endpoints dostępne i działające: `/health` ✅
 - [x] `PostgresSessionStore` zaimplementowany i podpięty w DI ✅
 - [x] `PostgresSessionStore.TryGet` zaimplementowany ✅

@@ -9,7 +9,7 @@ UTWÓRZ:
 - report grading and rewards spec,
 - dane JSON,
 - DTO i API,
-- controllery Unity,
+- controllery Stride,
 - smoke test.
 
 WYMAGANIA:

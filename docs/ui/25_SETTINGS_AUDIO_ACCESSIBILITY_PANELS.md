@@ -15,6 +15,8 @@
 - reduced motion
 - left-hand mode
 - captioning for radio lines
+- interface language selector with support for `pl`, `en`, `de`, `es`, `fr`, `cs`, `uk`
+- fallback locale for unsupported EU languages -> English
 
 ## Controls
 - touch size

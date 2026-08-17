@@ -4,5 +4,5 @@
 - objective state toast,
 - objective bar with active/progress/at_risk/completed/failed,
 - chain escalation card,
-- recovery opportunity card,
+- recovery opportstride card,
 - short inline event feed entries.

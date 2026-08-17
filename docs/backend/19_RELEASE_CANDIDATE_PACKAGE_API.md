@@ -8,4 +8,4 @@
 - `/api/final-promo-media/demo`
 
 ## Cel
-Dostarczyć stabilne payloady demo dla klienta Unity, panelu review i narzędzi capture.
+Dostarczyć stabilne payloady demo dla klienta Stride, panelu review i narzędzi capture.

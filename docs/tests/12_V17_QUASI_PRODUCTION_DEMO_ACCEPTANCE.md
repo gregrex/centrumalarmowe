@@ -5,7 +5,7 @@
 - content-verify.sh,
 - wszystkie nowe JSON-y poprawne,
 - Program.cs zawiera nowe endpointy,
-- istnieją kontrolery Unity i DTO,
+- istnieją kontrolery Stride i DTO,
 - istnieją docs dla art/audio/gameplay/backend.
 
 ## Demo criteria

@@ -38,7 +38,7 @@ Minimalny zestaw premium VFX:
 2. Manual cleanup i styl-guide lock.
 3. Batch assetów SVG/PNG.
 4. Atlasowanie.
-5. Import do Unity przez foldery tematyczne.
+5. Import do Stride przez foldery tematyczne.
 6. Test czytelności na urządzeniu mobilnym.
 7. Akceptacja lub cofnięcie.
 

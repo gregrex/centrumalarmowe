@@ -53,6 +53,7 @@ ADMIN_PASSWORD=<silne_haslo_admina>
   - `Swagger:Enabled=false`
 - sekret JWT musi być dostarczony z env i mieć minimum 32 znaki
 - AdminWeb nie powinien być wystawiany publicznie bez dodatkowych ograniczeń sieciowych / reverse proxy / allowlisty
+- `/admin`, `/opis` i `/instrukcja` są chronione tym samym Basic Auth; hasło przechowuj wyłącznie w sekretach środowiska lub lokalnym, ignorowanym `haslo.md`
 
 ---
 
@@ -155,6 +156,11 @@ curl -H "Origin: https://evil.example.com" https://[domena]/api/reference-data
 
 Szczegółowa checklista: `docs/PRODUCTION_CHECKLIST.md`
 
+Dla wdrożenia na współdzielonym VPS (OVH + shared Caddy + `sslip.io`) użyj gotowego runbooka:
+- `docs/DEPLOY_OVH_SSLIP.md`
+- `infra/docker-compose.server.yml`
+- `infra/Caddyfile.centrumalarmowe.snippet`
+
 Minimum:
 - [ ] Wszystkie zmienne środowiskowe ustawione
 - [ ] `ASPNETCORE_ENVIRONMENT=Production`
@@ -169,6 +175,6 @@ Minimum:
 ## 9. Główne braki przed pełnym launch
 
 - Trwałe konta użytkowników (rejestracja, logowanie, profil gracza),
-- Klient Unity — pełna produkcyjna implementacja HUD i networking,
+- Klient Stride — pełna produkcyjna implementacja HUD i networking,
 - Monitoring zewnętrzny (Grafana, Datadog lub podobne),
 - Szersze scenariusze produkcyjne zamiast demo/showcase flows.

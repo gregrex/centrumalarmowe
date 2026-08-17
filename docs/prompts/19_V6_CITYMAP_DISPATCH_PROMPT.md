@@ -1,4 +1,4 @@
-ROLE: You are an autonomous implementation agent: Senior Unity 2D Mobile Developer + .NET API Architect + Game UI/UX Engineer + QA Automation Engineer.
+ROLE: You are an autonomous implementation agent: Senior Stride 2D Mobile Developer + .NET API Architect + Game UI/UX Engineer + QA Automation Engineer.
 
 GOAL:
 Implement V6 of Alarm112:
@@ -31,7 +31,7 @@ RULES:
 CREATE OR EXTEND:
 - API endpoints for city map, timeline and dispatch,
 - DTOs and services for map and timeline,
-- Unity controllers for map, units, incident card and timeline,
+- Stride controllers for map, units, incident card and timeline,
 - smoke scripts and docs,
 - placeholder premium 2D map content.
 

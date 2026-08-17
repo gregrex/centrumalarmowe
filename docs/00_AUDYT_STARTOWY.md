@@ -25,7 +25,7 @@
 
 ### Co nie jest jeszcze w pełni produkcyjne
 - Duża część gameplay/backendu nadal operuje na demo/showcase data zamiast pełnej logice produkcyjnej.
-- Unity client zawiera szkielety i TODO dla części HUD-ów i sieci.
+- Stride client zawiera szkielety i TODO dla części HUD-ów i sieci.
 - Domyślny tryb lokalny nadal startuje bez wymuszonego auth (`Development`), co jest dobre dla dev, ale wymaga jawnego przełączenia na `Production`.
 - Migracje SQL istnieją, ale nie są automatycznie wykonywane w compose ani przy starcie aplikacji.
 - Webowy surface istnieje (`/`, `/app`, `/admin`), ale nadal nie jest pełnym produkcyjnym portalem klienta końcowego.
@@ -66,7 +66,7 @@
 ### Medium
 - Compose nie zawiera reverse proxy ani TLS termination.
 - AdminWeb jest funkcjonalny operacyjnie, ale nie jest pełnym systemem administracyjnym CRUD/liveops.
-- Testy jakościowe są mocne dla backendu, ale nie pokrywają całości klienta Unity.
+- Testy jakościowe są mocne dla backendu, ale nie pokrywają całości klienta Stride.
 
 ### Low
 - Część starszych dokumentów w repo nadal opisuje historyczne braki.

@@ -1,5 +1,6 @@
 using Alarm112.Application.Services;
 using Alarm112.Contracts;
+using Alarm112.Infrastructure.Cache;
 using Alarm112.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -10,7 +11,11 @@ public class SessionServiceTests
     private static SessionService CreateService(out InMemorySessionStore store)
     {
         store = new InMemorySessionStore();
-        return new SessionService(store, NullLogger<SessionService>.Instance);
+        return new SessionService(
+            store,
+            new InMemoryDistributedCacheService(NullLogger<InMemoryDistributedCacheService>.Instance),
+            new InMemoryDistributedLockService(),
+            NullLogger<SessionService>.Instance);
     }
 
     private static SessionActionDto MakeAction(string sessionId, string actionType, string? payload = null) =>

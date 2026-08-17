@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Alarm112.Application.Interfaces;
 using Alarm112.Contracts;
 using Microsoft.Extensions.Logging;
@@ -7,7 +6,8 @@ namespace Alarm112.Application.Services;
 
 /// <summary>
 /// Implementuje logikę akcji dyspozytora: assign / reroute / reinforce / hold.
-/// Cooldowny i deduplication są przechowywane in-memory (per-process).
+/// Cooldowny i idempotency cache są przechowywane w <see cref="IDistributedCacheService"/>
+/// (Redis w produkcji, InMemory w dev/testach).
 /// </summary>
 public sealed class DispatchActionService : IDispatchActionService
 {
@@ -16,31 +16,42 @@ public sealed class DispatchActionService : IDispatchActionService
     private const int ReinforceCooldownSeconds = 15;
     private const int HoldCooldownSeconds = 20;
 
+    private static readonly TimeSpan IdempotencyTtl = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan MaxCooldownTtl = TimeSpan.FromSeconds(HoldCooldownSeconds + 5);
+
     private readonly ISessionStore _store;
+    private readonly IDistributedCacheService _cache;
     private readonly ILogger<DispatchActionService> _logger;
 
-    // CorrelationId → result  (idempotency)
-    private readonly ConcurrentDictionary<string, DispatchActionResultDto> _processed = new(StringComparer.Ordinal);
-
-    // unitId → cooldown-until (UTC)
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _unitCooldowns = new(StringComparer.Ordinal);
-
-    public DispatchActionService(ISessionStore store, ILogger<DispatchActionService> logger)
+    public DispatchActionService(ISessionStore store, IDistributedCacheService cache, ILogger<DispatchActionService> logger)
     {
         _store = store;
+        _cache = cache;
         _logger = logger;
     }
 
-    public Task<DispatchActionResultDto> ExecuteAsync(
+    /// <summary>
+    /// Wykonuje akcję dyspozytora (assign/reroute/reinforce/hold) dla podanej sesji.
+    /// Sprawdza idempotentność przez <paramref name="action"/>.CorrelationId,
+    /// waliduje stan sesji i nakłada cooldown na jednostkę.
+    /// </summary>
+    /// <param name="sessionId">Identyfikator aktywnej sesji.</param>
+    /// <param name="action">DTO akcji dyspozytorskiej z typem, jednostką i incydentem.</param>
+    /// <param name="cancellationToken">Token anulowania operacji.</param>
+    /// <returns>Wynik akcji: czy zaakceptowana, kod rezultatu, delta punktów, czas cooldownu.</returns>
+    public async Task<DispatchActionResultDto> ExecuteAsync(
         string sessionId,
         DispatchActionDto action,
         CancellationToken cancellationToken)
     {
-        // Idempotency check
-        if (_processed.TryGetValue(action.CorrelationId, out var cached))
+        // Business rule: action replay protection is scoped to a single session.
+        // The same CorrelationId may appear in another session and must not be treated as duplicate.
+        var idempotencyKey = $"dispatch:idem:{sessionId}:{action.CorrelationId}";
+        var cached = await _cache.GetAsync<DispatchActionResultDto>(idempotencyKey, cancellationToken);
+        if (cached is not null)
         {
             _logger.LogDebug("DispatchAction duplicate: {CorrelationId}", action.CorrelationId);
-            return Task.FromResult(cached with { Duplicate = true });
+            return cached with { Duplicate = true };
         }
 
         var session = _store.TryGet(sessionId);
@@ -54,13 +65,15 @@ public sealed class DispatchActionService : IDispatchActionService
                 ScoreDelta: 0,
                 IsBot: action.IsBot,
                 Duplicate: false);
-            return Task.FromResult(notFound);
+            return notFound;
         }
 
-        // Cooldown check
-        if (_unitCooldowns.TryGetValue(action.UnitId, out var cooldownUntil) && cooldownUntil > DateTimeOffset.UtcNow)
+        // Business rule: unit cooldown is isolated per session to avoid cross-session bleed.
+        var cooldownKey = $"dispatch:cooldown:{sessionId}:{action.UnitId}";
+        var cooldownUntilStr = await _cache.GetAsync<CooldownEntry>(cooldownKey, cancellationToken);
+        if (cooldownUntilStr is not null && cooldownUntilStr.ExpiresAt > DateTimeOffset.UtcNow)
         {
-            var remaining = (int)(cooldownUntil - DateTimeOffset.UtcNow).TotalSeconds;
+            var remaining = (int)(cooldownUntilStr.ExpiresAt - DateTimeOffset.UtcNow).TotalSeconds;
             var cooldownResult = new DispatchActionResultDto(
                 Accepted: false,
                 ResultCode: "cooldown_active",
@@ -69,7 +82,7 @@ public sealed class DispatchActionService : IDispatchActionService
                 ScoreDelta: 0,
                 IsBot: action.IsBot,
                 Duplicate: false);
-            return Task.FromResult(cooldownResult);
+            return cooldownResult;
         }
 
         var (resultCode, outcomeMessage, cooldownSec, scoreDelta) = action.ActionType switch
@@ -82,7 +95,14 @@ public sealed class DispatchActionService : IDispatchActionService
         };
 
         if (cooldownSec > 0)
-            _unitCooldowns[action.UnitId] = DateTimeOffset.UtcNow.AddSeconds(cooldownSec);
+        {
+            var expiresAt = DateTimeOffset.UtcNow.AddSeconds(cooldownSec);
+            await _cache.SetAsync(cooldownKey, new CooldownEntry(expiresAt), MaxCooldownTtl, cancellationToken);
+        }
+
+        // Mutate session snapshot so live HUD endpoints reflect the action immediately
+        if (resultCode == "ok")
+            MutateSessionSnapshot(session, action);
 
         var result = new DispatchActionResultDto(
             Accepted: resultCode == "ok",
@@ -93,13 +113,13 @@ public sealed class DispatchActionService : IDispatchActionService
             IsBot: action.IsBot,
             Duplicate: false);
 
-        _processed[action.CorrelationId] = result;
+        await _cache.SetAsync(idempotencyKey, result, IdempotencyTtl, cancellationToken);
 
         _logger.LogInformation(
             "DispatchAction {ActionType} session={SessionId} unit={UnitId} incident={IncidentId} result={ResultCode} bot={IsBot}",
             action.ActionType, sessionId, action.UnitId, action.IncidentId, resultCode, action.IsBot);
 
-        return Task.FromResult(result);
+        return result;
     }
 
     private static (string code, string message, int cooldown, int score) ExecuteAssign(DispatchActionDto action)
@@ -140,4 +160,56 @@ public sealed class DispatchActionService : IDispatchActionService
             $"Jednostka {action.UnitId} wstrzymana — oczekuje na rozkaz.",
             HoldCooldownSeconds,
             score: -2);
+
+    /// <summary>Pomocniczy model przechowujący czas wygaśnięcia cooldownu w cache.</summary>
+    private sealed record CooldownEntry(DateTimeOffset ExpiresAt);
+
+    /// <summary>
+    /// Aktualizuje snapshot sesji w store tak, aby live HUD widział zmianę statusu
+    /// jednostki i incydentu bezpośrednio po zaakceptowanej akcji dyspozytora.
+    /// </summary>
+    private void MutateSessionSnapshot(SessionSnapshotDto session, DispatchActionDto action)
+    {
+        var updatedUnits = session.Units
+            .Select(u =>
+            {
+                if (!string.Equals(u.UnitId, action.UnitId, StringComparison.OrdinalIgnoreCase))
+                    return u;
+                var newStatus = action.ActionType switch
+                {
+                    "assign"    => "on_route",
+                    "reroute"   => "on_route",
+                    "reinforce" => "on_route",
+                    "hold"      => "available",
+                    _           => u.Status
+                };
+                return u with { Status = newStatus };
+            })
+            .ToList();
+
+        var updatedIncidents = session.Incidents
+            .Select(inc =>
+            {
+                if (string.IsNullOrWhiteSpace(action.IncidentId) ||
+                    !string.Equals(inc.IncidentId, action.IncidentId, StringComparison.OrdinalIgnoreCase))
+                    return inc;
+                var newStatus = action.ActionType switch
+                {
+                    "assign"    => "dispatched",
+                    "reroute"   => "dispatched",
+                    "reinforce" => "reinforced",
+                    "hold"      => "pending",
+                    _           => inc.Status
+                };
+                return inc with { Status = newStatus };
+            })
+            .ToList();
+
+        var mutated = session with
+        {
+            Units     = updatedUnits,
+            Incidents = updatedIncidents
+        };
+        _store.Save(mutated);
+    }
 }

@@ -8,7 +8,6 @@ Require-File "$root/docs/ui/51_FAIL_RETRY_NEXT_FLOW.md"
 Require-File "$root/data/content/runtime-hud.v2.json"
 Require-File "$root/src/Alarm112.Contracts/RuntimeHudDto.cs"
 Require-File "$root/src/Alarm112.Application/Services/RuntimeUiFlowService.cs"
-Require-File "$root/client-unity/Assets/Scripts/Runtime/UI/RuntimeHudV2Controller.cs"
 $program = Get-Content "$root/src/Alarm112.Api/Program.cs" -Raw
 if ($program -notmatch '/api/runtime-hud/demo') { throw 'Missing runtime-hud endpoint' }
 if ($program -notmatch '/api/recovery-hud-triggers/demo') { throw 'Missing recovery-hud-triggers endpoint' }

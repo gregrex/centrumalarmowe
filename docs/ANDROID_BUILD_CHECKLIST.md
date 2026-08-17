@@ -6,7 +6,7 @@
 
 - [ ] **API Base URL** w `LobbyController.cs` ustawiony na `https://centrumalarmowe.gbcom1.vps.ovh.net`
 - [ ] **SignalR Hub URL** ustawiony na `https://centrumalarmowe.gbcom1.vps.ovh.net/hubs/session`
-- [ ] Unity Inspector: `_apiBaseUrl` w `LobbyController` zaktualizowany ręcznie (SerializeField)
+- [ ] Stride Inspector: `_apiBaseUrl` w `LobbyController` zaktualizowany ręcznie (SerializeField)
 - [ ] `Application.Identifier` = `pl.gbcom1.centrumalarmowe`
 - [ ] `Bundle Version Code` = aktualna wersja (wg konwencji YYMMDD)
 - [ ] `Product Name` = `112: Centrum Alarmowe`
@@ -32,13 +32,13 @@
 ### Budowanie
 
 ```bash
-# Opcja A: przez Unity CLI
-Unity -quit -batchmode -projectPath client-unity \
+# Opcja A: przez Stride CLI
+Stride -quit -batchmode -projectPath client-stride \
   -buildTarget Android \
   -executeMethod BuildScript.BuildRelease \
   -logFile build-android.log
 
-# Opcja B: przez Unity Hub → File → Build Settings → Android → Build
+# Opcja B: przez Stride Hub → File → Build Settings → Android → Build
 ```
 
 ### Po buildzie — weryfikacja APK/AAB
@@ -52,7 +52,7 @@ aapt dump badging *.apk | grep sdkVersion
 
 # Zainstaluj i uruchom na urządzeniu
 adb install -r *.apk
-adb logcat -s Unity | head -50
+adb logcat -s Stride | head -50
 ```
 
 ### Testy dymne na urządzeniu
@@ -60,8 +60,8 @@ adb logcat -s Unity | head -50
 1. Otwórz aplikację → ekran ładowania bez błędów
 2. Ekran lobby → pole serwera pokazuje `centrumalarmowe.gbcom1.vps.ovh.net`
 3. Dotknij "Szybka gra" → połączenie z API (lub komunikat o braku połączenia)
-4. Logi Unity: brak `System.Net.WebException` ani `SSL handshake` errors
-5. Logcat: brak `FATAL EXCEPTION` ani `Unity: EXCEPTION`
+4. Logi Stride: brak `System.Net.WebException` ani `SSL handshake` errors
+5. Logcat: brak `FATAL EXCEPTION` ani `Stride: EXCEPTION`
 
 ### Typowe błędy i rozwiązania
 

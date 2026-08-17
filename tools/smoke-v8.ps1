@@ -20,12 +20,6 @@ $files = @(
   'src/Alarm112.Contracts/RoundStateDto.cs',
   'src/Alarm112.Application/Interfaces/IRoundRuntimeService.cs',
   'src/Alarm112.Application/Services/RoundRuntimeService.cs',
-  'client-unity/Assets/Scripts/Runtime/Map/RouteOverlayMapController.cs',
-  'client-unity/Assets/Scripts/Runtime/Map/LiveIncidentDeltaFeedController.cs',
-  'client-unity/Assets/Scripts/Runtime/Map/UnitRuntimeListController.cs',
-  'client-unity/Assets/Scripts/Runtime/UI/SplitScreen/RoleSplitPanelController.cs',
-  'client-unity/Assets/Scripts/Runtime/Session/HalfPlayableRoundController.cs',
-  'client-unity/Assets/Scripts/Runtime/Bots/RoleBotDeltaResponder.cs'
 )
 
 foreach ($f in $files) {
