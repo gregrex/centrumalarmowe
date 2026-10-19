@@ -8,6 +8,7 @@ using Alarm112.Infrastructure.Persistence;
 using Alarm112.Infrastructure.Advertising;
 using Alarm112.Api.Localization;
 using Alarm112.Infrastructure.Relay;
+using Alarm112.Api.Services;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
@@ -149,6 +150,12 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IRealAndroidBuildService, RealAndroidBuildService>();
         services.AddHostedService<BotTickHostedService>();
         services.AddHostedService<SessionCleanupHostedService>();
+        services.AddHostedService(sp => new SessionPresenceReaper(
+            sp.GetRequiredService<ISessionStore>(),
+            sp.GetRequiredService<IConnectionRegistry>(),
+            (sessionId, role, cancellationToken) => sp.GetRequiredService<ISessionService>()
+                .HandlePlayerDisconnectAsync(sessionId, role, cancellationToken),
+            sp.GetRequiredService<ILogger<SessionPresenceReaper>>()));
 
         // DEV-ONLY serwisy: rejestrowane tylko gdy DevTools:Enabled=true (domyślnie off w produkcji)
         var devToolsEnabled = configuration.GetValue<bool>("DevTools:Enabled");

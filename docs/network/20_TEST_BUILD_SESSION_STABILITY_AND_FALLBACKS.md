@@ -16,4 +16,5 @@
 ## Presence i reconnect
 - Z Redis skonfigurowanym w `Redis:Url` / `REDIS_URL` rejestr połączeń jest współdzielony; heartbeat odnawia 30-sekundowy lease.
 - Bez Redis rejestr pozostaje lokalny i jest przeznaczony dla dev/test.
-- Testy bez serwera Redis sprawdzają wybór implementacji DI i zachowanie in-memory. Konkurencyjność skryptów Redis, reconnect na dwóch instancjach oraz bot takeover po zerwaniu transportu wymagają testu integracyjnego na Redis i pozostają kryteriami release.
+- `SessionPresenceReaper` sprawdza co 5 sekund aktywne sesje i uruchamia bot takeover dla slotu człowieka bez aktywnego lease; zwykłe rozłączenie nadal obsługuje handoff natychmiastowo.
+- Testy bez serwera Redis sprawdzają wybór implementacji DI, zachowanie in-memory i filtrowanie sesji/slotów przez reaper. Konkurencyjność skryptów Redis i reconnect na dwóch instancjach wymagają testu integracyjnego na Redis i pozostają kryteriami release.
