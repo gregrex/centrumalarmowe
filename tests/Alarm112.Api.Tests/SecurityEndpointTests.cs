@@ -498,6 +498,49 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task SessionInvites_AreOwnerOnlySingleUseRoleBoundAndRevocable()
+    {
+        const string ownerSubject = "invite-owner";
+        using var ownerClient = factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher", subject: ownerSubject));
+        using var created = await ownerClient.PostAsync("/api/sessions/demo", content: null);
+        created.EnsureSuccessStatusCode();
+        var snapshot = await created.Content.ReadFromJsonAsync<Alarm112.Contracts.SessionSnapshotDto>();
+        Assert.NotNull(snapshot);
+
+        using var inviteResponse = await ownerClient.PostAsJsonAsync($"/api/sessions/{snapshot!.SessionId}/invites", new { role = "CrisisOfficer" });
+        inviteResponse.EnsureSuccessStatusCode();
+        using var invitePayload = JsonDocument.Parse(await inviteResponse.Content.ReadAsStringAsync());
+        var inviteId = invitePayload.RootElement.GetProperty("inviteId").GetGuid();
+        var code = invitePayload.RootElement.GetProperty("code").GetString()!;
+        Assert.True(invitePayload.RootElement.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddHours(23));
+
+        using var otherClient = factory.CreateClient();
+        otherClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher", subject: "invite-member"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/sessions/{snapshot.SessionId}/members")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await otherClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code })).StatusCode);
+
+        using var memberClient = factory.CreateClient();
+        memberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("CrisisOfficer", subject: "invite-member"));
+        using var accepted = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code });
+        accepted.EnsureSuccessStatusCode();
+        using var duplicateAccept = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code });
+        Assert.Equal(HttpStatusCode.OK, duplicateAccept.StatusCode); // safe retry by the already accepted subject
+        using var secondMemberClient = factory.CreateClient();
+        secondMemberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("CrisisOfficer", subject: "invite-member-2"));
+        using var secondAccept = await secondMemberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code });
+        Assert.Equal(HttpStatusCode.Conflict, secondAccept.StatusCode);
+        using var roster = await ownerClient.GetAsync($"/api/sessions/{snapshot.SessionId}/members");
+        roster.EnsureSuccessStatusCode();
+        Assert.Contains("invite-member", await roster.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var revoked = await ownerClient.DeleteAsync($"/api/sessions/{snapshot.SessionId}/members/invite-member");
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await memberClient.GetAsync($"/api/sessions/{snapshot.SessionId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ownerClient.DeleteAsync($"/api/sessions/{snapshot.SessionId}/invites/{inviteId}")).StatusCode);
+    }
+
+    [Fact]
     public async Task SessionHub_PlayerAction_RequiresClaimedSessionRole()
     {
         var server = factory.Server;
