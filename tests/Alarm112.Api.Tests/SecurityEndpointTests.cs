@@ -333,7 +333,7 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
 
         await connection.StartAsync();
         await connection.InvokeAsync("JoinSession", "security-session-1");
-        await connection.InvokeAsync("ClaimRole", "security-session-1", "CrisisOfficer");
+        Assert.False(await connection.InvokeAsync<bool>("ClaimRole", "security-session-1", "CrisisOfficer"));
 
         Assert.Equal("role_not_authorized", await error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         await connection.StopAsync();
@@ -357,7 +357,7 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
 
         await connection.StartAsync();
         await connection.InvokeAsync("JoinSession", "missing-security-session");
-        await connection.InvokeAsync("ClaimRole", "missing-security-session", "Dispatcher");
+        Assert.False(await connection.InvokeAsync<bool>("ClaimRole", "missing-security-session", "Dispatcher"));
 
         Assert.Equal("session_not_found", await error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         await connection.StopAsync();

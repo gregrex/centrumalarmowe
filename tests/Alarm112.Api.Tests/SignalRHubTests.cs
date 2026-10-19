@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Alarm112.Api.Tests;
 
@@ -35,10 +36,15 @@ public sealed class SignalRHubTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
-    public async Task SessionHub_ReceivesHeartbeat_AfterJoin()
+    public async Task SessionHub_ReceivesHeartbeatAck_AfterRoleClaim()
     {
         var server = factory.Server;
-        var received = new List<string>();
+        using var client = factory.CreateClient();
+        var created = await client.PostAsJsonAsync("/api/sessions/demo", new { });
+        created.EnsureSuccessStatusCode();
+        var snapshot = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = snapshot.GetProperty("sessionId").GetString()!;
+        var received = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var connection = new HubConnectionBuilder()
             .WithUrl("http://localhost/hubs/session", opts =>
@@ -47,20 +53,17 @@ public sealed class SignalRHubTests(Alarm112ApiFactory factory)
             })
             .Build();
 
-        // Listen for any session.heartbeat.ack event
-        connection.On<string>("session.heartbeat.ack", msg =>
-            received.Add(msg));
+        connection.On<JsonElement>("session.heartbeat.ack", payload => received.TrySetResult(payload));
 
         await connection.StartAsync();
-        await connection.InvokeAsync("JoinSession", "test-session-hb");
-
-        // Give the server a moment to send heartbeat
-        await Task.Delay(200);
+        await connection.InvokeAsync("JoinSession", sessionId);
+        Assert.True(await connection.InvokeAsync<bool>("ClaimRole", sessionId, "Dispatcher"));
+        await connection.InvokeAsync("Heartbeat", sessionId, "Dispatcher");
+        var acknowledgement = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await connection.StopAsync();
 
-        // Heartbeat is sent on JoinSession in some implementations;
-        // if not, at minimum no exception should have occurred.
-        Assert.NotNull(connection);
+        Assert.Equal(sessionId, acknowledgement.GetProperty("sessionId").GetString());
+        Assert.Equal("Dispatcher", acknowledgement.GetProperty("role").GetString());
     }
 
     [Fact]

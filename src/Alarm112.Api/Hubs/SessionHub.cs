@@ -50,44 +50,44 @@ public sealed class SessionHub : Hub
 
     /// <summary>
     /// Rejestruje gracza pod daną rolą w sesji i odpowiada bot-takeover-release
-    /// jeśli ta rola była obsadzona przez bota. Klient powinien wywołać ClaimRole
-    /// natychmiast po JoinSession, podając swoją rolę.
+    /// jeśli ta rola była obsadzona przez bota. Zwraca false przy odrzuceniu claimu;
+    /// klient wywołuje tę metodę po JoinSession i nie uznaje roli za aktywną bez true.
     /// </summary>
-    public async Task ClaimRole(string sessionId, string role)
+    public async Task<bool> ClaimRole(string sessionId, string role)
     {
         if (!IsValidSessionId(sessionId))
         {
             await Clients.Caller.SendAsync("session.error",
                 new { code = "invalid_session_id", message = "SessionId contains invalid characters." });
-            return;
+            return false;
         }
 
         if (!ValidRoles.Contains(role))
         {
             await SendErrorAsync("invalid_role", "The requested role is not valid.");
-            return;
+            return false;
         }
         if (!HasJoinedSession(sessionId))
         {
             await SendErrorAsync("session_not_joined", "Join the session before claiming a role.");
-            return;
+            return false;
         }
         if (Context.User?.Identity?.IsAuthenticated == true && !Context.User.IsInRole(role))
         {
             await SendErrorAsync("role_not_authorized", "The authenticated account cannot claim this role.");
-            return;
+            return false;
         }
         if (_registry.TryGet(Context.ConnectionId, out var existingSession, out var existingRole) &&
             (existingSession != sessionId || existingRole != role))
         {
             await SendErrorAsync("role_already_claimed", "This connection already holds a different session role.");
-            return;
+            return false;
         }
 
         if (await _sessionService.GetSnapshotAsync(sessionId, Context.ConnectionAborted) is null)
         {
             await SendErrorAsync("session_not_found", "The requested session does not exist.");
-            return;
+            return false;
         }
 
         var occupantId = Context.UserIdentifier ?? Context.ConnectionId;
@@ -107,6 +107,7 @@ public sealed class SessionHub : Hub
                 "claim_role",
                 "1.0",
                 new { sessionId, role, occupantId }));
+        return true;
     }
 
     public async Task LeaveSession(string sessionId)

@@ -12,6 +12,9 @@ public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> 
     private HubConnection? connection;
     private string? sessionId;
     private string? role;
+    private CancellationTokenSource? heartbeatCancellation;
+    private Task? heartbeatTask;
+    private bool roleClaimed;
 
     public bool IsConnected => connection?.State == HubConnectionState.Connected;
 
@@ -44,6 +47,8 @@ public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> 
 
         await connection.StartAsync(cancellationToken);
         await JoinAndClaimAsync(cancellationToken);
+        heartbeatCancellation = new CancellationTokenSource();
+        heartbeatTask = RunHeartbeatLoopAsync(heartbeatCancellation.Token);
         NotifyConnectionState(true);
     }
 
@@ -53,6 +58,25 @@ public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> 
         connection = null;
         sessionId = null;
         role = null;
+        roleClaimed = false;
+
+        var heartbeatStop = heartbeatCancellation;
+        var heartbeatWorker = heartbeatTask;
+        heartbeatCancellation = null;
+        heartbeatTask = null;
+        heartbeatStop?.Cancel();
+        if (heartbeatWorker is not null)
+        {
+            try
+            {
+                await heartbeatWorker;
+            }
+            catch (OperationCanceledException)
+            {
+                // Disconnect requested; the heartbeat loop has stopped.
+            }
+        }
+        heartbeatStop?.Dispose();
 
         if (current is not null)
         {
@@ -78,13 +102,44 @@ public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> 
             return;
 
         await connection.InvokeAsync("JoinSession", sessionId, cancellationToken);
-        await connection.InvokeAsync("ClaimRole", sessionId, role, cancellationToken);
+        var claimed = await connection.InvokeAsync<bool>("ClaimRole", sessionId, role, cancellationToken);
+        if (!claimed)
+            throw new InvalidOperationException("The server rejected the requested session role.");
+        roleClaimed = true;
+    }
+
+    private async Task RunHeartbeatLoopAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (await timer.WaitForNextTickAsync(cancellationToken))
+        {
+            var current = connection;
+            var currentSessionId = sessionId;
+            var currentRole = role;
+            if (current?.State != HubConnectionState.Connected ||
+                currentSessionId is null || currentRole is null || !roleClaimed)
+                continue;
+
+            try
+            {
+                await current.InvokeAsync("Heartbeat", currentSessionId, currentRole, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "Session heartbeat failed for {SessionId}.", currentSessionId);
+            }
+        }
     }
 
     private async Task OnReconnectedAsync(string? _)
     {
         try
         {
+            roleClaimed = false;
             await JoinAndClaimAsync(CancellationToken.None);
             NotifyConnectionState(true);
             await InvalidateSnapshotAsync();
@@ -98,6 +153,7 @@ public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> 
 
     private Task OnReconnectingAsync(Exception? _)
     {
+        roleClaimed = false;
         NotifyConnectionState(false);
         return Task.CompletedTask;
     }

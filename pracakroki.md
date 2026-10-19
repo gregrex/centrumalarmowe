@@ -144,7 +144,7 @@ Status: IN_PROGRESS — brak rozproszonego registry obecności dla konfiguracji 
 Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
 Testy: concurrency, duplicate CorrelationId, DB restart, reconnect/background, bot takeover/return, multi-instance.  
 Akceptacja: recovery state transitions deterministic; migration/rollback i retry idempotentne.  
-Dowody: backend Release suite przechodzi lokalnie (288/288 w 2026-10-19), ale DI rejestruje `InMemoryConnectionRegistry`, podczas gdy Redis backplane SignalR jest opcjonalny. `GetConnectionsForRole` widzi tylko połączenia bieżącego procesu, więc bot takeover może błędnie uznać rolę za opuszczoną przy wielu instancjach; test multi-instance/reconnect pozostaje wymagany.
+Dowody: backend Release suite przechodzi lokalnie (288/288 w 2026-10-19), a Web/Windows Release build przechodzą 0/0. Web i Stride ponawiają teraz claim roli po reconnect i wysyłają `Heartbeat` co sekundę; test huba potwierdza ack dla aktywnej roli. Android Release APK build przechodzi bez błędów, ale nadal ma 26 ostrzeżeń XA0141/XA4301. DI nadal rejestruje `InMemoryConnectionRegistry`, podczas gdy Redis backplane SignalR jest opcjonalny. `GetConnectionsForRole` widzi tylko połączenia bieżącego procesu, więc bot takeover może błędnie uznać rolę za opuszczoną przy wielu instancjach; rozproszony lease/registry oraz test multi-instance nadal wymagane.
 
 ### TASK-005 — Zatwierdzić web client package i deployment
 Status: DONE.  
@@ -213,6 +213,10 @@ Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --
 ### TASK-009 — lokalny skan sekretów historii Git (2026-10-19)
 
 Gitleaks Git-history scan PASS po dodaniu `.gitleaksignore` z czterema exact fingerprints: jeden fałszywy alarm od testowego klucza JWT używanego do negatywnego testu oraz trzy od kluczy lokalizacji `obj.*`. Nie znaleziono innych trafień. Skan nie obejmował plików ignorowanych/nieśledzonych, w szczególności lokalnego `.env`; hosted CI gate nadal nie jest skonfigurowany ani uruchomiony, więc TASK-009 pozostaje IN_PROGRESS.
+
+### TASK-004 — heartbeat klienta i role rejoin (2026-10-19)
+
+Web i Stride wysyłają teraz `Heartbeat(sessionId, role)` co sekundę w czasie aktywnej sesji. Po ponownym połączeniu SignalR obie ścieżki wykonują ponownie `JoinSession`/`ClaimRole`; wcześniej Stride tylko sygnalizował reconnect bez odzyskania członkostwa grupy. `ClaimRole` zwraca teraz `true/false`, a klient uznaje rolę dopiero po `true`. Hub integration tests claim/reconnect/heartbeat: 3/3 PASS. Pełny Release test suite: 288/288 PASS. Web i Windows/Stride Release build: 0 warningów, 0 błędów. Android Release APK build: 0 błędów, nadal 26 warningów XA0141/XA4301. To nie rozwiązuje in-memory registry w multi-instance ani nie dowodzi zachowania na urządzeniu.
 
 ## 9. PLAN PUBLIKACJI
 

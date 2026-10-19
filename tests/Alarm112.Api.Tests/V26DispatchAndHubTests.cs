@@ -298,7 +298,7 @@ public sealed class V26DispatchAndHubTests(Alarm112ApiFactory factory)
 
         await connection.StartAsync();
         await connection.InvokeAsync("JoinSession", sessionId);
-        await connection.InvokeAsync("ClaimRole", sessionId, "Dispatcher");
+        Assert.True(await connection.InvokeAsync<bool>("ClaimRole", sessionId, "Dispatcher"));
 
         // Fetch current snapshot to dynamically select an incident/unit pair that is currently pending/available
         var snapshotResp = await _client.GetAsync($"/api/sessions/{sessionId}");

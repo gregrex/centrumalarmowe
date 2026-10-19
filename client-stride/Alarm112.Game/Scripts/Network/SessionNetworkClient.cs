@@ -41,6 +41,9 @@ public class SessionNetworkClient : AsyncScript
     private HubConnection? _connection;
     private ClientTelemetryClient? _telemetry;
     private readonly CancellationTokenSource _cts = new();
+    private string? _claimedRole;
+    private bool _roleClaimed;
+    private DateTimeOffset _nextHeartbeatAt;
 
     public override async Task Execute()
     {
@@ -52,6 +55,24 @@ public class SessionNetworkClient : AsyncScript
         while (!_cts.IsCancellationRequested)
         {
             await Script.NextFrame();
+
+            if (IsConnected && _roleClaimed && CurrentSessionId is { } sessionId && _claimedRole is { } role &&
+                DateTimeOffset.UtcNow >= _nextHeartbeatAt)
+            {
+                _nextHeartbeatAt = DateTimeOffset.UtcNow.AddSeconds(1);
+                try
+                {
+                    await _connection!.InvokeAsync("Heartbeat", sessionId, role, _cts.Token);
+                }
+                catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning($"Session heartbeat failed: {ex.Message}");
+                }
+            }
 
             if (_connection?.State == HubConnectionState.Disconnected)
             {
@@ -79,7 +100,12 @@ public class SessionNetworkClient : AsyncScript
     {
         if (_connection == null || !IsConnected)
             throw new InvalidOperationException("Not connected to hub.");
-        await _connection.InvokeAsync("ClaimRole", sessionId, role, _cts.Token);
+        var claimed = await _connection.InvokeAsync<bool>("ClaimRole", sessionId, role, _cts.Token);
+        if (!claimed)
+            throw new InvalidOperationException("The server rejected the requested session role.");
+        _claimedRole = role;
+        _roleClaimed = true;
+        _nextHeartbeatAt = DateTimeOffset.UtcNow.AddSeconds(1);
     }
 
     public async Task SendActionAsync(SessionActionDto action)
@@ -113,7 +139,7 @@ public class SessionNetworkClient : AsyncScript
         _connection.On<SessionEnvelopeDto>("session.envelope", dto =>
             Script.Scheduler.Add(() => { OnEnvelope?.Invoke(dto); return Task.CompletedTask; }));
 
-        _connection.On("session.heartbeat.ack", () =>
+        _connection.On<JsonElement>("session.heartbeat.ack", _ =>
         { /* keep alive — no UI update needed */ });
 
         _connection.On<string>("session.joined", sessionId =>
@@ -130,8 +156,26 @@ public class SessionNetworkClient : AsyncScript
                 return Task.CompletedTask;
             }));
 
-        _connection.Closed += _ => { OnDisconnected?.Invoke(); return Task.CompletedTask; };
-        _connection.Reconnected += _ => { OnConnected?.Invoke(); return Task.CompletedTask; };
+        _connection.Reconnecting += _ =>
+        {
+            _roleClaimed = false;
+            OnDisconnected?.Invoke();
+            return Task.CompletedTask;
+        };
+        _connection.Closed += _ => { _roleClaimed = false; OnDisconnected?.Invoke(); return Task.CompletedTask; };
+        _connection.Reconnected += async _ =>
+        {
+            try
+            {
+                await RejoinCurrentSessionAsync(_cts.Token);
+                OnConnected?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning($"Session rejoin after reconnect failed: {ex.Message}");
+                OnSessionError?.Invoke("Nie udało się ponownie dołączyć do sesji.");
+            }
+        };
 
         return Task.CompletedTask;
     }
@@ -153,6 +197,21 @@ public class SessionNetworkClient : AsyncScript
                 await Task.Delay(TimeSpan.FromSeconds(ReconnectDelaySeconds), ct);
             }
         }
+    }
+
+    private async Task RejoinCurrentSessionAsync(CancellationToken cancellationToken)
+    {
+        if (_connection?.State != HubConnectionState.Connected ||
+            CurrentSessionId is not { } sessionId || _claimedRole is not { } role)
+            return;
+
+        _roleClaimed = false;
+        await _connection.InvokeAsync("JoinSession", sessionId, cancellationToken);
+        var claimed = await _connection.InvokeAsync<bool>("ClaimRole", sessionId, role, cancellationToken);
+        if (!claimed)
+            throw new InvalidOperationException("The server rejected the requested session role.");
+        _roleClaimed = true;
+        _nextHeartbeatAt = DateTimeOffset.UtcNow.AddSeconds(1);
     }
 
     public override void Cancel()
