@@ -25,4 +25,13 @@
     <PackageReference Include="Xamarin.Google.UserMessagingPlatform" Version="4.0.0.3" />
   </ItemGroup>
 
+  <!-- Silk.NET 2.22.0 ships the same SDL Android AAR under two names. Keep
+       the binding AAR and drop the byte-identical app-release.aar duplicate. -->
+  <Target Name="RemoveDuplicateSilkSdlAar" BeforeTargets="_ResolveLibraryProjectImports">
+    <ItemGroup>
+      <AndroidAarLibrary Remove="@(AndroidAarLibrary)"
+                         Condition="'%(AndroidAarLibrary.Filename)' == 'app-release' and $([System.String]::Copy('%(AndroidAarLibrary.Identity)').Contains('silk.net.windowing.sdl'))" />
+    </ItemGroup>
+  </Target>
+
 </Project>
