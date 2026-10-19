@@ -130,14 +130,15 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
         return ids;
     }
 
-    /// <summary>Sprawdza czy połączenie z PostgreSQL jest aktywne przez wykonanie <c>SELECT 1</c>.</summary>
+    /// <summary>Sprawdza połączenie z PostgreSQL oraz dostępność tabeli sesji i wymaganych kolumn.</summary>
     /// <param name="error">Komunikat błędu połączenia lub <c>null</c> jeśli sukces.</param>
     /// <returns><c>true</c> jeśli baza jest osiągalna; <c>false</c> w przeciwnym razie.</returns>
     public bool CanConnect(out string? error)
     {
         try
         {
-            using var cmd = _dataSource.CreateCommand("SELECT 1");
+            using var cmd = _dataSource.CreateCommand(
+                "SELECT session_id, snapshot, updated_at FROM session_snapshots LIMIT 0");
             _ = cmd.ExecuteScalar();
             error = null;
             return true;
