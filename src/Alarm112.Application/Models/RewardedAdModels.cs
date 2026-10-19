@@ -49,7 +49,9 @@ public enum RewardedAdAccessStatus
 public enum AdvertisingConsentStatus
 {
     Unknown,
+    NotRequired,
     Required,
+    Obtained,
     GrantedPersonalized,
     GrantedNonPersonalized,
     Denied,

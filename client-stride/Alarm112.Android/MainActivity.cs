@@ -29,6 +29,9 @@ public class MainActivity : StrideActivity
 {
     private Ump.IConsentInformation? _consentInformation;
     private RewardedAdCoordinator? _rewardedAds;
+    private DateTimeOffset? _lastConsentInfoUpdateUtc;
+    private bool _consentInfoUpdateFailed;
+    private bool _consentFlowResolved;
 
     public static MainActivity? Current { get; private set; }
 
@@ -58,6 +61,7 @@ public class MainActivity : StrideActivity
     private void RequestConsentForThisLaunch()
     {
         CanRequestAds = false;
+        _consentFlowResolved = false;
         _consentInformation = Ump.UserMessagingPlatform.GetConsentInformation(this);
 
         var parameters = new Ump.ConsentRequestParameters.Builder()
@@ -69,14 +73,22 @@ public class MainActivity : StrideActivity
             parameters,
             new ConsentInfoUpdatedListener(() =>
             {
+                _lastConsentInfoUpdateUtc = DateTimeOffset.UtcNow;
+                _consentInfoUpdateFailed = false;
                 Ump.UserMessagingPlatform.LoadAndShowConsentFormIfRequired(
                     this,
-                    new ConsentFormDismissedListener(_ =>
+                    new ConsentFormDismissedListener(error =>
                     {
-                        CanRequestAds = _consentInformation?.CanRequestAds() == true;
+                        _consentFlowResolved = error is null;
+                        CanRequestAds = error is null && _consentInformation?.CanRequestAds() == true;
                     }));
             }),
-            new ConsentInfoUpdateFailedListener(_ => CanRequestAds = false));
+            new ConsentInfoUpdateFailedListener(_ =>
+            {
+                _consentInfoUpdateFailed = true;
+                _consentFlowResolved = false;
+                CanRequestAds = false;
+            }));
     }
 
     /// <summary>
@@ -92,9 +104,12 @@ public class MainActivity : StrideActivity
 
         Ump.UserMessagingPlatform.ShowPrivacyOptionsForm(
             this,
-            new ConsentFormDismissedListener(_ =>
+            new ConsentFormDismissedListener(error =>
             {
-                CanRequestAds = _consentInformation.CanRequestAds();
+                _consentFlowResolved = error is null;
+                CanRequestAds = error is null && _consentInformation.CanRequestAds();
+                if (error is null)
+                    _lastConsentInfoUpdateUtc = DateTimeOffset.UtcNow;
             }));
     }
 
@@ -113,15 +128,25 @@ public class MainActivity : StrideActivity
 
     private object GetConsentPayload() => new
     {
-        isConsentResolved = CanRequestAds,
+        isConsentResolved = _consentFlowResolved,
         canRequestAds = CanRequestAds,
+        // UMP's consent status does not expose whether consent allows personalized ads.
+        // This client deliberately requests only non-personalized ads.
         canRequestPersonalizedAds = false,
         canRequestNonPersonalizedAds = CanRequestAds,
         isPrivacyOptionsRequired = _consentInformation?.PrivacyOptionsRequirementStatus?.ToString()
             ?.Equals("REQUIRED", StringComparison.OrdinalIgnoreCase) == true,
-        consentStatus = CanRequestAds ? "GrantedNonPersonalized" : "Unknown",
+        consentStatus = _consentInfoUpdateFailed
+            ? "Error"
+            : _consentInformation?.ConsentStatus.ToString() switch
+            {
+                "NOT_REQUIRED" or "NotRequired" => "NotRequired",
+                "REQUIRED" or "Required" => "Required",
+                "OBTAINED" or "Obtained" => "Obtained",
+                _ => "Unknown"
+            },
         cmpProvider = "Google UMP",
-        lastConsentUpdateUtc = DateTimeOffset.UtcNow
+        lastConsentUpdateUtc = _lastConsentInfoUpdateUtc
     };
 
     protected override void OnDestroy()

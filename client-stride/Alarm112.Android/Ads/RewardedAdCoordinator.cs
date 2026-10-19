@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Android.App;
 using Google.Android.Gms.Ads;
+using Google.Ads.Mediation.Admob;
 using Google.Android.Gms.Ads.Rewarded;
 using System.Runtime.Versioning;
 
@@ -113,7 +114,11 @@ public sealed class RewardedAdCoordinator(Activity activity, string apiBaseUrl) 
     private Task<RewardedAd?> LoadAdAsync(CancellationToken cancellationToken)
     {
         var completion = new TaskCompletionSource<RewardedAd?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var request = new AdRequest.Builder().Build();
+        using var extras = new global::Android.OS.Bundle();
+        extras.PutInt("npa", 1);
+        var requestBuilder = new AdRequest.Builder();
+        requestBuilder.AddNetworkExtrasBundle(Java.Lang.Class.FromType(typeof(AdMobAdapter)), extras);
+        using var request = requestBuilder.Build();
         RewardedAd.Load(activity, RewardedAdUnitId, request, new LoadCallback(completion));
         return completion.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
     }

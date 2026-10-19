@@ -133,7 +133,7 @@ Akceptacja: 0 nierozwiązanych podatności High/Critical/Moderate/Low w całym g
 Dowody: skany i testy z 2026-10-18 wykazują 0 podatności i 274/274 testów PASS.
 
 ### TASK-003 — Wzmocnić authorization i konfigurację produkcyjną
-Status: IN_PROGRESS.  
+Status: IN_PROGRESS.
 Implementacja: sprawdzić session ownership, role/action authorization, hub join/claim, admin scope, CORS/TLS/JWT/secret rotation oraz anonimowe/demo ścieżki.  
 Testy: negatywne integration tests (obcy sessionId, zła rola, wygasły token, brak auth, rate-limit, hub reconnect).  
 Akceptacja: żaden obiekt lub privilegium nie jest dostępne wyłącznie po odgadnięciu ID; prod deny-by-default udokumentowane.  
@@ -182,11 +182,11 @@ Akceptacja: każda platforma ma green/skip-with-reason wynik, test report, artif
 Dowody: `.github/workflows/ci.yml` zawiera exact-SHA release-input manifest, NuGet audit, Web Release bundle check, client contract check, Windows/Android/iOS-simulator build jobs, CycloneDX BOM i checksum sidecary oraz triggery `master`; workflow YAML parse i pełne SHA sprawdzone lokalnie. CycloneDX 6.3.1 wygenerował i zwalidowano JSON BOM dla `Alarm112.sln` (102 komponenty), Windows (75) i Android (158). Lokalne Windows Release build 0/0; Android Release APK build 0 błędów i 26 ostrzeżeń (XA0141 16 KB oraz XA4301 duplikaty `.so`). Brak GitHub-hosted CI run, signed provenance i iOS-hosted result.
 
 ### TASK-010 — Zamknąć telemetry, CMP, ads i privacy behavior
-Status: TODO.  
+Status: IN_PROGRESS.  
 Implementacja: określić consent lifecycle, age/audience, retention, erasure, telemetry schema i fail-closed SSV.  
 Testy: anon/consent denied, network failure, duplicate callback, invalid signature, real test-unit device flows, store data-safety review.  
 Akceptacja: brak telemetry/ad request przed wymaganą zgodą; uzgodnione opt-out/retention i sklepowe deklaracje.  
-Dowody: kod/testy reklamowe istnieją w worktree, ale device/CMP/console validation NOT RUN.
+Dowody: backendowa bramka fail-closed i testy SSV istnieją; Android raportuje teraz dokładny, ograniczony status UMP bez wnioskowania personalizacji z `Obtained`, blokuje reklamę po błędach consent flow i jawnie wysyła AdMob `npa=1`. Android Release compile PASS (0 errors, 26 XA0141/XA4301 warnings), testy rozwiązania 283/283 PASS. Device/CMP/console validation i deklaracje store NOT RUN.
 
 ### TASK-011 — Zatwierdzić prawo, support i release governance
 Status: TODO / OWNER DECISION REQUIRED.  
@@ -268,6 +268,9 @@ Przegląd `SessionHub`, `SessionService` i DTO potwierdził, że `OccupantId` je
 
 ### TASK-007 — świeża diagnostyka natywnych bibliotek Android (2026-10-19)
 Powtórzono Release APK build po aktualnym HEAD: 0 błędów, nadal 26 ostrzeżeń. Pełny log wskazuje `XA0141` dla natywnych plików Stride 4.3.0.2507 (`Stride.Audio/libstrideaudio.so`, `Stride.Graphics/libfreetype.so`, `Stride.Physics/libbulletc.so`, `Stride.VirtualReality/libstridevr.so`) i Silk.NET.Windowing.Sdl 2.22.0 (`libmain.so`, `libSDL2.so`). `XA4301` wynika z kolizji tych samych nazw w runtime `.so` i AAR-ach: Silk SDL AAR oraz Stride.Games AAR; pliki są pomijane jako duplikaty. Samo wykluczenie któregokolwiek źródła nie zostało wykazane jako bezpieczne, a poprzednie próby wersji Stride/Silk nie dały 16 KB zgodności (szczegóły niżej w sekcji prób TASK-007). Nie zmieniono pakietowania ani nie ukryto ostrzeżeń. TASK-007 pozostaje IN_PROGRESS / HOLD i wymaga upstreamowych bibliotek 16 KB oraz testu signed AAB/urządzenia.
+
+### TASK-010 — korekta stanu zgody UMP i żądania NPA (2026-10-19)
+`AdvertisingConsentStatus` odwzorowuje `NotRequired` i `Obtained` z UMP zamiast błędnie raportować każdy dostępny request jako `GrantedNonPersonalized`; status UMP `Obtained` nie określa personalizacji. Android nie otwiera flow po błędzie aktualizacji informacji/formularza i dodaje `npa=1` do AdMob `AdRequest`. Źródła i ograniczenia zapisano w `docs/monetization/PLAN_ADS_AND_CONSENT.md`. Weryfikacja po zmianie: Android Release APK build PASS (0 błędów, 26 ostrzeżeń XA0141/XA4301); pełny Release test `Alarm112.sln` 283/283 PASS. Rzeczywisty UMP/AdMob flow, test unit, urządzenie, zgody regionalne i store declarations pozostają NOT RUN; TASK-010 pozostaje IN_PROGRESS.
 
 ## 12. BLOKERY I DECYZJE
 
