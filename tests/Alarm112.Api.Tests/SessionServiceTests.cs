@@ -373,6 +373,25 @@ public class SessionServiceTests
     }
 
     [Fact]
+    public async Task ConcurrentReconnectClaims_OnlyOneOccupantWinsRole()
+    {
+        var service = CreateService(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+
+        var claims = await Task.WhenAll(
+            service.HandlePlayerReconnectAsync(created.SessionId, "Dispatcher", "player-one", default),
+            service.HandlePlayerReconnectAsync(created.SessionId, "Dispatcher", "player-two", default));
+
+        Assert.Single(claims, accepted => accepted);
+        var snapshot = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(snapshot);
+        var dispatcher = Assert.Single(snapshot.Roles, role => role.Role == "Dispatcher");
+        Assert.True(dispatcher.HasHuman);
+        Assert.False(dispatcher.HasBot);
+        Assert.Contains(dispatcher.OccupantId, new[] { "player-one", "player-two" });
+    }
+
+    [Fact]
     public async Task ApplyAction_DoesNotMutateSummaryOrArchivedSession()
     {
         var service = CreateService(out _);

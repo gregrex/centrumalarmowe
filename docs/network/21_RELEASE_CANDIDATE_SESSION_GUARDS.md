@@ -15,6 +15,8 @@ The legacy `GET /api/sessions` route returns the active session ID list and is r
 
 SignalR role claims update the session snapshot under the per-session lock. A role already held by a stable occupant cannot be reassigned to another occupant; reconnects from that same occupant remain valid. The three legacy demo/quick-play seed IDs (`operator-1`, `coord-1`, `player.local`) can be replaced by the first real claimant. This prevents later account takeover, but does not establish session membership or invitations across accounts.
 
+The concurrent-claim regression verifies that two claimants racing for the same bot slot produce one accepted occupant in the persisted snapshot. This is process-level lock evidence; multi-node membership/ownership still requires a durable session member model and integration coverage.
+
 ## RC monitoring
 - session start success rate,
 - retry exit rate,

@@ -379,3 +379,7 @@ Legacy `GET /api/sessions` ujawniał listę wszystkich aktywnych session ID każ
 ### TASK-003 — ochrona obsadzonej roli przed przejęciem (2026-10-19)
 
 `HandlePlayerReconnectAsync` wykonuje teraz w ramach istniejącej blokady sesji sprawdzenie occupant ID i zwraca odmowę, gdy innym kontem próbuje się przejąć slot człowieka. SignalR rejestruje połączenie i dodaje je do grupy dopiero po akceptacji; odrzucony claim otrzymuje `role_occupied`. Ten sam occupant nadal może odzyskać rolę, a odzyskiwanie slotów przejętych przez bota pozostaje dostępne. Zachowano trzy jawne, historyczne ID inicjalizatorów demo/quick-play (`operator-1`, `coord-1`, `player.local`), które może zastąpić pierwszy prawdziwy occupant. Test regresyjny potwierdza, że drugi occupant nie nadpisuje pierwszego; testy API Release: 297/297 PASS. Nie rozwiązuje to trwałego członkostwa/zaproszeń ani autoryzacji odczytu znanego session ID; TASK-003 pozostaje IN_PROGRESS.
+
+### TASK-003 — test wyścigu przy claimie roli (2026-10-19)
+
+Dodano równoległy test dwóch claimów dla jednego botowego slotu. Istniejąca blokada sesji pozwala dokładnie jednemu occupantowi przejąć slot, a drugi otrzymuje odmowę; snapshot zachowuje jednego właściciela. Test `ConcurrentReconnectClaims_OnlyOneOccupantWinsRole`: 1/1 PASS. Pełna solucja zostanie ponownie zweryfikowana przed commitem. To testuje atomowość w jednym procesie; rozproszony Redis/PostgreSQL ownership test oraz model członkostwa nadal są otwarte.
