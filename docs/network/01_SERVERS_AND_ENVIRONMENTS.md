@@ -22,6 +22,12 @@
 - panel admina,
 - monitoring.
 
+## Trwałość sesji i błędy infrastruktury
+- `PostgresSessionStore` czyta i zapisuje snapshoty bez cache'u procesowego, aby węzły API nie widziały lokalnych/starych kopii i nie zgłaszały niezapisanego stanu jako trwałego.
+- Błąd PostgreSQL podczas odczytu, zapisu, listowania lub usuwania propaguje się do żądania; warstwa API może zwrócić błąd serwera zamiast pomylić awarię bazy z brakiem sesji.
+- `GetOrAdd` serializuje tworzenie tego samego session ID blokadą advisory w PostgreSQL.
+- `BotTickHostedService`, `SessionCleanupHostedService` i `SessionPresenceReaper` logują chwilowe problemy store/Redis i ponawiają w kolejnym cyklu; operacje klienta nie używają cache fallback dla produkcyjnego PostgreSQL.
+
 ## Porty konfigurowalne
 - API_PORT
 - ADMIN_PORT

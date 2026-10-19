@@ -51,7 +51,20 @@ public sealed class BotTickHostedService : BackgroundService
 
             // Leader election: try to acquire the lock for this tick window.
             // If another node holds the lock, skip this tick — it will handle it.
-            var leaderLock = await _lockService.TryAcquireAsync(LeaderLockKey, LeaderLockTtl, stoppingToken);
+            IAsyncDisposable? leaderLock;
+            try
+            {
+                leaderLock = await _lockService.TryAcquireAsync(LeaderLockKey, LeaderLockTtl, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "BotTick: leader lock unavailable; skipping this tick");
+                continue;
+            }
             if (leaderLock is null)
             {
                 _logger.LogDebug("BotTick: not leader, skipping tick");
@@ -60,7 +73,18 @@ public sealed class BotTickHostedService : BackgroundService
 
             await using (leaderLock)
             {
-                foreach (var sessionId in _store.GetActiveSessionIds())
+                IReadOnlyList<string> sessionIds;
+                try
+                {
+                    sessionIds = _store.GetActiveSessionIds();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "BotTick: session store unavailable; skipping this tick");
+                    continue;
+                }
+
+                foreach (var sessionId in sessionIds)
                 {
                     try
                     {

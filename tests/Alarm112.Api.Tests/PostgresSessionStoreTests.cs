@@ -5,22 +5,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Alarm112.Api.Tests;
 
 /// <summary>
-/// Unit tests for PostgresSessionStore that exercise the in-memory cache layer
-/// without requiring a real PostgreSQL instance.
-///
-/// Strategy: provide an invalid connection string so all DB operations throw
-/// (caught internally) — allowing us to test cache-hit paths, factory fallback,
-/// and GetActiveSessionIds cache fallback in full isolation.
+/// Verifies PostgreSQL outages are surfaced and never presented as durable cache success.
+/// A closed local port keeps these tests independent of an installed database.
 /// </summary>
 public sealed class PostgresSessionStoreTests : IDisposable
 {
-    private const string InvalidConnStr = "Host=localhost;Port=9;Database=noexist;Username=nobody;Password=bad;CommandTimeout=1";
-    private readonly PostgresSessionStore _store;
-
-    public PostgresSessionStoreTests()
-    {
-        _store = new PostgresSessionStore(InvalidConnStr, NullLogger<PostgresSessionStore>.Instance);
-    }
+    private const string UnreachableConnStr = "Host=127.0.0.1;Port=9;Database=noexist;Username=nobody;Password=bad;Timeout=1;Command Timeout=1";
+    private readonly PostgresSessionStore _store = new(UnreachableConnStr, NullLogger<PostgresSessionStore>.Instance);
 
     public void Dispose() => _store.Dispose();
 
@@ -28,71 +19,47 @@ public sealed class PostgresSessionStoreTests : IDisposable
         new(id, "CODE1", "Lobby", [], [], [], []);
 
     [Fact]
-    public void GetOrAdd_CacheMiss_CallsFactory()
+    public void TryGet_WhenDatabaseUnavailable_ThrowsInsteadOfReportingMissingSession()
     {
-        var factoryCalled = 0;
-        var result = _store.GetOrAdd("s1", id => { factoryCalled++; return MakeSnapshot(id); });
-        Assert.Equal(1, factoryCalled);
-        Assert.Equal("s1", result.SessionId);
+        Assert.ThrowsAny<Exception>(() => _store.TryGet("s1"));
     }
 
     [Fact]
-    public void GetOrAdd_CacheHit_DoesNotCallFactory()
+    public void GetOrAdd_WhenDatabaseUnavailable_DoesNotCallFactoryOrReturnEphemeralSnapshot()
     {
-        _store.GetOrAdd("s2", MakeSnapshot);
-        var factoryCalled = 0;
-        _store.GetOrAdd("s2", id => { factoryCalled++; return MakeSnapshot(id); });
-        Assert.Equal(0, factoryCalled);
+        var factoryCalled = false;
+
+        Assert.ThrowsAny<Exception>(() => _store.GetOrAdd("s2", id =>
+        {
+            factoryCalled = true;
+            return MakeSnapshot(id);
+        }));
+
+        Assert.False(factoryCalled);
     }
 
     [Fact]
-    public void GetOrAdd_ReturnsSameInstanceOnCacheHit()
+    public void Save_WhenDatabaseUnavailable_ThrowsInsteadOfReportingSuccess()
     {
-        var first = _store.GetOrAdd("s3", MakeSnapshot);
-        var second = _store.GetOrAdd("s3", MakeSnapshot);
-        Assert.Same(first, second);
+        Assert.ThrowsAny<Exception>(() => _store.Save(MakeSnapshot("s3")));
     }
 
     [Fact]
-    public void GetOrAdd_DifferentSessions_AreIndependent()
+    public void GetActiveSessionIds_WhenDatabaseUnavailable_DoesNotReturnPartialLocalList()
     {
-        var a = _store.GetOrAdd("sa", MakeSnapshot);
-        var b = _store.GetOrAdd("sb", MakeSnapshot);
-        Assert.NotEqual(a.SessionId, b.SessionId);
+        Assert.ThrowsAny<Exception>(() => _store.GetActiveSessionIds());
     }
 
     [Fact]
-    public void Save_PopulatesCache_SubsequentGetOrAddIsHit()
+    public void Remove_WhenDatabaseUnavailable_DoesNotReportSessionAsRemoved()
     {
-        _store.Save(MakeSnapshot("s4"));
-        var factoryCalled = 0;
-        _store.GetOrAdd("s4", id => { factoryCalled++; return MakeSnapshot(id); });
-        Assert.Equal(0, factoryCalled);
+        Assert.ThrowsAny<Exception>(() => _store.Remove("s4"));
     }
 
     [Fact]
-    public void Save_OverwritesExistingCacheEntry()
+    public void CanConnect_WhenDatabaseUnavailable_ReturnsFailureAndDiagnostic()
     {
-        _store.GetOrAdd("s5", MakeSnapshot);
-        _store.Save(new SessionSnapshotDto("s5", "CODE2", "Active", [], [], [], []));
-        var result = _store.GetOrAdd("s5", MakeSnapshot);
-        Assert.Equal("Active", result.State);
-    }
-
-    [Fact]
-    public void GetActiveSessionIds_WhenDbUnavailable_ReturnsCacheKeys()
-    {
-        _store.GetOrAdd("id1", MakeSnapshot);
-        _store.GetOrAdd("id2", MakeSnapshot);
-        var ids = _store.GetActiveSessionIds();
-        Assert.Contains("id1", ids);
-        Assert.Contains("id2", ids);
-    }
-
-    [Fact]
-    public void GetActiveSessionIds_EmptyCache_ReturnsEmptyList()
-    {
-        using var emptyStore = new PostgresSessionStore(InvalidConnStr, NullLogger<PostgresSessionStore>.Instance);
-        Assert.Empty(emptyStore.GetActiveSessionIds());
+        Assert.False(_store.CanConnect(out var error));
+        Assert.False(string.IsNullOrWhiteSpace(error));
     }
 }

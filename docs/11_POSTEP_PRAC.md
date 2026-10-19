@@ -342,10 +342,10 @@
 - `appsettings.Production.json`: już miał `"localhost"`
 - **SEC-12/SEC-27 CLOSED**
 
-### 7.6 PostgresSessionStore — testy jednostkowe (8 testów)
-- Nowy plik: `tests/Alarm112.Api.Tests/PostgresSessionStoreTests.cs`
-- Strategia: invalid connection string → DB ops rzucają wyjątki (łapane) → testujemy cache layer
-- Pokrywa: cache miss (factory), cache hit, same instance on hit, niezależność sesji, Save populuje cache, Save nadpisuje, GetActiveSessionIds fallback na cache, pusty cache
+### 7.6 PostgresSessionStore — historyczne testy cache (zastąpione)
+- Pierwotny zestaw testował lokalny cache przy niedostępnej bazie; ten fallback został usunięty, bo przedstawiał nietrwałe dane jako zapisane i maskował awarię PostgreSQL.
+- Aktualne `tests/Alarm112.Api.Tests/PostgresSessionStoreTests.cs` sprawdzają fail-closed dla `TryGet`, `GetOrAdd`, `Save`, `GetActiveSessionIds` i `Remove`, a także diagnostykę `CanConnect`.
+- Testy z niedostępną bazą nie zastępują testu integracyjnego transakcji/advisory lock na prawdziwym PostgreSQL.
 
 ### 7.7 E2E testy AdminWeb Basic Auth (13 testów)
 - Nowy plik: `tests/e2e/tests/admin/auth.spec.ts`

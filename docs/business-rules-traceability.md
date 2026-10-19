@@ -10,7 +10,7 @@
 | BR-BOT-001 (bot takeover) | `src/Alarm112.Application/Services/BotDirector.cs` | `tests/Alarm112.Api.Tests/BotDirectorTests.cs` |
 | BR-BOT-002 (protection window po reconnect) | `src/Alarm112.Application/Services/BotDirector.cs` + cache key | `tests/Alarm112.Api.Tests/BotDirectorTests.cs` |
 | BR-CONTENT-001 (content-driven) | `src/Alarm112.Application/Services/ContentValidationService.cs`, `src/Alarm112.Api/Endpoints/ContentEndpoints.cs` | `tests/Alarm112.Api.Tests/ContentValidationServiceTests.cs`, `tests/Alarm112.Api.Tests/ContentEndpointTests.cs` |
-| BR-AUDIT-001 (brak cichych wyjątków) | `src/Alarm112.Application/Services/BotDirector.cs`, `src/Alarm112.Infrastructure/Persistence/PostgresSessionStore.cs`, `client-stride/Assets/Scripts/Runtime/Session/ShowcaseMissionFlowController.cs` | Testy regresji endpoint/serwis + review catch policy |
+| BR-AUDIT-001 (brak cichych wyjątków) | `src/Alarm112.Application/Services/BotDirector.cs`, `src/Alarm112.Application/Services/BotTickHostedService.cs`, `src/Alarm112.Infrastructure/Persistence/PostgresSessionStore.cs`, `client-stride/Assets/Scripts/Runtime/Session/ShowcaseMissionFlowController.cs` | `PostgresSessionStoreTests` sprawdzają fail-closed DB, `BotTickHostedServiceTests` sprawdza utrzymanie procesu po błędzie store; testy regresji endpoint/serwis + review catch policy |
 
 ## Uwagi
 - Ten plik jest źródłem „co pokrywa co” przy code review i planowaniu kolejnych iteracji.
