@@ -232,7 +232,7 @@ Node `server/`, `admin-panel/`, `game/` nie są obecnymi CI/release lane’ami. 
 
 Każdy lane release’uje z niezmiennego SHA oraz udokumentowanych i hashowanych artefaktów; odpowiednie build, unit/integration/E2E/device/security/performance checks PASS bez niewyjaśnionych skip; brak nierozwiązanych High/Critical advisories albo zaakceptowany wyjątek (**SPEŁNIONE: 0 podatności w `Alarm112.sln` i `Alarm112.Stride.sln`**); auth/session isolation, migracje i rollback udowodnione; backup restore/alerti/runbook ćwiczone; legal/privacy/consent/support/store danych zatwierdzone; wszystkie Android native libs 16 KB zgodne; wszystkie artefakty poprawnie podpisane i provenance/SBOM dostępne; owner i release approver akceptują ryzyko.
 
-Aktualna bramka: **HOLD**. Bezpośrednie blokery: TASK-003, TASK-007 (TASK-002 rozwiązany); przed publicznym release również TASK-009, TASK-011 i TASK-012. iOS osobno blokuje TASK-008.
+Aktualna bramka: **HOLD / NOT PROVEN**. TASK-001 ma exact-SHA release-input manifest, ale nie ma zatwierdzonego release worktree/tag. Bezpośrednie blokery: TASK-003, TASK-007; przed publicznym release również TASK-009 (hosted exact-SHA run i signed provenance), TASK-011 (owner/legal approval) i TASK-012 (staging/restore/rollback). iOS osobno blokuje TASK-008; Windows TASK-006; privacy/consent TASK-010.
 
 ## 11. DZIENNIK REALIZACJI
 
@@ -256,6 +256,12 @@ Dodano job `stride-ios-simulator` na macOS z workloadem iOS oraz buildem `iossim
 
 ### TASK-001 — wyłączenie lokalnych PID-ów z indeksu (2026-10-19)
 `.runtime/admin.pid` i `.runtime/api.pid` zawierały nieaktywne PID-y (7740, 36128) i były ignorowane przez `*.pid`; usunięto je z indeksu bez utraty lokalnych plików. TASK-001 pozostaje otwarty do czasu osobnego, zatwierdzonego release worktree/tag.
+
+### TASK-001 / TASK-009 — exact-SHA release input (2026-10-19)
+Na czystym `master` uruchomiono `tools/create-release-manifest.ps1`; wynik potwierdza `sourceRevision=221b41167a5e61694c1ca52ad0e8af6b81bba0ec`, `worktreeClean=true` oraz 5 lane'ów. Generator weryfikuje SHA i czystość drzewa, a CI publikuje manifest jako artifact. To zamyka lokalny exact-SHA input record, ale nie zastępuje zatwierdzonego release worktree/tag ani hosted CI/signed provenance; TASK-001 i TASK-009 pozostają otwarte.
+
+### Realizacja TASK-003 — granica obecnego modelu (2026-10-19)
+Przegląd `SessionHub`, `SessionService` i DTO potwierdził, że `OccupantId` jest tylko polem slotu; brak trwałego właściciela sesji i atomowej rezerwacji roli. Nie dodano kontroli zajętości wyłącznie w hubie, bo sprawdzenie snapshotu przed claimem byłoby podatne na wyścig i obecny Quick Play tworzy slot z `player.local`. Domknięcie wymaga rozszerzenia modelu sesji i uzgodnienia semantyki własności; TASK-003 pozostaje IN_PROGRESS.
 
 ## 12. BLOKERY I DECYZJE
 
