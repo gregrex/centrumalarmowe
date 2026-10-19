@@ -75,7 +75,10 @@ internal static class ServiceCollectionExtensions
 
         services.AddSingleton<ISessionService, SessionService>();
         services.AddSingleton<IBotDirector, BotDirector>();
-        services.AddSingleton<IConnectionRegistry, InMemoryConnectionRegistry>();
+        if (hasRedis)
+            services.AddSingleton<IConnectionRegistry, RedisConnectionRegistry>();
+        else
+            services.AddSingleton<IConnectionRegistry, InMemoryConnectionRegistry>();
         services.AddSingleton<IReferenceDataService, ReferenceDataService>();
         services.AddSingleton<ILobbyService, LobbyService>();
         services.AddSingleton<IContentValidationService, ContentValidationService>();

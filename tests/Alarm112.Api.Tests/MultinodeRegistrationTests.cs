@@ -1,5 +1,6 @@
 using Alarm112.Application.Interfaces;
 using Alarm112.Infrastructure.Cache;
+using Alarm112.Infrastructure.Networking;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -138,6 +139,41 @@ public sealed class MultinodeRegistrationTests : IClassFixture<Alarm112ApiFactor
         var cacheService = scope.ServiceProvider.GetRequiredService<IDistributedCacheService>();
 
         Assert.IsType<RedisDistributedCacheService>(cacheService);
+    }
+
+    [Fact]
+    public void Without_RedisUrl_ConnectionRegistry_IsInMemory()
+    {
+        using var scope = _factory.Services.CreateScope();
+        Assert.IsType<InMemoryConnectionRegistry>(scope.ServiceProvider.GetRequiredService<IConnectionRegistry>());
+    }
+
+    [Fact]
+    public void With_RedisUrl_ConnectionRegistry_IsSharedRedis()
+    {
+        using var factory = new WebApplicationFactory<Alarm112.Api.Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                var solutionRoot = FindSolutionRoot();
+                builder.UseSetting("ContentBundles:DataRoot", Path.Combine(solutionRoot, "data"));
+                builder.UseSetting("Security:RequireAuth", "false");
+                builder.UseSetting("Security:Jwt:SigningKey", "test-key-exactly-32-chars-minimum!!");
+                builder.UseSetting("Redis:Url", "127.0.0.1:19999,abortConnect=false,connectTimeout=500");
+            });
+
+        using var scope = factory.Services.CreateScope();
+        Assert.IsType<RedisConnectionRegistry>(scope.ServiceProvider.GetRequiredService<IConnectionRegistry>());
+    }
+
+    [Fact]
+    public void InMemoryConnectionRegistry_RefreshRequiresMatchingActiveClaim()
+    {
+        var registry = new InMemoryConnectionRegistry();
+        registry.Register("conn-1", "session-1", "Dispatcher");
+
+        Assert.True(registry.Refresh("conn-1", "session-1", "Dispatcher"));
+        Assert.False(registry.Refresh("conn-1", "session-2", "Dispatcher"));
+        Assert.False(registry.Refresh("conn-1", "session-1", "CallOperator"));
     }
 
     private static string FindSolutionRoot()

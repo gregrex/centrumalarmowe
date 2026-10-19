@@ -140,11 +140,11 @@ Akceptacja: żaden obiekt lub privilegium nie jest dostępne wyłącznie po odga
 Dowody: Production startup odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`. Wszystkie `/api/admin/*` endpointy wymagają teraz polityki `AdminOnly` (JWT role `Admin` w prod; permissive wyłącznie gdy auth wyłączone w dev/test). SignalR nie dodaje połączenia do grupy przed claimem; claim wymaga istniejącej sesji i zgodnej roli JWT, a `PlayerAction`/`Heartbeat` sprawdzają zarejestrowaną sesję i rolę połączenia. Mutacje REST sprawdzają zgodność body-role z JWT; reward-attempt status/cancel/client-reward wiążą konto lub installation ID z właścicielem i zwracają ograniczony status. Nowy test potwierdza odrzucenie claimu dla nieistniejącej sesji. Nadal brakuje modelu członkostwa/własności sesji między kontami, pełnego scope/rosteru admina, pentestu i audytu działającego środowiska; zadanie pozostaje otwarte.
 
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
-Status: IN_PROGRESS — brak rozproszonego registry obecności dla konfiguracji multi-instance.
+Status: IN_PROGRESS — dodano wspólny rejestr Redis i lease heartbeat; pozostają testy integracyjne multi-instance oraz takeover przy wygaśnięciu lease.
 Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
 Testy: concurrency, duplicate CorrelationId, DB restart, reconnect/background, bot takeover/return, multi-instance.  
 Akceptacja: recovery state transitions deterministic; migration/rollback i retry idempotentne.  
-Dowody: backend Release suite przechodzi lokalnie (288/288 w 2026-10-19), a Web/Windows Release build przechodzą 0/0. Web i Stride ponawiają teraz claim roli po reconnect i wysyłają `Heartbeat` co sekundę; test huba potwierdza ack dla aktywnej roli. Android Release APK build przechodzi bez błędów, ale nadal ma 26 ostrzeżeń XA0141/XA4301. DI nadal rejestruje `InMemoryConnectionRegistry`, podczas gdy Redis backplane SignalR jest opcjonalny. `GetConnectionsForRole` widzi tylko połączenia bieżącego procesu, więc bot takeover może błędnie uznać rolę za opuszczoną przy wielu instancjach; rozproszony lease/registry oraz test multi-instance nadal wymagane.
+Dowody: backend Release suite przechodzi lokalnie (288/288 w 2026-10-19), a Web/Windows Release build przechodzą 0/0. Web i Stride ponawiają teraz claim roli po reconnect i wysyłają `Heartbeat` co sekundę; test huba potwierdza ack dla aktywnej roli. Dodano `RedisConnectionRegistry`, który atomowo współdzieli connection → session/role i zestawy połączeń ról, z lease 30 sekund odświeżanym przez heartbeat; Redis konfiguracja wybiera go w DI, a brak Redis wybiera in-memory. Testy DI i in-memory presence: 16/16 PASS. Nie ma lokalnego serwera Redis, więc skryptów Redis, multi-instance ani takeover przy awarii procesu nie zweryfikowano; wygaśnięcie lease jest czyszczone leniwie i samo nie wyzwala takeover. Android Release APK nadal ma 26 ostrzeżeń XA0141/XA4301. TASK-004 pozostaje IN_PROGRESS.
 
 ### TASK-005 — Zatwierdzić web client package i deployment
 Status: DONE.  
@@ -221,6 +221,10 @@ Gitleaks Git-history scan PASS po dodaniu `.gitleaksignore` z czterema exact fin
 ### TASK-004 — heartbeat klienta i role rejoin (2026-10-19)
 
 Web i Stride wysyłają teraz `Heartbeat(sessionId, role)` co sekundę w czasie aktywnej sesji. Po ponownym połączeniu SignalR obie ścieżki wykonują ponownie `JoinSession`/`ClaimRole`; wcześniej Stride tylko sygnalizował reconnect bez odzyskania członkostwa grupy. `ClaimRole` zwraca teraz `true/false`, a klient uznaje rolę dopiero po `true`. Hub integration tests claim/reconnect/heartbeat: 3/3 PASS. Pełny Release test suite: 288/288 PASS. Web i Windows/Stride Release build: 0 warningów, 0 błędów. Android Release APK build: 0 błędów, nadal 26 warningów XA0141/XA4301. To nie rozwiązuje in-memory registry w multi-instance ani nie dowodzi zachowania na urządzeniu.
+
+### TASK-004 — rozproszony rejestr obecności i heartbeat lease (2026-10-19)
+
+Gdy skonfigurowano Redis, DI używa teraz `RedisConnectionRegistry`; rejestr atomowo zapisuje claim połączenia i członkostwo roli, używając wspólnego hash tagu dla skryptów Lua. Heartbeat odświeża lease 30 s. W środowisku bez Redis pozostaje rejestr in-memory dla dev/test. Dodano testy wyboru DI i odświeżenia lease in-memory. Weryfikacja: API Release build 0 warnings/errors; ukierunkowane testy presence/SignalR/DI 16/16 PASS; pełna solucja Release 291/291 PASS. Nie było dostępnego serwera Redis, więc nie zweryfikowano wykonania skryptów, awarii/reconnect na dwóch instancjach ani zachowania Cluster pod obciążeniem. Wygaśnięte wpisy role-set są czyszczone przy odczycie, ale samo wygaśnięcie nie wywołuje bot takeover; TASK-004 pozostaje IN_PROGRESS.
 
 ## 9. PLAN PUBLIKACJI
 

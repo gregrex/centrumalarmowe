@@ -15,6 +15,12 @@ Nie dopuścić, aby rozłączenie jednego gracza zniszczyło całą sesję.
 - po reconnect gracz może odzyskać rolę bez resetu sesji,
 - wszystkie akcje BOT-a muszą mieć `reason_code`.
 
+## Registry obecności (implementacja backendu)
+- Gdy ustawiono `Redis:Url` lub `REDIS_URL`, API używa wspólnego `RedisConnectionRegistry`; bez Redis używa rejestru in-memory (dev/test).
+- Claim zapisuje atomowo mapowanie connection → session/role i członkostwo roli. Każdy heartbeat odnawia lease 30 sekund.
+- Wygasłe członkostwo jest usuwane leniwie przy odczycie połączeń danej roli. Wygaśnięcie lease nie uruchamia samo z siebie bot takeover; zamknięcie połączenia SignalR nadal uruchamia istniejący handoff.
+- Redis keyspace używa wspólnego hash tagu `{alarm112:presence}` dla atomowych skryptów. Wymaga to walidacji obciążenia i testu z rzeczywistym Redis przed wdrożeniem na Redis Cluster.
+
 ## Zdarzenia realtime
 - `player.connection.lost`,
 - `bot.takeover.started`,

@@ -131,9 +131,9 @@ public sealed class SessionHub : Hub
 
     public async Task Heartbeat(string sessionId, string role)
     {
-        if (!HasClaimedRole(sessionId, role))
+        if (!HasClaimedRole(sessionId, role) || !_registry.Refresh(Context.ConnectionId, sessionId, role))
         {
-            await SendErrorAsync("role_not_claimed", "Claim this session role before sending a heartbeat.");
+            await SendErrorAsync("role_not_claimed", "Claim this session role before sending a heartbeat or reconnect to reclaim the expired role.");
             return;
         }
         await Clients.Caller.SendAsync("session.heartbeat.ack", new { sessionId, role, utc = DateTimeOffset.UtcNow });

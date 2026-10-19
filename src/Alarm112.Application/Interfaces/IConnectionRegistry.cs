@@ -13,6 +13,9 @@ public interface IConnectionRegistry
     /// </summary>
     void Register(string connectionId, string sessionId, string role);
 
+    /// <summary>Refreshes the presence lease for an active claimed role.</summary>
+    bool Refresh(string connectionId, string sessionId, string role);
+
     /// <summary>
     /// Usuwa wpis połączenia (np. po OnDisconnectedAsync).
     /// </summary>
