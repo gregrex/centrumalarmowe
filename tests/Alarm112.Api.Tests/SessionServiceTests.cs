@@ -341,6 +341,7 @@ public class SessionServiceTests
         var service = CreateService(out _);
         var created = await service.CreateDemoSessionAsync(default);
 
+        Assert.True(await service.HandlePlayerReconnectAsync(created.SessionId, "CallOperator", "operator-1", default));
         await service.HandlePlayerDisconnectAsync(created.SessionId, "CallOperator", default);
         var duringRecovery = await service.GetSnapshotAsync(created.SessionId, default);
         Assert.NotNull(duringRecovery);
@@ -348,12 +349,27 @@ public class SessionServiceTests
         Assert.Contains(duringRecovery.Roles, role =>
             role.Role == "CallOperator" && !role.HasHuman && role.HasBot);
 
-        await service.HandlePlayerReconnectAsync(created.SessionId, "CallOperator", "operator-reconnected", default);
+        Assert.True(await service.HandlePlayerReconnectAsync(created.SessionId, "CallOperator", "operator-reconnected", default));
         var afterReconnect = await service.GetSnapshotAsync(created.SessionId, default);
         Assert.NotNull(afterReconnect);
         Assert.Equal("Active", afterReconnect.State);
         Assert.Contains(afterReconnect.Roles, role =>
             role.Role == "CallOperator" && role.HasHuman && !role.HasBot && role.OccupantId == "operator-reconnected");
+    }
+
+    [Fact]
+    public async Task Reconnect_RejectsDifferentOccupantForHumanRole()
+    {
+        var service = CreateService(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+
+        Assert.True(await service.HandlePlayerReconnectAsync(created.SessionId, "Dispatcher", "player-one", default));
+        Assert.False(await service.HandlePlayerReconnectAsync(created.SessionId, "Dispatcher", "player-two", default));
+
+        var snapshot = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(snapshot);
+        Assert.Contains(snapshot.Roles, role =>
+            role.Role == "Dispatcher" && role.HasHuman && !role.HasBot && role.OccupantId == "player-one");
     }
 
     [Fact]

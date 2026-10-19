@@ -30,7 +30,7 @@ public interface ISessionService
     /// Przywraca rolę ludzkiemu graczowi po reconnect.
     /// Ustawia HasHuman=true, HasBot=false w snapsocie sesji.
     /// </summary>
-    Task HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken);
+    Task<bool> HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken);
 }
 
 public sealed record PaginatedListDto<T>(

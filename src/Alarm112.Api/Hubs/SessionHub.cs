@@ -98,10 +98,14 @@ public sealed class SessionHub : Hub
         }
 
         occupantId ??= Context.ConnectionId;
+        if (!await _sessionService.HandlePlayerReconnectAsync(sessionId, role, occupantId, Context.ConnectionAborted))
+        {
+            await SendErrorAsync("role_occupied", "The requested role is held by another player.");
+            return false;
+        }
+
         _registry.Register(Context.ConnectionId, sessionId, role);
         await Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
-
-        await _sessionService.HandlePlayerReconnectAsync(sessionId, role, occupantId, Context.ConnectionAborted);
         Context.Items[ClaimedRoleItem] = (sessionId, role);
 
         await Clients.Caller.SendAsync("session.role.claimed", new { sessionId, role, occupantId });

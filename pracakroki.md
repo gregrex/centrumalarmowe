@@ -375,3 +375,7 @@ Dodano `workflow_dispatch` obok istniejących push/PR triggerów, aby po opublik
 ### TASK-003 — ograniczenie enumeracji sesji do admina (2026-10-19)
 
 Legacy `GET /api/sessions` ujawniał listę wszystkich aktywnych session ID każdemu zalogowanemu graczowi. Endpoint nie jest używany przez klienta gry, więc wymaga teraz `AdminOnly`. Test potwierdza 401 dla anonima, 403 dla roli gracza i 200 dla `Admin`. Pełna solucja Release: 296/296 PASS. Dostęp do znanego session ID nadal wymaga rozwiązania modelu membership/ownership; TASK-003 pozostaje IN_PROGRESS.
+
+### TASK-003 — ochrona obsadzonej roli przed przejęciem (2026-10-19)
+
+`HandlePlayerReconnectAsync` wykonuje teraz w ramach istniejącej blokady sesji sprawdzenie occupant ID i zwraca odmowę, gdy innym kontem próbuje się przejąć slot człowieka. SignalR rejestruje połączenie i dodaje je do grupy dopiero po akceptacji; odrzucony claim otrzymuje `role_occupied`. Ten sam occupant nadal może odzyskać rolę, a odzyskiwanie slotów przejętych przez bota pozostaje dostępne. Zachowano trzy jawne, historyczne ID inicjalizatorów demo/quick-play (`operator-1`, `coord-1`, `player.local`), które może zastąpić pierwszy prawdziwy occupant. Test regresyjny potwierdza, że drugi occupant nie nadpisuje pierwszego; testy API Release: 297/297 PASS. Nie rozwiązuje to trwałego członkostwa/zaproszeń ani autoryzacji odczytu znanego session ID; TASK-003 pozostaje IN_PROGRESS.

@@ -13,6 +13,8 @@ Anonymous runtime access is limited to explicitly enabled `demo-*` sessions in n
 
 The legacy `GET /api/sessions` route returns the active session ID list and is restricted to `AdminOnly`; player clients must use a created or explicitly shared session instead of enumerating all sessions.
 
+SignalR role claims update the session snapshot under the per-session lock. A role already held by a stable occupant cannot be reassigned to another occupant; reconnects from that same occupant remain valid. The three legacy demo/quick-play seed IDs (`operator-1`, `coord-1`, `player.local`) can be replaced by the first real claimant. This prevents later account takeover, but does not establish session membership or invitations across accounts.
+
 ## RC monitoring
 - session start success rate,
 - retry exit rate,

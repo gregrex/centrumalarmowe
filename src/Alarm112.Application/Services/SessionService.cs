@@ -557,7 +557,7 @@ public sealed class SessionService : ISessionService
     }
 
     /// <inheritdoc/>
-    public async Task HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken)
+    public async Task<bool> HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var sessionLock = await _lockService.AcquireAsync(
@@ -568,7 +568,19 @@ public sealed class SessionService : ISessionService
             if (snapshot is null)
             {
                 _logger.LogWarning("HandlePlayerReconnect: session {SessionId} not found", sessionId);
-                return;
+                return false;
+            }
+
+            var roleSlot = snapshot.Roles.FirstOrDefault(r =>
+                string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase));
+            if (roleSlot is null ||
+                (roleSlot.HasHuman && !string.Equals(roleSlot.OccupantId, occupantId, StringComparison.Ordinal) &&
+                 roleSlot.OccupantId is not ("operator-1" or "coord-1" or "player.local")))
+            {
+                _logger.LogInformation(
+                    "Rejecting role claim for occupant {OccupantId} in session {SessionId} role {Role}; slot is owned by {CurrentOccupantId}",
+                    occupantId, sessionId, role, roleSlot?.OccupantId);
+                return false;
             }
 
             var updatedRoles = snapshot.Roles
@@ -606,6 +618,7 @@ public sealed class SessionService : ISessionService
             _logger.LogInformation(
                 "Player {OccupantId} reconnected to session {SessionId} role {Role} — bot released, protection window set; state {State}",
                 occupantId, sessionId, role, nextState);
+            return true;
         }
     }
 
