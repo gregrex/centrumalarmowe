@@ -22,9 +22,10 @@
 - Nieprzetworzone żądanie reklam nie przechodzi przy błędzie aktualizacji informacji ani błędzie formularza UMP. Klient nadal wymaga `CanRequestAds`; backend nadal ma flagi reklam i SSV wyłączone domyślnie.
 - Żądanie AdMob jawnie ustawia `npa=1` jako parametr AdMob; nie polega wyłącznie na deklaracji w payloadzie zgody.
 - Status/cancel/client-reward dla próby wymagają właściciela: subject JWT dla użytkownika albo `X-Anonymous-Installation-Id` dla anonimowego urządzenia. Obcy właściciel otrzymuje `404`, a status próby zwraca tylko pola potrzebne klientowi.
+- `SetTagForUnderAgeOfConsent(false)` oznacza brak oznaczenia requestu jako użytkownika poniżej wieku zgody; SDK UMP ma tę wartość domyślnie. Nie jest to weryfikacja wieku ani deklaracja audience. Ponieważ właściciel nie zatwierdził audience/age policy, reklamy pozostają wyłączone (`adsEnabled`, rewarded ads, SSV i `cmpConfiguredForProduction` false); nie aktywować ich przed tą decyzją.
 - Weryfikacja lokalna: Android Release APK build PASS (0 błędów, 26 ostrzeżeń XA0141/XA4301); `dotnet test Alarm112.sln -c Release --no-restore` PASS (285/285), w tym testy własności próby. To nie potwierdza działania formularza UMP, rzeczywistego AdMob requestu, polityki regionalnej ani konfiguracji konsoli. Pozostają testowa jednostka reklamowa/urządzenie oraz store/legal review.
 
-Źródła API: [UMP ConsentInformation](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentInformation), [UMP ConsentStatus](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentInformation.ConsentStatus), [AdMob non-personalized request extras](https://developers.google.com/admob/android/next-gen/migration/migrate-ad-requests).
+Źródła API: [UMP ConsentInformation](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentInformation), [UMP ConsentStatus](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentInformation.ConsentStatus), [UMP age tag](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentRequestParameters.Builder), [AdMob non-personalized request extras](https://developers.google.com/admob/android/next-gen/migration/migrate-ad-requests).
 
 ## Blokery publikacji reklam
 
