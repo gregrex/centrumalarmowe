@@ -103,6 +103,46 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task DispatchCommand_WithRoleDifferentFromJwt_Returns403()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        var response = await client.PostAsJsonAsync("/api/sessions/security-role-check/dispatch", new
+        {
+            incidentId = "incident-1",
+            unitId = "unit-1",
+            actionId = Guid.NewGuid().ToString("N"),
+            actorRole = "CrisisOfficer",
+            isBot = false
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedAction_WithRoleDifferentFromJwt_Returns403()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        var response = await client.PostAsJsonAsync("/api/sessions/security-role-check/shared-actions", new
+        {
+            sharedActionId = Guid.NewGuid().ToString("N"),
+            incidentId = "incident-1",
+            actionType = "coordinate",
+            requestedByRole = "CrisisOfficer",
+            requiredRoles = new[] { "Dispatcher", "CrisisOfficer" },
+            timeoutSeconds = 30,
+            allowBotAssist = true
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task AnonymousDemoSession_AllowsRuntimeReadAndDispatchOnly()
     {
         using var client = factory.CreateClient();
