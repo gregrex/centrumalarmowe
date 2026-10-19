@@ -16,8 +16,6 @@
     <ProjectReference Include="..\..\src\Alarm112.Contracts\Alarm112.Contracts.csproj" />
     <PackageReference Include="Stride.Engine" Version="4.3.0.2507" />
     <PackageReference Include="Stride.UI" Version="4.3.0.2507" />
-    <PackageReference Include="Stride.Physics" Version="4.3.0.2507" />
-    <PackageReference Include="Stride.Video" Version="4.3.0.2507" />
   </ItemGroup>
 
   <!-- SignalR client (backend integration) -->
