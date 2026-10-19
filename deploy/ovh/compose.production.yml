@@ -54,7 +54,7 @@ services:
       ConnectionStrings__DefaultConnection: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"
       Security__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
       Security__RequireAuth: "true"
-      Security__AllowAnonymousDemoSessions: ${ALLOW_ANONYMOUS_DEMO_SESSIONS:-true}
+      Security__AllowAnonymousDemoSessions: ${ALLOW_ANONYMOUS_DEMO_SESSIONS:-false}
       RequireAuth: "true"
       Cors__AllowedOrigins: "https://centrumalarmowe.gbcom.pl,https://centrumalarmowe.51.38.129.135.sslip.io"
       RELAY_BASE_URL: ${RELAY_BASE_URL:-https://serwerai1.gbcom.pl}

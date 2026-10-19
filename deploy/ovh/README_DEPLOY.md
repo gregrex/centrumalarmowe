@@ -56,6 +56,10 @@ bash deploy/ovh/deploy-update.sh /home/ubuntu/centrum-alarmowe-current.tar.gz
 Paczka nie może zawierać `.env` ani innych sekretów środowiskowych. Skrypt odrzuca taką
 paczkę przed podmianą plików; produkcyjny `.env` pozostaje na VPS i jest objęty osobnym backupem.
 
+W produkcyjnym `.env` ustaw `ALLOW_ANONYMOUS_DEMO_SESSIONS=false`. API celowo przerywa start
+w środowisku Production, gdy ta opcja jest włączona; plik `.env.production.example` i Compose
+ustawiają teraz bezpieczne `false` jako wartość domyślną.
+
 ---
 
 ## 3. Dostęp Administracyjny i Dostępność
