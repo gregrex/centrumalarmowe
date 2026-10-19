@@ -122,9 +122,11 @@ builder.Services.AddAuthorization(options =>
     }
 });
 // CORS — allow Stride client and admin panel cross-origin access
-var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?.Split(',', StringSplitOptions.RemoveEmptyEntries)
+var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?.Split(
+        ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     ?? new[] { "http://localhost:3000", "http://localhost:5081", "http://localhost:5090" };
-var allowedMethods = builder.Configuration["Cors:AllowedMethods"]?.Split(',', StringSplitOptions.RemoveEmptyEntries)
+var allowedMethods = builder.Configuration["Cors:AllowedMethods"]?.Split(
+        ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     ?? ["GET", "POST"]; // safe default for browser clients and admin panel
 builder.Services.AddCors(options =>
 {
@@ -192,6 +194,10 @@ startupLogger.LogInformation("Session store: {StoreType}",
 // Startup validation — fail fast if production config is incomplete
 var isProduction = app.Environment.IsProduction();
 var jwtKeyAtRuntime = app.Configuration["Security:Jwt:SigningKey"];
+if (isProduction && (allowedOrigins.Length == 0 ||
+                     allowedOrigins.Any(origin => !IsValidProductionCorsOrigin(origin))))
+    throw new InvalidOperationException(
+        "Cors:AllowedOrigins must contain only absolute HTTPS origins without wildcards or paths in production.");
 if (isProduction && !requireAuth)
     throw new InvalidOperationException(
         "Security:RequireAuth must be true in production. Set Security__RequireAuth=true.");
@@ -348,6 +354,19 @@ static bool IsPathOrChild(string path, string pathPrefix)
 {
     return path.Equals(pathPrefix, StringComparison.OrdinalIgnoreCase) ||
            path.StartsWith(pathPrefix + "/", StringComparison.OrdinalIgnoreCase);
+}
+
+static bool IsValidProductionCorsOrigin(string origin)
+{
+    if (origin.Contains('*') ||
+        !Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+        return false;
+
+    return uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) &&
+           string.IsNullOrEmpty(uri.UserInfo) &&
+           uri.AbsolutePath == "/" &&
+           string.IsNullOrEmpty(uri.Query) &&
+           string.IsNullOrEmpty(uri.Fragment);
 }
 
 // Endpoint groups — each group in its own file under Endpoints/

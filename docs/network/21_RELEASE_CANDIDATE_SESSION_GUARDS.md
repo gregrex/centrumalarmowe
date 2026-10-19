@@ -13,6 +13,8 @@ Anonymous runtime access is limited to explicitly enabled `demo-*` sessions in n
 
 Public-path exceptions in the auth middleware match a whole path segment (`/auth` or `/auth/...`) rather than arbitrary longer prefixes. This prevents a future `/api/rewarded-ads...` route from accidentally inheriting the anonymous rewarded-ad exception.
 
+In Production, startup also requires `Cors:AllowedOrigins` to contain at least one absolute HTTPS origin with no wildcard, path, query, fragment, or credentials. Comma-separated values are trimmed before validation. This makes an unset deployment domain or an accidental development HTTP origin fail fast instead of silently serving an unusable CORS policy.
+
 The legacy `GET /api/sessions` route returns the active session ID list and is restricted to `AdminOnly`; player clients must use a created or explicitly shared session instead of enumerating all sessions.
 
 SignalR role claims update the session snapshot under the per-session lock. A role already held by a stable occupant cannot be reassigned to another occupant; reconnects from that same occupant remain valid. One account cannot hold multiple human roles in the same session. The three legacy demo/quick-play seed IDs (`operator-1`, `coord-1`, `player.local`) can be replaced by the first real claimant. Authenticated REST reads require at least one claimed role owned by that subject; actions additionally require ownership of the requested role. The same membership check covers session timeline, incident, route, round, report and HUD endpoints. Admins can inspect snapshots. This does not establish an invitation flow or a separate durable membership roster.

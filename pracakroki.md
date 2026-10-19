@@ -216,6 +216,10 @@ Auth middleware dopasowuje publiczne wyjątki `/health`, `/swagger`, `/auth` i `
 
 `deploy/ovh/compose.production.yml` i `.env.production.example` miały `ALLOW_ANONYMOUS_DEMO_SESSIONS=true`, podczas gdy API odrzuca tę wartość przy starcie w Production. Oba domyślne ustawienia zmieniono na `false` i dodano notę operacyjną. `docker compose --env-file deploy/ovh/.env.production.example -f deploy/ovh/compose.production.yml config --format json` potwierdził `Security__AllowAnonymousDemoSessions=false`; testy `ProductionStartup_RejectsUnsafeAuthenticationSettings`: 3/3 PASS. Nadal wymagane jest ownership/member store; TASK-003 pozostaje IN_PROGRESS.
 
+### TASK-003 — walidacja CORS przy starcie Production (2026-10-19)
+
+API odrzuca teraz pustą listę CORS, wildcard, origin HTTP oraz absolutny HTTPS URL ze ścieżką/query/fragmentem/credentials; lista comma-separated jest trimowana. Zapobiega to uruchomieniu produkcji z brakującym `DOMAIN` (Compose `https://`) lub dev originem. Testy `ProductionStartup_` dla niepoprawnych i poprawnych HTTPS originów: 10/10 PASS; pełny `dotnet test Alarm112.sln -c Release --no-restore`: 310/310 PASS. Istniejące production origins w `appsettings.Production.json` i OVH Compose używają HTTPS. CORS/TLS na działającym hostie pozostaje do potwierdzenia w audycie środowiska; TASK-003 pozostaje IN_PROGRESS.
+
 ### TASK-001 / TASK-009 — świeży test i manifest exact-SHA (2026-10-19)
 
 Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --no-restore`: **287/287 PASS**, 0 failures/skips. `tools/create-release-manifest.ps1` wygenerował `artifacts/ci/release-manifest.json` z `worktreeClean=true` i SHA `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`. Manifest jest lokalnym, ignorowanym artefaktem; będzie wygenerowany ponownie dla commita zawierającego tę aktualizację. To nie jest hosted CI run ani signed provenance; TASK-009 pozostaje IN_PROGRESS, a TASK-001 wymaga zatwierdzonego release worktree/tag.
