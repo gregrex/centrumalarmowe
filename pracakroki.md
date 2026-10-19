@@ -175,7 +175,7 @@ Akceptacja: store package i declarations zatwierdzone, release notes/support/pri
 Dowody: bieżące środowisko Windows; build/archive NOT RUN.
 
 ### TASK-009 — Zintegrować CI dla wszystkich release boundaries
-Status: IN_PROGRESS.  
+Status: IN_PROGRESS.
 Implementacja: dodano do `.github/workflows/ci.yml` skan podatności NuGet (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, weryfikację osadzonego bundla `/game/`, `tools/client-contract-check.ps1`, triggery `master`, exact-SHA release-input manifest, unsigned validation buildy Windows/Android, simulator compile gate iOS, CycloneDX SBOM oraz SHA-256 sidecary dla serwerowego SBOM i natywnych walidacyjnych artefaktów, a także pinning wszystkich 29 action refs do pełnych SHA. Do dodania pozostają podpisane build provenance/SBOM dopasowane do release bundle i świeży CI run exact SHA.
 Testy: pull request workflow i fresh main run na dokładnym SHA; Docker + API/Admin E2E + native client build/package tests.  
 Akceptacja: każda platforma ma green/skip-with-reason wynik, test report, artifact provenance; rollback jest powtarzalny.  
