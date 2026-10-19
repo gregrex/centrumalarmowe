@@ -119,11 +119,11 @@ Zakres: pliki źródłowe i konfiguracyjne, manifesty i package audit. Ignorowan
 ## 8. SZCZEGÓŁOWE ZADANIA
 
 ### TASK-001 — Zamrozić immutable baseline i uporządkować granice
-Status: IN_PROGRESS — roboczy zakres zapisany w commitach, working tree będzie czysty po odłączeniu lokalnych PID-ów od indeksu.
-Implementacja: `server/`, `admin-panel/` i `game/` oznaczono jako legacy/scaffolds w audycie i planie; `*.pid` jest ignorowane, a śledzone lokalne `.runtime/*.pid` zostaną usunięte wyłącznie z indeksu. Nadal wymagane: release-input manifest oraz osobny czysty worktree/SHA dla zatwierdzonego release.
-Testy: status clean tree, manifest release inputs, build na jednym pinned SHA.
+Status: IN_PROGRESS — lokalny baseline jest czysty; commit SHA zapisany.
+Implementacja: `server/`, `admin-panel/` i `game/` oznaczono jako legacy/scaffolds w audycie i planie; śledzone `.runtime/*.pid` usunięto z Git, lokalne PID-y pozostają na dysku i są ignorowane przez `*.pid`. Nadal wymagane: release-input manifest i osobny zatwierdzony release worktree/tag.
+Testy: `git status --porcelain` pusty dla HEAD `2b3b453`; `dotnet build Alarm112.sln -c Release --no-restore` PASS (0 warnings/errors); `dotnet test Alarm112.sln -c Release --no-build --no-restore` PASS (279/279).
 Akceptacja: brak niejawnych plików roboczych w release; jeden source of truth i tag/SHA.  
-Dowody: baseline HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8` był dirty; późniejsze zmiany zapisano w commitach na `master`. `.runtime/admin.pid` (7740) i `.runtime/api.pid` (36128) są stale; oba dopasowuje `.gitignore:*.pid`. Lokalne pliki pozostają na dysku.
+Dowody: baseline HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8` był dirty; HEAD `2b3b453` ma clean worktree i test/build PASS. `.runtime/admin.pid` (7740) i `.runtime/api.pid` (36128) były stale; oba dopasowuje `.gitignore:*.pid`, pliki lokalne są zachowane i nieśledzone.
 
 ### TASK-002 — Usunąć podatne NuGet dependencies
 Status: DONE.  
