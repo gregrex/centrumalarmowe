@@ -41,6 +41,8 @@ bash deploy/ovh/backup.sh
 
 Nowe kopie tworzą prywatny katalog `0700` i pliki `0600` (`umask 077`), w tym `.env`, dump bazy i archiwum źródeł. Skrypt zapisuje `SHA256SUMS` dla plików kopii i weryfikuje je po utworzeniu. Rollback najpierw sprawdza sumy i integralność gzip archiwum, zanim wykona nowy backup lub zmieni źródła/kontenery. Starsze kopie bez `SHA256SUMS` dostają tylko kontrolę gzip. Te zmiany dotyczą kolejnych uruchomień skryptu; istniejące kopie nie są automatycznie przepisywane.
 
+Fixture runbooka potwierdza, że zmieniony dump po checksumie zatrzymuje rollback przed wywołaniem Dockera i przed kopiowaniem plików aplikacji.
+
 ### Cofnięcie Wdrożenia (Rollback)
 ```bash
 ssh ubuntu@vps-49d453fc.vps.ovh.net

@@ -234,6 +234,8 @@ Zabezpieczono przyszłe outputy `backup.sh`: `umask 077`, katalog backup root i 
 
 Backup runbook dodaje `SHA256SUMS` do nowych kopii, weryfikuje pliki po utworzeniu, a rollback sprawdza checksumy i `gzip -t` przed zmianą źródeł/kontenerów. Legacy backup bez checksumy nadal obsługiwany jest z ostrzeżeniem i kontrolą gzip. Git Bash fixture tworzący sztuczny backup z mock Docker zaliczył checksum verification; osobny test wykrył modyfikację dumpu. `bash -n` czterech skryptów PASS. Nie wykonano restore ani rollbacku na stagingu/produkcji.
 
+Rollback fixture z niezgodnym `SHA256SUMS` potwierdza przerwanie przed wywołaniem mock Docker i przed modyfikacją pliku aplikacji (`corrupt_rollback_preflight=PASS`). To waliduje lokalny preflight, nie rzeczywisty restore bazy ani staging rollback.
+
 Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker-desktop` jest Running, a `docker desktop start` zgłasza już uruchomiony Docker Desktop. Mimo tego `docker info`, `docker desktop status` i `docker desktop engine ls` nie zwracają wyniku po 15 sekundach; `docker desktop logs -p 2 --since '30 minutes ago'` nie wykazał błędów. Nie restartowano Desktop, bo nie udało się odczytać listy kontenerów i nie można wykluczyć przerwania aktywnych usług. PostgreSQL integration, compose verification i lokalny deployment/restore pozostają niewykonane.
 
 ### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows release gates (2026-10-19)
