@@ -10,6 +10,9 @@
     <ApplicationId>pl.centrumalarmowe.alarm112</ApplicationId>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <!-- CI/local release builds are intentionally unsigned unless a keystore is supplied. -->
+    <AndroidKeyStore Condition="'$(AndroidKeyStore)' == ''">false</AndroidKeyStore>
+    <AndroidPackageFormat Condition="'$(AndroidPackageFormat)' == ''">apk</AndroidPackageFormat>
   </PropertyGroup>
 
   <ItemGroup>

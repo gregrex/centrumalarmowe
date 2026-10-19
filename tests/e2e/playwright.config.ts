@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 import * as path from 'path';
+import * as dotenv from 'dotenv';
+
+// Keep local E2E credentials aligned with the Compose stack without committing secrets.
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
  * Playwright configuration for Alarm112 E2E tests.

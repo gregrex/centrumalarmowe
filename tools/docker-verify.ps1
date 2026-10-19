@@ -19,11 +19,15 @@ function Write-Dim([string]$msg)  { Write-Host "  $msg" -ForegroundColor DarkGra
 
 function Invoke-Compose([string[]]$Arguments)
 {
-    $output = & docker compose -f infra/docker-compose.yml @Arguments 2>&1
-    return @{
-        ExitCode = $LASTEXITCODE
-        Output = @($output)
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & docker compose --env-file .env -f infra/docker-compose.yml @Arguments 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
     }
+    return @{ ExitCode = $exitCode; Output = @($output) }
 }
 
 function Wait-ForHttpJsonOk([string]$Label, [string]$Url, [int]$MaxSeconds = 30)
@@ -45,19 +49,20 @@ function Wait-ForHttpJsonOk([string]$Label, [string]$Url, [int]$MaxSeconds = 30)
     return $false
 }
 
-# Load infra/.env if present
-$envFile = Join-Path $root "infra\.env"
-if (Test-Path $envFile) {
+# Load the repository root .env first, matching the documented Compose command.
+$envFile = Join-Path $root ".env"
+if (-not (Test-Path $envFile)) { $envFile = Join-Path $root "infra\.env" }
+if (Test-Path -LiteralPath $envFile) {
     Get-Content $envFile | ForEach-Object {
         if ($_ -match "^\s*([^#=]+)=(.*)$") {
             [System.Environment]::SetEnvironmentVariable($Matches[1].Trim(), $Matches[2].Trim())
         }
     }
 }
-$apiPort = $env:API_PORT ?? "5080"
-$adminPort = $env:ADMIN_PORT ?? "5081"
-$adminUsername = $env:ADMIN_USERNAME ?? "admin"
-$adminPassword = $env:ADMIN_PASSWORD ?? "AdminDemoPass_12345"
+$apiPort = if ([string]::IsNullOrWhiteSpace($env:API_PORT)) { "5080" } else { $env:API_PORT }
+$adminPort = if ([string]::IsNullOrWhiteSpace($env:ADMIN_PORT)) { "5081" } else { $env:ADMIN_PORT }
+$adminUsername = if ([string]::IsNullOrWhiteSpace($env:ADMIN_USERNAME)) { "admin" } else { $env:ADMIN_USERNAME }
+$adminPassword = if ([string]::IsNullOrWhiteSpace($env:ADMIN_PASSWORD)) { "AdminDemoPass_12345" } else { $env:ADMIN_PASSWORD }
 $adminAuthHeader = "Basic " + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$adminUsername`:$adminPassword"))
 
 Push-Location $root
@@ -102,7 +107,7 @@ try {
     )
     foreach ($ep in $endpoints) {
         try {
-            $r = Invoke-WebRequest -Uri "http://localhost:$apiPort$ep" -TimeoutSec 5 -ErrorAction Stop
+            $r = Invoke-WebRequest -Uri "http://localhost:$apiPort$ep" -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
             if ($r.StatusCode -eq 200) { Write-Ok "GET $ep → 200" }
             else { Write-Fail "GET $ep → $($r.StatusCode)" }
         } catch {
@@ -153,6 +158,29 @@ try {
         Write-Fail "session flow → exception: $_"
     }
 
+    Write-Step "Smoke: telemetry and LiveOps persistence"
+    try {
+        $telemetryBody = @{
+            eventName = "docker.verify"
+            sessionId = "docker-verify"
+            role = "Dispatcher"
+            screen = "verification"
+            success = $true
+            durationMs = 1
+            buildId = "docker-verify"
+            consentGranted = $true
+        } | ConvertTo-Json -Compress
+        $telemetry = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/telemetry/events" -ContentType "application/json" -Body $telemetryBody -TimeoutSec 5 -ErrorAction Stop
+        if ($telemetry.accepted -ne $true) { throw "telemetry event was not accepted" }
+        $dashboard = Invoke-RestMethod -Uri "http://localhost:$apiPort/api/admin/telemetry/dashboard?limit=50" -TimeoutSec 5 -ErrorAction Stop
+        if ($dashboard.totalEvents -lt 1) { throw "telemetry dashboard returned no events" }
+        $feedback = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/admin/liveops/feedback?limit=50" -TimeoutSec 5 -ErrorAction Stop
+        if ($null -eq $feedback) { throw "LiveOps feedback endpoint returned null" }
+        Write-Ok "telemetry event, dashboard and LiveOps queue"
+    } catch {
+        Write-Fail "telemetry/LiveOps flow → exception: $_"
+    }
+
     Write-Step "Smoke: AdminWeb public and protected routes"
     $adminChecks = @(
         @{ Url = "http://localhost:$adminPort/"; Label = "landing"; Headers = @{} },
@@ -162,7 +190,7 @@ try {
     )
     foreach ($check in $adminChecks) {
         try {
-            $r = Invoke-WebRequest -Uri $check.Url -Headers $check.Headers -TimeoutSec 5 -ErrorAction Stop
+            $r = Invoke-WebRequest -Uri $check.Url -Headers $check.Headers -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop
             if ($r.StatusCode -eq 200) { Write-Ok "GET $($check.Label) → 200" }
             else { Write-Fail "GET $($check.Label) → $($r.StatusCode)" }
         } catch {
@@ -171,10 +199,11 @@ try {
     }
 
     Write-Step "docker compose ps"
-    docker compose -f infra/docker-compose.yml ps
+    docker compose --env-file .env -f infra/docker-compose.yml ps
 } finally {
     Write-Step "docker compose down"
-    $down = Invoke-Compose @("down", "-v")
+    # Keep named volumes: this is a verification gate, not a data reset.
+    $down = Invoke-Compose @("down")
     if ($down.ExitCode -ne 0) {
         Write-Fail "docker compose down failed"
         $down.Output | Select-Object -Last 20 | ForEach-Object { Write-Dim "$_" }

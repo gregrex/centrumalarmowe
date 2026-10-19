@@ -12,14 +12,16 @@
 1. Dodać neutralne modele konfiguracji reklam, CMP i prawnej gotowości, wraz z walidacją środowiska produkcyjnego.
 2. Dodać jedną serwerową politykę widoczności reklam; domyślnie reklamy wyłączone, bez skryptu i bez requestów.
 3. Dodać kontrolowaną konfigurację administratora oraz panel diagnostyczny, bez możliwości wklejenia skryptu/CMP/HTML.
-4. Dodać model server-side access/reward jako bezpieczny kontrakt pod przyszłe SSV. Nie przyznawać dostępu po callbacku klienta.
-5. Dodać konfigurację natywną Stride i abstrakcje platformowe tylko po zweryfikowaniu aktualnego SDK; nie udawać integracji AdMob na Windowsie ani WebView.
+4. Dodać server-side access/reward: próbę reklamy, grant dostępu, idempotencję transakcji i weryfikację AdMob SSV. Nie przyznawać dostępu po callbacku klienta. **Wykonane backendowo; aktywacja nadal zablokowana.**
+5. Dodać konfigurację natywną Stride i adapter Android Rewarded Ads tylko po zweryfikowaniu aktualnego SDK; nie udawać integracji AdMob na Windowsie ani WebView. **Adapter Android wykonany, produkcyjnie zablokowany flagami.**
 6. Dodać dokumentację, testy polityk i listę blokujących ustawień panelu Google.
 
 ## Blokery publikacji reklam
 
 - brak certyfikowanego Web CMP (TCF) skonfigurowanego dla `centrumalarmowe.gbcom.pl`,
 - brak wiadomości Privacy & messaging w AdSense/AdMob,
-- Android App ID i Rewarded Ad Unit ID są zapisane w `data/config/ads.settings.json`; brak wartości iOS,
-- brak potwierdzonego endpointu publicznego SSV i kluczy Google,
+- Android App ID i Rewarded Ad Unit ID zostały przekazane w repozytoryjnym pliku
+  `reklamakey.txt` i są przepisane do `data/config/ads.settings.json`; nie są wyliczane z
+  identyfikatora wydawcy. Wartości iOS pozostają nieuzupełnione,
+- endpoint SSV i weryfikator są zaimplementowane (`/api/admob/ssv/reward`), ale nie zostały jeszcze skonfigurowane i przetestowane produkcyjnie w panelu Google,
 - brak decyzji o treściach chronionych, abonamencie i polityce dostępu.

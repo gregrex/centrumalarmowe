@@ -63,7 +63,13 @@ public sealed class BotDirector : IBotDirector
             if (CreateBotAction(sessionId, role.Role, profile, snapshot) is not { } action)
                 continue;
 
-            await _sessionService.ApplyActionAsync(sessionId, action, cancellationToken);
+            var result = await _sessionService.ApplyActionAsync(sessionId, action, cancellationToken);
+            if (!result.Success)
+            {
+                _logger.LogDebug("Bot action {ActionType} was rejected for session {SessionId}: {Message}",
+                    action.ActionType, sessionId, result.Message);
+                continue;
+            }
 
             var reason = ExtractReason(action);
             await _log.AppendAsync(new BotActionLogEntry(

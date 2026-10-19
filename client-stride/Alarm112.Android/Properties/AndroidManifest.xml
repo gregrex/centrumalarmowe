@@ -12,21 +12,12 @@
       android:theme="@style/AppTheme"
       android:hardwareAccelerated="true">
 
-    <!-- AdMob Android App ID. It is an identifier, not a secret. -->
+    <!-- AdMob App ID supplied separately in reklamakey.txt; publisher ID is not
+         transformed into an App ID. Rewarded requests remain fail-closed until
+         CMP/SSV and the remaining production checks are enabled. -->
     <meta-data
         android:name="com.google.android.gms.ads.APPLICATION_ID"
         android:value="ca-app-pub-8606963515245446~5759778469" />
-
-    <activity
-        android:name=".MainActivity"
-        android:configChanges="orientation|screenSize|keyboardHidden"
-        android:screenOrientation="portrait"
-        android:exported="true">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity>
 
   </application>
 

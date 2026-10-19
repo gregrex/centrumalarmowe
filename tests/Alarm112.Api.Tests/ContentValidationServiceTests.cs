@@ -90,6 +90,7 @@ public sealed class ContentValidationServiceTests
         WriteJson(Path.Combine(dataRoot, "reference", "reference-data.extended.json"), new { ok = true });
         WriteJson(Path.Combine(dataRoot, "config", "roles.json"), new { roles = Array.Empty<object>() });
         WriteJson(Path.Combine(dataRoot, "config", "bot_profiles.json"), new { profiles = Array.Empty<object>() });
+        WriteJson(Path.Combine(dataRoot, "config", "legal.settings.json"), new { version = "test" });
         WriteJson(Path.Combine(dataRoot, "content", "home-hub.v1.json"), new { cards = Array.Empty<object>() });
         WriteJson(Path.Combine(dataRoot, "ui", "home_cards.v1.json"), new { cards = Array.Empty<object>() });
         WriteJson(Path.Combine(dataRoot, "art", "icon_catalog.json"), new { icons = Array.Empty<object>() });

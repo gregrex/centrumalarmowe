@@ -2,6 +2,7 @@ using System.Text.Json;
 using Alarm112.Application.Factories;
 using Alarm112.Application.Interfaces;
 using Alarm112.Contracts;
+using Alarm112.Domain;
 using Microsoft.Extensions.Logging;
 
 namespace Alarm112.Application.Services;
@@ -25,17 +26,20 @@ public sealed class SessionService : ISessionService
     private readonly IDistributedCacheService _cache;
     private readonly IDistributedLockService _lockService;
     private readonly ILogger<SessionService> _logger;
+    private readonly ITelemetryService? _telemetry;
 
     public SessionService(
         ISessionStore store,
         IDistributedCacheService cache,
         IDistributedLockService lockService,
-        ILogger<SessionService> logger)
+        ILogger<SessionService> logger,
+        ITelemetryService? telemetry = null)
     {
         _store = store;
         _cache = cache;
         _lockService = lockService;
         _logger = logger;
+        _telemetry = telemetry;
     }
 
     /// <summary>Zwraca snapshot sesji lub <c>null</c> gdy sesja nie istnieje.</summary>
@@ -46,42 +50,62 @@ public sealed class SessionService : ISessionService
     }
 
     /// <summary>Tworzy nową sesję demo na podstawie <see cref="DemoFactory"/> i zapisuje ją w store.</summary>
-    public Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken)
+    public async Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken)
     {
-        var sessionId = Guid.NewGuid().ToString("N");
+        // Reserve this prefix so the API's anonymous-demo gate can distinguish
+        // public demo sessions from private/showcase sessions by opaque ID.
+        var sessionId = $"demo-{Guid.NewGuid():N}";
         var snapshot = DemoFactory.Create(sessionId);
         _store.Save(snapshot);
-        return Task.FromResult(snapshot);
+        await RecordTelemetryAsync(new TelemetryEventRequestDto(
+            "session.created", null, sessionId, null, "session", "demo", true, null, "server", null, true));
+        return snapshot;
     }
 
     /// <summary>
     /// Tworzy sesję showcase z polską treścią (4 incydenty, 5 jednostek) do demonstracji HUD-a
     /// operatora i dyspozytora. Używana przez <c>POST /api/v26/showcase/start</c>.
     /// </summary>
-    public Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken)
+    public async Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken)
     {
         var sessionId = Guid.NewGuid().ToString("N");
         var snapshot = ShowcaseSessionFactory.Create(sessionId);
         _store.Save(snapshot);
-        return Task.FromResult(snapshot);
+        await RecordTelemetryAsync(new TelemetryEventRequestDto(
+            "session.created", null, sessionId, null, "session", "showcase", true, null, "server", null, true));
+        return snapshot;
     }
 
     /// <summary>Zwraca stronicowaną listę aktywnych sesji.</summary>
     public Task<PaginatedListDto<SessionSnapshotDto>> GetActiveSessionsAsync(int page, int pageSize, CancellationToken cancellationToken)
+        => ListActiveSessionsAsync(page, pageSize, null, cancellationToken);
+
+    /// <summary>Returns active sessions for operational/admin views, optionally filtered by lifecycle state.</summary>
+    public Task<PaginatedListDto<SessionSnapshotDto>> ListActiveSessionsAsync(
+        int page,
+        int pageSize,
+        string? state,
+        CancellationToken cancellationToken)
     {
         if (page < 1) page = 1;
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var ids = _store.GetActiveSessionIds();
-        var totalCount = ids.Count;
+        var snapshots = _store.GetActiveSessionIds()
+            .Select(id => _store.TryGet(id))
+            .Where(snapshot => snapshot is not null)
+            .Cast<SessionSnapshotDto>()
+            .Where(snapshot => string.IsNullOrWhiteSpace(state) ||
+                               string.Equals(snapshot.State, state, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(snapshot => snapshot.LastUpdatedAt)
+            .ThenBy(snapshot => snapshot.SessionId, StringComparer.Ordinal)
+            .ToList();
+
+        var totalCount = snapshots.Count;
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
-        var items = ids
+        var items = snapshots
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(id => _store.TryGet(id))
-            .Where(s => s != null)
-            .Cast<SessionSnapshotDto>()
             .ToList();
 
         return Task.FromResult(new PaginatedListDto<SessionSnapshotDto>(
@@ -124,11 +148,25 @@ public sealed class SessionService : ISessionService
                 return cachedResult with { Duplicate = true, Message = $"Action '{action.ActionType}' already processed for correlation '{action.CorrelationId}'." };
 
             var snapshot = NormalizeSnapshot(_store.GetOrAdd(sessionId, id => DemoFactory.Create(id)));
+            if (!SessionStateMachine.TryParse(snapshot.State, out var sessionState) ||
+                sessionState is not (SessionState.Active or SessionState.Recovery))
+            {
+                var rejected = new SessionActionResultDto(
+                    false,
+                    sessionId,
+                    action.ActionType,
+                    $"Actions are not accepted while session is in state '{snapshot.State}'.");
+                await _cache.SetAsync(cacheKey, rejected, ActionIdempotencyTtl, cancellationToken);
+                return rejected;
+            }
+
             var outcome = action.ActionType switch
             {
                 "dispatch" => ApplyDispatch(snapshot, action),
                 "escalate" => ApplyEscalation(snapshot, action),
                 "resolve" => ApplyResolve(snapshot, action),
+                "coordinate" => ApplyCoordinate(snapshot, action),
+                "crisis_activate" => ApplyCrisisActivation(snapshot, action),
                 _ => new ActionOutcome(snapshot, false, $"Unsupported action type '{action.ActionType}'.")
             };
 
@@ -141,7 +179,92 @@ public sealed class SessionService : ISessionService
                 outcome.Message);
 
             await _cache.SetAsync(cacheKey, result, ActionIdempotencyTtl, cancellationToken);
+            await RecordTelemetryAsync(new TelemetryEventRequestDto(
+                "session.action", null, sessionId, action.Role, "session", action.ActionType,
+                outcome.Success, null, "server", null, true));
             return result;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<SessionStateTransitionDto> TransitionStateAsync(
+        string sessionId,
+        string targetState,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var sessionLock = await _lockService.AcquireAsync(
+            $"session:{sessionId}", SessionLockTtl, SessionLockTimeout, cancellationToken);
+        await using (sessionLock)
+        {
+            var snapshot = _store.TryGet(sessionId);
+            if (snapshot is null)
+            {
+                return new SessionStateTransitionDto(
+                    false, sessionId, "Unknown", targetState, "Session was not found.");
+            }
+
+            if (!SessionStateMachine.TryParse(snapshot.State, out var current))
+            {
+                return new SessionStateTransitionDto(
+                    false, sessionId, snapshot.State, targetState, "Current session state is invalid.");
+            }
+
+            if (!SessionStateMachine.TryParse(targetState, out var target))
+            {
+                return new SessionStateTransitionDto(
+                    false, sessionId, current.ToString(), targetState, "Target session state is invalid.");
+            }
+
+            if (current == target)
+            {
+                return new SessionStateTransitionDto(
+                    true, sessionId, current.ToString(), target.ToString(), "Session is already in the requested state.");
+            }
+
+            if (!SessionStateMachine.CanTransition(current, target))
+            {
+                return new SessionStateTransitionDto(
+                    false,
+                    sessionId,
+                    current.ToString(),
+                    target.ToString(),
+                    $"Transition {current} -> {target} is not allowed.");
+            }
+
+            var message = string.IsNullOrWhiteSpace(reason)
+                ? $"Session transitioned from {current} to {target}."
+                : $"Session transitioned from {current} to {target}: {reason.Trim()}";
+            var updated = AppendAlert(
+                snapshot with { State = target.ToString(), LastUpdatedAt = DateTimeOffset.UtcNow },
+                $"STATE-{Guid.NewGuid():N}",
+                message,
+                target == SessionState.Archived ? "Info" : "Warning");
+
+            _store.Save(updated);
+            _logger.LogInformation("Session {SessionId} transitioned {FromState} -> {ToState}. Reason: {Reason}",
+                sessionId, current, target, reason ?? "n/a");
+
+            await RecordTelemetryAsync(new TelemetryEventRequestDto(
+                "session.state.changed", null, sessionId, null, "session", target.ToString(), true, null,
+                "server", null, true));
+
+            return new SessionStateTransitionDto(true, sessionId, current.ToString(), target.ToString(), message);
+        }
+    }
+
+    private async Task RecordTelemetryAsync(TelemetryEventRequestDto request)
+    {
+        if (_telemetry is null) return;
+        try
+        {
+            await _telemetry.IngestAsync(request, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Gameplay telemetry failed for {EventName}.", request.EventName);
         }
     }
 
@@ -284,9 +407,49 @@ public sealed class SessionService : ISessionService
             $"Action 'resolve' applied by {action.ActorId}.");
     }
 
+    private ActionOutcome ApplyCoordinate(SessionSnapshotDto snapshot, SessionActionDto action)
+    {
+        if (!TryParsePayload(action, "coordinate", out var payload, out var parseFailure))
+            return new ActionOutcome(snapshot, false, parseFailure);
+
+        if (string.IsNullOrWhiteSpace(payload.Signal))
+            return new ActionOutcome(snapshot, false, "Coordinate requires signal in payloadJson.");
+
+        var incidentSuffix = string.IsNullOrWhiteSpace(payload.IncidentId)
+            ? string.Empty
+            : $" dla incydentu {payload.IncidentId}";
+        var message = $"Koordynacja: {payload.Signal}{incidentSuffix}.";
+        return new ActionOutcome(
+            AppendAlert(snapshot, action, message, "Info"),
+            true,
+            $"Action 'coordinate' applied by {action.ActorId}.");
+    }
+
+    private ActionOutcome ApplyCrisisActivation(SessionSnapshotDto snapshot, SessionActionDto action)
+    {
+        if (!TryParsePayload(action, "crisis_activate", out var payload, out var parseFailure))
+            return new ActionOutcome(snapshot, false, parseFailure);
+
+        if (string.IsNullOrWhiteSpace(payload.ProcedureType))
+            return new ActionOutcome(snapshot, false, "Crisis activation requires procedureType in payloadJson.");
+
+        var updatedIncidents = snapshot.Incidents
+            .Select(incident => string.Equals(incident.Severity, "critical", StringComparison.OrdinalIgnoreCase) &&
+                               !string.Equals(incident.Status, "resolved", StringComparison.OrdinalIgnoreCase)
+                ? incident with { Status = "escalated" }
+                : incident)
+            .ToList();
+
+        var message = $"Aktywowano procedurę kryzysową: {payload.ProcedureType}.";
+        return new ActionOutcome(
+            AppendAlert(snapshot with { Incidents = updatedIncidents }, action, message, "Critical"),
+            true,
+            $"Action 'crisis_activate' applied by {action.ActorId}.");
+    }
+
     private bool TryParsePayload(SessionActionDto action, string actionName, out ActionPayload payload, out string failureMessage)
     {
-        payload = new ActionPayload(null, null);
+        payload = new ActionPayload(null, null, null, null);
 
         if (string.IsNullOrWhiteSpace(action.PayloadJson))
         {
@@ -303,6 +466,12 @@ public sealed class SessionService : ISessionService
                     : null,
                 doc.RootElement.TryGetProperty("unitId", out var unitId) && unitId.ValueKind == JsonValueKind.String
                     ? unitId.GetString()
+                    : null,
+                doc.RootElement.TryGetProperty("signal", out var signal) && signal.ValueKind == JsonValueKind.String
+                    ? signal.GetString()
+                    : null,
+                doc.RootElement.TryGetProperty("procedureType", out var procedureType) && procedureType.ValueKind == JsonValueKind.String
+                    ? procedureType.GetString()
                     : null);
             failureMessage = string.Empty;
             return true;
@@ -344,65 +513,139 @@ public sealed class SessionService : ISessionService
         };
 
     private static SessionSnapshotDto AppendAlert(SessionSnapshotDto snapshot, SessionActionDto action, string message, string severity)
+        => AppendAlert(snapshot, $"ACT-{action.CorrelationId}", message, severity);
+
+    private static SessionSnapshotDto AppendAlert(SessionSnapshotDto snapshot, string alertId, string message, string severity)
     {
         var alerts = snapshot.Alerts.ToList();
-        alerts.Add(new HudAlertDto($"ACT-{action.CorrelationId}", message, severity));
+        alerts.Add(new HudAlertDto(alertId, message, severity));
         return snapshot with { Alerts = alerts.TakeLast(10).ToArray() };
     }
 
-    private sealed record ActionPayload(string? IncidentId, string? UnitId);
+    private sealed record ActionPayload(string? IncidentId, string? UnitId, string? Signal, string? ProcedureType);
     private sealed record ActionOutcome(SessionSnapshotDto Snapshot, bool Success, string Message);
 
     // ── Presence — disconnect / reconnect ─────────────────────────────────────
 
     /// <inheritdoc/>
-    public Task HandlePlayerDisconnectAsync(string sessionId, string role, CancellationToken cancellationToken)
+    public async Task HandlePlayerDisconnectAsync(string sessionId, string role, CancellationToken cancellationToken)
     {
-        var snapshot = _store.TryGet(sessionId);
-        if (snapshot is null)
+        cancellationToken.ThrowIfCancellationRequested();
+        var sessionLock = await _lockService.AcquireAsync(
+            $"session:{sessionId}", SessionLockTtl, SessionLockTimeout, cancellationToken);
+        await using (sessionLock)
         {
-            _logger.LogWarning("HandlePlayerDisconnect: session {SessionId} not found", sessionId);
-            return Task.CompletedTask;
+            var snapshot = _store.TryGet(sessionId);
+            if (snapshot is null)
+            {
+                _logger.LogWarning("HandlePlayerDisconnect: session {SessionId} not found", sessionId);
+                return;
+            }
+
+            var roleSlot = snapshot.Roles.FirstOrDefault(r =>
+                string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase));
+            if (roleSlot is null || !roleSlot.HasHuman)
+                return;
+
+            var updatedRoles = snapshot.Roles
+                .Select(r => string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase)
+                    ? r with { HasHuman = false, HasBot = true }
+                    : r)
+                .ToList();
+
+            var nextState = snapshot.State;
+            if (SessionStateMachine.TryParse(snapshot.State, out var current) &&
+                current == SessionState.Active &&
+                SessionStateMachine.CanTransition(current, SessionState.Recovery))
+            {
+                nextState = SessionState.Recovery.ToString();
+            }
+
+            var mutated = AppendAlert(
+                snapshot with
+                {
+                    State = nextState,
+                    Roles = updatedRoles,
+                    LastUpdatedAt = DateTimeOffset.UtcNow
+                },
+                $"BOT-{Guid.NewGuid():N}",
+                $"Bot przejął rolę {role} po rozłączeniu gracza.",
+                "Warning");
+            _store.Save(mutated);
+            await _cache.SetAsync(
+                $"bot:takeover:{sessionId}:{role}",
+                "1",
+                TimeSpan.FromHours(2),
+                cancellationToken);
+
+            _logger.LogInformation("Player disconnected from session {SessionId} role {Role} — bot takeover; state {State}",
+                sessionId, role, nextState);
         }
-
-        var updatedRoles = snapshot.Roles
-            .Select(r => string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase)
-                ? r with { HasHuman = false, HasBot = true }
-                : r)
-            .ToList();
-
-        var mutated = snapshot with { Roles = updatedRoles };
-        _store.Save(mutated);
-
-        _logger.LogInformation("Player disconnected from session {SessionId} role {Role} — bot takeover", sessionId, role);
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
     public async Task HandlePlayerReconnectAsync(string sessionId, string role, string occupantId, CancellationToken cancellationToken)
     {
-        var snapshot = _store.TryGet(sessionId);
-        if (snapshot is null)
+        cancellationToken.ThrowIfCancellationRequested();
+        var sessionLock = await _lockService.AcquireAsync(
+            $"session:{sessionId}", SessionLockTtl, SessionLockTimeout, cancellationToken);
+        await using (sessionLock)
         {
-            _logger.LogWarning("HandlePlayerReconnect: session {SessionId} not found", sessionId);
-            return;
+            var snapshot = _store.TryGet(sessionId);
+            if (snapshot is null)
+            {
+                _logger.LogWarning("HandlePlayerReconnect: session {SessionId} not found", sessionId);
+                return;
+            }
+
+            var updatedRoles = snapshot.Roles
+                .Select(r => string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase)
+                    ? r with { HasHuman = true, HasBot = false, OccupantId = occupantId }
+                    : r)
+                .ToList();
+
+            await _cache.RemoveAsync($"bot:takeover:{sessionId}:{role}", cancellationToken);
+            var nextState = snapshot.State;
+            if (SessionStateMachine.TryParse(snapshot.State, out var current) &&
+                current == SessionState.Recovery &&
+                !await HasActiveBotTakeoversAsync(sessionId, updatedRoles, cancellationToken) &&
+                SessionStateMachine.CanTransition(current, SessionState.Active))
+            {
+                nextState = SessionState.Active.ToString();
+            }
+
+            var mutated = AppendAlert(
+                snapshot with
+                {
+                    State = nextState,
+                    Roles = updatedRoles,
+                    LastUpdatedAt = DateTimeOffset.UtcNow
+                },
+                $"RECONNECT-{Guid.NewGuid():N}",
+                $"Gracz {occupantId} odzyskał rolę {role}; bot przekazał sterowanie.",
+                "Info");
+            _store.Save(mutated);
+
+            // Okno ochronne: 10s po reconnect bot NIE ingeruje w tę rolę
+            var protectionKey = $"bot:protected:{sessionId}:{role}";
+            await _cache.SetAsync(protectionKey, "1", TimeSpan.FromSeconds(10), cancellationToken);
+
+            _logger.LogInformation(
+                "Player {OccupantId} reconnected to session {SessionId} role {Role} — bot released, protection window set; state {State}",
+                occupantId, sessionId, role, nextState);
         }
+    }
 
-        var updatedRoles = snapshot.Roles
-            .Select(r => string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase)
-                ? r with { HasHuman = true, HasBot = false, OccupantId = occupantId }
-                : r)
-            .ToList();
-
-        var mutated = snapshot with { Roles = updatedRoles };
-        _store.Save(mutated);
-
-        // Okno ochronne: 10s po reconnect bot NIE ingeruje w tę rolę
-        var protectionKey = $"bot:protected:{sessionId}:{role}";
-        await _cache.SetAsync(protectionKey, "1", TimeSpan.FromSeconds(10), cancellationToken);
-
-        _logger.LogInformation(
-            "Player {OccupantId} reconnected to session {SessionId} role {Role} — bot released, protection window set",
-            occupantId, sessionId, role);
+    private async Task<bool> HasActiveBotTakeoversAsync(
+        string sessionId,
+        IReadOnlyCollection<RoleSlotDto> roles,
+        CancellationToken cancellationToken)
+    {
+        var takeoverChecks = roles
+            .Where(role => role.HasBot)
+            .Select(role => _cache.GetAsync<string>(
+                $"bot:takeover:{sessionId}:{role.Role}", cancellationToken));
+        var activeTakeovers = await Task.WhenAll(takeoverChecks);
+        return activeTakeovers.Any(value => value is not null);
     }
 }

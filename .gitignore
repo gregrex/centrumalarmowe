@@ -27,11 +27,14 @@ npm-debug.log*
 # Artifacts & test output
 artifacts/
 **/test-results.trx
+*.pid
+.api*.pid
 *.out.log
 *.err.log
 build_out.txt
 build_output.txt
 build_result.txt
+build_*.txt
 
 # Stride
 [Ll]ibrary/

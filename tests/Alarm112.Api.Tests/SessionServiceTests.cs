@@ -1,5 +1,6 @@
 using Alarm112.Application.Services;
 using Alarm112.Contracts;
+using Alarm112.Domain;
 using Alarm112.Infrastructure.Cache;
 using Alarm112.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -300,5 +301,86 @@ public class SessionServiceTests
 
         Assert.False(result.Success);
         Assert.Contains("must match", result.Message);
+    }
+
+    [Fact]
+    public void SessionStateMachine_RejectsTerminalAndSkippedTransitions()
+    {
+        Assert.True(SessionStateMachine.CanTransition(SessionState.Draft, SessionState.Lobby));
+        Assert.True(SessionStateMachine.CanTransition(SessionState.Active, SessionState.Recovery));
+        Assert.True(SessionStateMachine.CanTransition(SessionState.Summary, SessionState.Archived));
+        Assert.False(SessionStateMachine.CanTransition(SessionState.Draft, SessionState.Active));
+        Assert.False(SessionStateMachine.CanTransition(SessionState.Archived, SessionState.Draft));
+    }
+
+    [Fact]
+    public async Task TransitionState_PersistsAllowedTransitionAndRejectsInvalidOne()
+    {
+        var service = CreateService(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+
+        var recovery = await service.TransitionStateAsync(
+            created.SessionId, "Recovery", "manual recovery test", default);
+        Assert.True(recovery.Success);
+        Assert.Equal("Active", recovery.FromState);
+        Assert.Equal("Recovery", recovery.ToState);
+
+        var invalid = await service.TransitionStateAsync(
+            created.SessionId, "Lobby", "must be rejected", default);
+        Assert.False(invalid.Success);
+        Assert.Contains("not allowed", invalid.Message);
+
+        var snapshot = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(snapshot);
+        Assert.Equal("Recovery", snapshot.State);
+    }
+
+    [Fact]
+    public async Task DisconnectAndReconnect_MoveActiveSessionThroughRecovery()
+    {
+        var service = CreateService(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+
+        await service.HandlePlayerDisconnectAsync(created.SessionId, "CallOperator", default);
+        var duringRecovery = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(duringRecovery);
+        Assert.Equal("Recovery", duringRecovery.State);
+        Assert.Contains(duringRecovery.Roles, role =>
+            role.Role == "CallOperator" && !role.HasHuman && role.HasBot);
+
+        await service.HandlePlayerReconnectAsync(created.SessionId, "CallOperator", "operator-reconnected", default);
+        var afterReconnect = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(afterReconnect);
+        Assert.Equal("Active", afterReconnect.State);
+        Assert.Contains(afterReconnect.Roles, role =>
+            role.Role == "CallOperator" && role.HasHuman && !role.HasBot && role.OccupantId == "operator-reconnected");
+    }
+
+    [Fact]
+    public async Task ApplyAction_DoesNotMutateSummaryOrArchivedSession()
+    {
+        var service = CreateService(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+        var incident = created.Incidents.First();
+        var unit = created.Units.First();
+
+        Assert.True((await service.TransitionStateAsync(created.SessionId, "Summary", null, default)).Success);
+        var summaryResult = await service.ApplyActionAsync(
+            created.SessionId,
+            MakeAction(created.SessionId, "dispatch", $"{{\"incidentId\":\"{incident.IncidentId}\",\"unitId\":\"{unit.UnitId}\"}}"),
+            default);
+        Assert.False(summaryResult.Success);
+
+        Assert.True((await service.TransitionStateAsync(created.SessionId, "Archived", null, default)).Success);
+        var archivedResult = await service.ApplyActionAsync(
+            created.SessionId,
+            MakeAction(created.SessionId, "resolve", $"{{\"incidentId\":\"{incident.IncidentId}\",\"unitId\":\"{unit.UnitId}\"}}"),
+            default);
+        Assert.False(archivedResult.Success);
+
+        var snapshot = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(snapshot);
+        Assert.Equal("Archived", snapshot.State);
+        Assert.Equal("pending", snapshot.Incidents.First(i => i.IncidentId == incident.IncidentId).Status);
     }
 }

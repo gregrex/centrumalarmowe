@@ -19,7 +19,7 @@ public class GameBootstrapper : AsyncScript
 {
     [DataMember(10)] public string LobbySceneUrl = "Scenes/LobbyScene";
     [DataMember(20)] public string SessionSceneUrl = "Scenes/SessionScene";
-    [DataMember(30)] public string BackendHubUrl = "http://localhost:5080/hubs/session";
+    [DataMember(30)] public string BackendHubUrl = "https://api.centrumalarmowe.gbcom.pl/hubs/session";
 
     // For demo/testing — override from command line or UI
     [DataMember(40)] public string DefaultPlayerId = "player_1";

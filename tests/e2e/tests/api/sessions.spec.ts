@@ -45,13 +45,16 @@ test.describe('Session endpoints', () => {
     const created = await request.post('/api/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
+    const snapshot = await (await request.get(`/api/sessions/${sessionId}`)).json();
+    const incidentId = snapshot.incidents.find((inc: { status: string }) => inc.status === 'pending').incidentId;
+    const unitId = snapshot.units.find((unit: { status: string }) => unit.status === 'available').unitId;
 
     const action = {
       sessionId,
       actorId: 'player-1',
       role: 'Dispatcher',
       actionType: 'dispatch',
-      payloadJson: JSON.stringify({ incidentId: 'inc-1', unitId: 'unit-1' }),
+      payloadJson: JSON.stringify({ incidentId, unitId }),
       correlationId: crypto.randomUUID().replace(/-/g, ''),
     };
 
@@ -63,13 +66,16 @@ test.describe('Session endpoints', () => {
     const created = await request.post('/api/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
+    const snapshot = await (await request.get(`/api/sessions/${sessionId}`)).json();
+    const incidentId = snapshot.incidents.find((inc: { status: string }) => inc.status === 'pending').incidentId;
+    const unitId = snapshot.units.find((unit: { status: string }) => unit.status === 'available').unitId;
 
     const action = {
       sessionId,
       actorId: 'player-1',
       role: 'Dispatcher',
       actionType: 'dispatch',
-      payloadJson: JSON.stringify({ incidentId: 'inc-1', unitId: 'unit-1' }),
+      payloadJson: JSON.stringify({ incidentId, unitId }),
       correlationId: crypto.randomUUID().replace(/-/g, ''),
     };
 
@@ -86,5 +92,48 @@ test.describe('Session endpoints', () => {
     const getResp = await request.get(`/api/sessions/${sessionId}`);
     const snap = await getResp.json();
     expect(snap).toHaveProperty('state');
+  });
+
+  test('State machine persists Recovery and blocks actions after Summary', async ({ request }) => {
+    const created = await request.post('/api/sessions/demo');
+    const sessionId = (await created.json()).sessionId;
+
+    const recovery = await request.post(`/api/sessions/${sessionId}/state`, {
+      data: { targetState: 'Recovery', reason: 'Playwright lifecycle test' },
+    });
+    expect(recovery.status()).toBe(200);
+    expect((await recovery.json()).toState).toBe('Recovery');
+
+    const summary = await request.post(`/api/sessions/${sessionId}/state`, {
+      data: { targetState: 'Summary' },
+    });
+    expect(summary.status()).toBe(200);
+
+    const snap = await (await request.get(`/api/sessions/${sessionId}`)).json();
+    const action = await request.post(`/api/sessions/${sessionId}/actions`, {
+      data: {
+        sessionId,
+        actorId: 'playwright',
+        role: 'Dispatcher',
+        actionType: 'escalate',
+        payloadJson: JSON.stringify({ incidentId: snap.incidents[0].incidentId }),
+        correlationId: crypto.randomUUID().replace(/-/g, ''),
+      },
+    });
+    expect(action.status()).toBe(400);
+    expect((await action.json()).success).toBe(false);
+  });
+
+  test('Admin disconnect endpoint activates bot takeover', async ({ request }) => {
+    const created = await request.post('/api/sessions/demo');
+    const sessionId = (await created.json()).sessionId;
+    const response = await request.post(`/api/admin/sessions/${sessionId}/disconnect?role=CallOperator`);
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body.accepted).toBe(true);
+    expect(body.snapshot.state).toBe('Recovery');
+    const role = body.snapshot.roles.find((item: { role: string }) => item.role === 'CallOperator');
+    expect(role.hasBot).toBe(true);
+    expect(role.hasHuman).toBe(false);
   });
 });

@@ -61,6 +61,96 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task AnonymousDemoSession_AllowsRuntimeReadAndDispatchOnly()
+    {
+        using var client = factory.CreateClient();
+        var create = await client.PostAsJsonAsync("/api/sessions/demo", new { });
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+        var snapshot = await create.Content.ReadFromJsonAsync<Alarm112.Contracts.SessionSnapshotDto>();
+        Assert.NotNull(snapshot);
+        Assert.StartsWith("demo-", snapshot!.SessionId, StringComparison.Ordinal);
+
+        var read = await client.GetAsync($"/api/sessions/{snapshot.SessionId}");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+
+        var incident = snapshot.Incidents.First();
+        var unit = snapshot.Units.First();
+        var dispatch = await client.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/dispatch-action", new
+        {
+            sessionId = snapshot.SessionId,
+            actorId = "anonymous-demo",
+            actorRole = "Dispatcher",
+            actionType = "assign",
+            unitId = unit.UnitId,
+            incidentId = incident.IncidentId,
+            correlationId = Guid.NewGuid().ToString("N")
+        });
+        Assert.NotEqual(HttpStatusCode.Unauthorized, dispatch.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnonymousDemoAccess_DoesNotExtendToShowcaseSessions()
+    {
+        using var authenticated = factory.CreateClient();
+        authenticated.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        using var created = await authenticated.PostAsync("/api/v26/showcase/start", content: null);
+        created.EnsureSuccessStatusCode();
+        var showcase = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = showcase.GetProperty("sessionId").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(sessionId));
+
+        using var anonymous = factory.CreateClient();
+        var read = await anonymous.GetAsync($"/api/sessions/{sessionId}");
+        Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+
+        var dispatch = await anonymous.PostAsJsonAsync($"/api/sessions/{sessionId}/dispatch-action", new
+        {
+            sessionId,
+            actorId = "anonymous-attacker",
+            actorRole = "Dispatcher",
+            actionType = "assign",
+            unitId = "unit-1",
+            incidentId = "incident-1",
+            correlationId = Guid.NewGuid().ToString("N")
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, dispatch.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdsReadiness_RequiresAuth_AndRemainsFailClosed()
+    {
+        using var anonymous = factory.CreateClient();
+        var unauthorized = await anonymous.GetAsync("/api/admin/ads/readiness");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Admin"));
+        var response = await admin.GetAsync("/api/admin/ads/readiness");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(payload.GetProperty("adsEnabled").GetBoolean());
+        Assert.False(payload.GetProperty("canRequestAndroidRewardedAds").GetBoolean());
+        Assert.False(payload.GetProperty("cmpConfiguredForProduction").GetBoolean());
+    }
+
+    [Fact]
+    public async Task BugfixFreeze_LiveEndpoint_IsAvailableWithoutDevTools()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Admin"));
+        using var response = await client.GetAsync("/api/v26/bugfix-freeze");
+
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("v26_bugfix_freeze", document.RootElement.GetProperty("freezeLabel").GetString());
+    }
+
+    [Fact]
     public async Task PostActions_WithValidToken_Returns200OrAccepted()
     {
         // Create session first (no auth needed for demo session creation when it's behind public path logic)

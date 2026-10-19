@@ -242,11 +242,11 @@ public class BotDirectorTests
 
         await bot.ExecuteBotTickAsync("sess-opsbot-multi", CancellationToken.None);
 
-        // OpsBot creates coordinate action — SessionService returns "Unsupported action type" but snapshot preserved
+        // OpsBot creates a real coordinate action — incidents remain pending, but the alert is persisted
         var after = store.TryGet("sess-opsbot-multi");
         Assert.NotNull(after);
-        // Snapshot unchanged (coordinate is not handled by SessionService) — incidents still pending
         Assert.Equal(2, after!.Incidents.Count(i => i.Status == "pending"));
+        Assert.Contains(after.Alerts, alert => alert.Message.Contains("multi_critical", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -278,8 +278,9 @@ public class BotDirectorTests
 
         var after = store.TryGet("sess-opsbot-exhaust");
         Assert.NotNull(after);
-        // coordinate action doesn't change snapshot — original incident still pending
+        // Coordinate action records a resource-exhausted signal without changing incident status
         Assert.Equal("pending", after!.Incidents.First().Status);
+        Assert.Contains(after.Alerts, alert => alert.Message.Contains("resource_exhausted", StringComparison.Ordinal));
     }
 
     // ── CrisisBot tests ───────────────────────────────────────────────────────
@@ -307,10 +308,12 @@ public class BotDirectorTests
 
         await bot.ExecuteBotTickAsync("sess-crisis-proto", CancellationToken.None);
 
-        // crisis_activate action is not handled by SessionService — snapshot unchanged
+        // Crisis activation escalates unresolved critical incidents and records the procedure
         var after = store.TryGet("sess-crisis-proto");
         Assert.NotNull(after);
         Assert.Equal(3, after!.Incidents.Count);
+        Assert.Equal(3, after.Incidents.Count(i => i.Status == "escalated"));
+        Assert.Contains(after.Alerts, alert => alert.Message.Contains("mass_fire_protocol", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -17,7 +17,7 @@ services:
       - Redis__Connection=${STACK_PREFIX:-centrumalarmowe}_redis:6379,password=${REDIS_PASSWORD}
       - ContentBundles__DataRoot=/app/data
       - Cors__AllowedOrigins=https://${PUBLIC_DOMAIN}
-      - AllowedHosts=${PUBLIC_DOMAIN};localhost
+      - AllowedHosts=${PUBLIC_DOMAIN};${STACK_PREFIX:-centrumalarmowe}_api;${STACK_PREFIX:-centrumalarmowe}_api:8080;localhost;127.0.0.1
     ports:
       - "127.0.0.1:${API_HOST_PORT:-17680}:8080"
     networks:

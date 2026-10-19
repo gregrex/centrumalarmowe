@@ -11,6 +11,7 @@
     <ApplicationVersion>1</ApplicationVersion>
     <!-- Require macOS host with Xcode for iOS builds -->
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
+    <InfoPlist>Info.plist</InfoPlist>
   </PropertyGroup>
 
   <ItemGroup>

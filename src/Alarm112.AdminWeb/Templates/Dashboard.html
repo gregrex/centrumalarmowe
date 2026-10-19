@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="alarm112-api-base" content="{{apiBase}}"/>
   <title data-i18n="admin.meta.title">Alarm112 — Panel Administracyjny</title>
   <link rel="stylesheet" href="/css/admin.css"/>
 </head>
@@ -236,6 +237,96 @@
       </div>
     </div>
 
+    <!-- LEGAL / PRIVACY -->
+    <div class="section-label">Zgodność prawna i prywatność</div>
+    <div class="card" id="legal-readiness-card">
+      <div class="card-accent-line" style="--c-color:var(--warn)"></div>
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
+        <div class="card-title">Gotowość publikacji</div>
+        <span class="card-tag" id="legal-readiness-status">sprawdzam...</span>
+      </div>
+      <div class="card-desc" id="legal-readiness-meta">Sprawdzam centralną konfigurację prawną, dane kontaktowe i zatwierdzenia.</div>
+      <div class="card-desc" id="legal-readiness-missing"></div>
+      <div class="card-actions">
+        <a class="btn btn-link" href="{{apiBase}}/api/admin/legal/readiness" target="_blank" rel="noreferrer">Szczegóły JSON</a>
+        <a class="btn btn-link" href="/regulamin" target="_blank" rel="noreferrer">Strony prawne</a>
+      </div>
+    </div>
+
+    <!-- ADS / CONSENT -->
+    <div class="card" id="ads-readiness-card">
+      <div class="card-accent-line" style="--c-color:var(--warn)"></div>
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h8"/></svg>
+        </div>
+        <div class="card-title">Reklamy i zgody</div>
+        <span class="card-tag" id="ads-readiness-status">sprawdzam...</span>
+      </div>
+      <div class="card-desc" id="ads-readiness-meta">Sprawdzam konfigurację reklam, CMP/UMP i weryfikację serwerową.</div>
+      <div class="card-desc" id="ads-readiness-missing"></div>
+      <div class="card-actions">
+        <a class="btn btn-link" href="{{apiBase}}/api/admin/ads/readiness" target="_blank" rel="noreferrer">Szczegóły konfiguracji</a>
+        <a class="btn btn-link" href="/polityka-cookies" target="_blank" rel="noreferrer">Polityka cookies</a>
+      </div>
+    </div>
+
+    <!-- SCENARIO CMS -->
+    <div class="card" id="scenario-cms-card">
+      <div class="card-accent-line" style="--c-color:var(--role-coord)"></div>
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h6"/></svg>
+        </div>
+        <div class="card-title">CMS scenariuszy</div>
+        <span class="card-tag" id="scenario-cms-state">Draft → Released</span>
+      </div>
+      <div class="card-desc">Edytuj JSON scenariusza, zapisz wersję Draft i przeprowadź ją przez Validation, Playtest, Approved oraz publikację. Każda wersja jest zapisywana w bazie i ma historię audytową.</div>
+      <textarea id="scenario-cms-payload" rows="8" spellcheck="false" style="width:100%;box-sizing:border-box;background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:10px;font:12px/1.45 monospace;resize:vertical" placeholder="Kliknij Wczytaj, aby pobrać aktywny bundle scenariuszy..."></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        <input id="scenario-cms-notes" type="text" placeholder="Opis zmiany" style="flex:1;min-width:180px;background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px" />
+        <input id="scenario-cms-rollback-id" type="number" min="1" placeholder="ID rollbacku" style="width:110px;background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px" />
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-ghost" type="button" data-admin-action="load-scenario-cms">Wczytaj</button>
+        <button class="btn btn-primary" type="button" data-admin-action="save-scenario-cms">Zapisz Draft</button>
+        <button class="btn btn-ghost" type="button" data-admin-action="advance-scenario-cms" data-target-state="Validation">Validation</button>
+        <button class="btn btn-ghost" type="button" data-admin-action="advance-scenario-cms" data-target-state="Playtest">Playtest</button>
+        <button class="btn btn-ghost" type="button" data-admin-action="advance-scenario-cms" data-target-state="Approved">Approved</button>
+        <button class="btn btn-primary" type="button" data-admin-action="publish-scenario-cms">Publikuj</button>
+        <button class="btn btn-link" type="button" data-admin-action="rollback-scenario-cms">Rollback ID</button>
+      </div>
+      <div class="card-desc" id="scenario-cms-message" style="margin-top:12px;margin-bottom:0">Workflow gotowy. Operacje wymagają zalogowania do panelu.</div>
+    </div>
+
+    <!-- TELEMETRY / LIVEOPS -->
+    <div class="card" id="telemetry-liveops-card">
+      <div class="card-accent-line" style="--c-color:var(--ok)"></div>
+      <div class="card-header">
+        <div class="card-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/></svg>
+        </div>
+        <div class="card-title">Telemetria i LiveOps</div>
+        <span class="card-tag" id="telemetry-liveops-state">ostatnie 24 h</span>
+      </div>
+      <div class="card-desc">Trwałe agregaty zdarzeń gameplayu oraz rejestr feedbacku z buildów. Zdarzenia są zapisywane wyłącznie po zgodzie użytkownika.</div>
+      <div class="card-actions">
+        <button class="btn btn-primary" type="button" data-admin-action="load-telemetry">Odśwież telemetrię</button>
+      </div>
+      <div id="telemetry-liveops-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px"></div>
+      <div id="telemetry-liveops-events" class="card-desc" style="margin-top:10px;margin-bottom:0"></div>
+      <div class="card-actions" style="margin-top:12px">
+        <input id="liveops-build-id" type="text" placeholder="Build ID" style="width:115px;background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px" />
+        <input id="liveops-feedback-title" type="text" placeholder="Tytuł feedbacku" style="flex:1;min-width:180px;background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px" />
+        <select id="liveops-feedback-severity" style="background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px"><option>P2</option><option>P0</option><option>P1</option><option>P3</option></select>
+        <button class="btn btn-ghost" type="button" data-admin-action="create-liveops-feedback">Zapisz feedback</button>
+      </div>
+      <div class="card-desc" id="telemetry-liveops-message" style="margin-top:10px;margin-bottom:0">Kliknij „Odśwież telemetrię”, aby pobrać dane.</div>
+    </div>
+
     <!-- API CARDS -->
     <div class="section-label" data-i18n="admin.sections.endpoints">Endpointy API</div>
     <div class="grid">
@@ -284,6 +375,26 @@
           <a class="btn btn-ghost" href="{{apiBase}}/api/sessions/demo" target="_blank" rel="noreferrer">GET /sessions/demo</a>
           <a class="btn btn-link" href="{{apiBase}}/swagger#/Sessions" target="_blank" rel="noreferrer">Swagger</a>
         </div>
+      </div>
+
+      <div class="card" id="session-operations-card">
+        <div class="card-accent-line" style="--c-color:var(--role-op)"></div>
+        <div class="card-header">
+          <div class="card-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h7M7 17h4"/></svg>
+          </div>
+          <div class="card-title">Zarządzanie sesjami</div>
+          <span class="card-tag">GET/POST</span>
+        </div>
+        <div class="card-desc">Przeglądaj aktywne sesje, filtruj po stanie i zakończ testową sesję przejściem do podsumowania.</div>
+        <div class="card-actions">
+          <select id="session-state-filter" aria-label="Filtr stanu sesji" style="background:var(--bg-elevated);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px">
+            <option value="">Wszystkie stany</option><option>Active</option><option>Recovery</option><option>Lobby</option><option>Countdown</option><option>Summary</option>
+          </select>
+          <button class="btn btn-primary" type="button" data-admin-action="load-admin-sessions">Odśwież sesje</button>
+        </div>
+        <div id="admin-session-list" role="list" style="display:grid;gap:8px;margin-top:12px"></div>
+        <div class="card-desc" id="admin-session-message" role="status" style="margin-top:10px;margin-bottom:0">Kliknij „Odśwież sesje”, aby pobrać listę.</div>
       </div>
 
       <div class="card">
@@ -449,23 +560,26 @@
         <div class="card-title">Interaktywna Konsola Zarządzania Runtime</div>
         <span class="card-tag">SHELL v27</span>
       </div>
-      <div class="card-desc">Wpisz komendę operacyjną (np. <code>help</code>, <code>list-scenarios</code>, <code>trigger-event</code>, <code>spawn-unit</code>, <code>set-city-pressure</code>, <code>simulate-bot-drop</code>) lub użyj przycisków szybkiego wywołania.</div>
+      <div class="card-desc">Wpisz komendę operacyjną (np. <code>help</code>, <code>list-scenarios</code>, <code>scenario-workflow</code>, <code>list-operations</code>, <code>telemetry-summary</code>, <code>trigger-event</code>, <code>spawn-unit</code>, <code>set-city-pressure</code>, <code>simulate-bot-drop</code>) lub użyj przycisków szybkiego wywołania.</div>
       
       <div class="console-quick-buttons">
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('help')">help</button>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('list-scenarios')">list-scenarios</button>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('trigger-event medical-collapse Downtown')">trigger-event</button>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('spawn-unit unit.ambulance.basic Free')">spawn-unit</button>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('set-city-pressure 45')">set-city-pressure 45</button>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('simulate-bot-drop Dispatcher')">bot-drop</button>
-        <button class="btn btn-ghost btn-sm" type="button" onclick="runConsoleCommand('clear-logs')">clear-logs</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="help">help</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="list-scenarios">list-scenarios</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="scenario-workflow">scenario-workflow</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="list-operations">list-operations</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="telemetry-summary">telemetry-summary</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="trigger-event medical-collapse Downtown">trigger-event</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="spawn-unit unit.ambulance.basic Free">spawn-unit</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="set-city-pressure 45">set-city-pressure 45</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="simulate-bot-drop Dispatcher">bot-drop</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-console-command="clear-logs">clear-logs</button>
       </div>
 
       <div class="console-output-box" id="console-output">
         <div class="console-line sys">[SYSTEM] Konsola Operacyjna 112 Command Shell v27 gotowa. Wpisz 'help' aby wyświetlić pełną listę komend.</div>
       </div>
 
-      <form id="console-form" class="console-input-row" onsubmit="handleConsoleSubmit(event)">
+      <form id="console-form" class="console-input-row">
         <span class="console-prompt">&gt;</span>
         <input type="text" id="console-input" class="console-input-field" placeholder="Wpisz komendę operacyjną..." autocomplete="off" />
         <button type="submit" class="btn btn-primary btn-sm">Wykonaj</button>
@@ -513,7 +627,6 @@
   </main>
 </div>
 
-<script>window.API_BASE = '{{apiBase}}';</script>
 <script src="/js/i18n.js"></script>
 <script src="/js/admin.js"></script>
 </body>

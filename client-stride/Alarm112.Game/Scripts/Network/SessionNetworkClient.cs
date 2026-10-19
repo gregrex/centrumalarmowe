@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.SignalR.Client;
+using Alarm112.Contracts;
 using Microsoft.Extensions.Logging;
 using Stride.Core;
 using Stride.Engine;
 using System.Text.Json;
+using Alarm112.Game.Scripts.Telemetry;
 
 namespace Alarm112.Game.Scripts.Network;
 
@@ -16,24 +18,33 @@ namespace Alarm112.Game.Scripts.Network;
 public class SessionNetworkClient : AsyncScript
 {
     // ── Inspector ─────────────────────────────────────────────────────────────
-    [DataMember(10)] public string HubUrl = "http://localhost:5080/hubs/session";
+    [DataMember(10)] public string HubUrl = "https://api.centrumalarmowe.gbcom.pl/hubs/session";
     [DataMember(20)] public float ReconnectDelaySeconds = 3f;
     [DataMember(30)] public bool VerboseLogging = false;
+    [DataMember(40)] public string TelemetryUrl = "https://api.centrumalarmowe.gbcom.pl/api/telemetry/events";
+    [DataMember(50)] public string ClientBuildId = "client-dev";
+    [DataMember(60)] public bool TelemetryConsentGranted = false;
 
     // ── Public events (subscribed by other scripts) ───────────────────────────
     public event Action<SessionEnvelopeDto>? OnEnvelope;
     public event Action? OnConnected;
     public event Action? OnDisconnected;
+    public event Action<string>? OnSessionJoined;
+    public event Action<JsonElement>? OnActionAcknowledged;
+    public event Action<JsonElement>? OnActionRejected;
+    public event Action<string>? OnSessionError;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
     public string? CurrentSessionId { get; private set; }
 
     // ── Private ───────────────────────────────────────────────────────────────
     private HubConnection? _connection;
+    private ClientTelemetryClient? _telemetry;
     private readonly CancellationTokenSource _cts = new();
 
     public override async Task Execute()
     {
+        _telemetry = new ClientTelemetryClient(TelemetryUrl, ClientBuildId);
         await BuildConnection();
         await ConnectWithRetry(_cts.Token);
 
@@ -60,14 +71,30 @@ public class SessionNetworkClient : AsyncScript
 
         CurrentSessionId = sessionId;
         await _connection.InvokeAsync("JoinSession", sessionId, _cts.Token);
+        _ = TrackAsync("client.session.joined", actionContext: "join");
         Log.Info($"Joined session {sessionId}");
+    }
+
+    public async Task ClaimRoleAsync(string sessionId, string role)
+    {
+        if (_connection == null || !IsConnected)
+            throw new InvalidOperationException("Not connected to hub.");
+        await _connection.InvokeAsync("ClaimRole", sessionId, role, _cts.Token);
     }
 
     public async Task SendActionAsync(SessionActionDto action)
     {
         if (!IsConnected) return;
         await _connection!.InvokeAsync("PlayerAction", action, _cts.Token);
+        _ = TrackAsync("client.action.sent", action.Role, "session", action.ActionType);
     }
+
+    /// <summary>Called by the platform consent flow after UMP/CMP has resolved.</summary>
+    public void SetTelemetryConsent(bool granted) => TelemetryConsentGranted = granted;
+
+    private Task TrackAsync(string eventName, string? role = null, string? screen = null, string? actionContext = null)
+        => _telemetry?.TrackAsync(eventName, TelemetryConsentGranted, sessionId: CurrentSessionId,
+            role: role, screen: screen, actionContext: actionContext) ?? Task.CompletedTask;
 
     // ── Setup ─────────────────────────────────────────────────────────────────
 
@@ -88,6 +115,20 @@ public class SessionNetworkClient : AsyncScript
 
         _connection.On("session.heartbeat.ack", () =>
         { /* keep alive — no UI update needed */ });
+
+        _connection.On<string>("session.joined", sessionId =>
+            Script.Scheduler.Add(() => { OnSessionJoined?.Invoke(sessionId); return Task.CompletedTask; }));
+        _connection.On<JsonElement>("session.action.ack", payload =>
+            Script.Scheduler.Add(() => { OnActionAcknowledged?.Invoke(payload); return Task.CompletedTask; }));
+        _connection.On<JsonElement>("session.action.rejected", payload =>
+            Script.Scheduler.Add(() => { OnActionRejected?.Invoke(payload); return Task.CompletedTask; }));
+        _connection.On<JsonElement>("session.error", payload =>
+            Script.Scheduler.Add(() =>
+            {
+                var message = payload.TryGetProperty("message", out var value) ? value.GetString() : null;
+                OnSessionError?.Invoke(message ?? "Błąd połączenia z sesją.");
+                return Task.CompletedTask;
+            }));
 
         _connection.Closed += _ => { OnDisconnected?.Invoke(); return Task.CompletedTask; };
         _connection.Reconnected += _ => { OnConnected?.Invoke(); return Task.CompletedTask; };
@@ -117,20 +158,15 @@ public class SessionNetworkClient : AsyncScript
     public override void Cancel()
     {
         _cts.Cancel();
+        _telemetry?.Dispose();
         _connection?.DisposeAsync().AsTask().Wait(500);
         base.Cancel();
     }
 }
 
-// ── Minimal DTOs mirroring Alarm112.Contracts ─────────────────────────────────
-// These must be kept in sync with the backend Alarm112.Contracts project.
-
-public record SessionEnvelopeDto(string EventType, JsonElement Payload, DateTimeOffset Timestamp);
-
-public record SessionActionDto(
-    string SessionId,
-    string PlayerId,
-    string RoleType,
-    string ActionType,
-    string ActionId,          // idempotency key (GUID)
-    JsonElement? Data = null);
+// Transport view of RealtimeEnvelopeDto. Payload is JsonElement because the
+// server intentionally carries role-specific anonymous payloads.
+public sealed record SessionEnvelopeDto(
+    string MessageType,
+    JsonElement Payload,
+    DateTimeOffset IssuedAtUtc);

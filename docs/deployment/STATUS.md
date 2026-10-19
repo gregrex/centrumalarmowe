@@ -4,10 +4,31 @@
 - Marketingowa nazwa produktu: 112: Centrum Alarmowe
 - Slug techniczny: centrum-alarmowe
 - Wybrany serwer: SERVER_2 — `gbcom2` / `51.38.129.135`
-- Aktualna faza: L — testy końcowe i przekazanie
-- Stan: DONE
-- Ostatnia wykonana czynność: po propagacji DNS wydano certyfikat TLS i aktywowano produkcyjny host API.
-- Wynik: web i API działają pod produkcyjnymi domenami HTTPS.
-- Następna czynność: przed osobnym wdrożeniem monetyzacji skonfigurować produkcyjne Google CMP/UMP, SSV i uzyskać wymagane decyzje prawne.
-- Blokery zewnętrzne: nie blokują obecnego wdrożenia web/API; reklamy pozostają wyłączone fail-closed do konfiguracji CMP/UMP/SSV i decyzji prawnych.
-- Data UTC: 2026-08-03
+- Aktualna faza: N — publikacja i smoke test aktualnej wersji
+- Stan: DEPLOYED_CURRENT_BUILD_SMOKE_TESTED
+- Ostatni odczytowy preflight: na `gbcom2` działają kontenery `centrum-alarmowe-api` oraz
+  `centrum-alarmowe-web` z `/opt/apps/centrum-alarmowe`; oba są zdrowe i podłączone do
+  `gbcom_proxy`.
+- Bieżąca paczka została dostarczona po checksumie SHA-256, a przed każdą podmianą wykonano
+  backup źródeł, `.env` i dump bazy w `/home/ubuntu/backups/centrum-alarmowe-*`.
+- Kontenery `centrum-alarmowe-api/web/db` są zdrowe. Publiczne `/`, `/app`, `/game/`, strony
+  prawne, `robots.txt` i `sitemap.xml` zwracają HTTP 200.
+- Produkcyjny przepływ gry został sprawdzony: sesja demo, snapshot (`2` incydenty, `3` jednostki)
+  i dispatch zakończyły się `accepted=true`, `resultCode=ok`.
+- Chroniony `/api/admin/ads/readiness` jest wdrożony; anonimowy dostęp zwraca `401`, a panel
+  administracyjny pokazuje stan konfiguracji reklam/CMP/SSV bez ujawniania sekretów.
+- Publiczny callback `/api/admob/ssv/reward` jest wdrożony i bez podpisu odrzuca żądanie `400`;
+  produkcyjne flagi reklam pozostają wyłączone.
+- Ścieżki `/api/rewarded-ads/*` są publicznie dostępne dla anonimowego klienta wyłącznie jako
+  fail-closed bramka; grant wymaga poprawnego SSV i konfiguracji produkcyjnej.
+- Katalog na VPS nadal nie jest repozytorium Git; kolejne aktualizacje wykonuje się przez
+  `deploy/ovh/deploy-update.sh` z checksumowaną paczką i backupem.
+- Ostatnia aktualizacja przeszła przez nowy skrypt pakietowy; backupy obejmują źródła, `.env`,
+  dump bazy i fragment Caddy.
+- Ostatnia paczka v28: `centrumalarmowe-android-ads-20260831095936.tar.gz` (SHA-256:
+  `226A4BDB52DCFA5DA377719144FA428EBC2B773D7AC2E26DF62D4D275C95E810`); backup wdrożeniowy:
+  `/home/ubuntu/backups/centrum-alarmowe/20260831T095948Z`.
+- Paczka nie zawiera `.env`; skrypt aktualizacji odrzuca paczki z sekretnym plikiem, który
+  pozostaje wyłącznie na VPS.
+- Pozostaje osobna kontrola gotowości prawnej, CMP/SSV, reklam i urządzeń mobilnych.
+- Data ostatniego wdrożenia i kontroli UTC: 2026-08-31 09:59

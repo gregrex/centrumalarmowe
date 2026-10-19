@@ -7,8 +7,15 @@ namespace Alarm112.Windows;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        if (!args.Any(arg => string.Equals(arg, "--fallback", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var strideGame = new StrideLocalGame();
+            strideGame.Run();
+            return;
+        }
+
         ApplicationConfiguration.Initialize();
         Application.Run(new AlarmDemoForm());
     }

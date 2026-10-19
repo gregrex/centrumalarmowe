@@ -4,13 +4,13 @@ set -euo pipefail
 APP_DIR="/opt/apps/centrum-alarmowe"
 INFRA_CADDY_SITES="/opt/infra/caddy/sites"
 CADDY_FRAGMENT="$INFRA_CADDY_SITES/centrum-alarmowe.caddy"
-BACKUP_DIR="$APP_DIR/backups/pre-caddy-$(date -u +%Y%m%dT%H%M%SZ)"
+BACKUP_DIR="/home/ubuntu/backups/centrum-alarmowe/pre-caddy-$(date -u +%Y%m%dT%H%M%SZ)"
 
 echo "=== FIRST DEPLOYMENT: 112 CENTRUM ALARMOWE ==="
 
 mkdir -p "$APP_DIR"
 cd "$APP_DIR"
-"$APP_DIR/deploy/ovh/server-preflight.sh"
+bash "$APP_DIR/deploy/ovh/server-preflight.sh"
 
 if [ ! -f .env ]; then
   echo "Generating secrets for initial deployment..."
@@ -52,6 +52,6 @@ if ! docker exec shared-caddy caddy validate --config /etc/caddy/Caddyfile; then
 fi
 
 echo "Reloading shared Caddy..."
-docker exec shared_caddy caddy reload --config /etc/caddy/Caddyfile
+docker exec shared-caddy caddy reload --config /etc/caddy/Caddyfile
 
 echo "=== DEPLOYMENT COMPLETED SUCCESSFULLY ==="

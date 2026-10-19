@@ -1,0 +1,41 @@
+name: centrumalarmowe-docker-dev
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /workspace/project
+    user: "0:0"
+    environment:
+      HOME: /home/developer
+      NUGET_PACKAGES: /home/developer/.nuget/packages
+      DOTNET_CLI_HOME: /home/developer
+    volumes:
+      - ..:/workspace/project
+      - centrumalarmowe_nuget:/home/developer/.nuget/packages
+      - centrumalarmowe_node_modules:/workspace/project/node_modules
+      - centrumalarmowe_cache:/home/developer/.cache
+      - centrumalarmowe_home:/home/developer/.local
+    stdin_open: true
+    tty: true
+    init: true
+    command: ["bash", "-lc", "sudo chown -R developer:developer /workspace/project; exec bash"]
+    networks: [centrumalarmowe_dev]
+networks:
+  centrumalarmowe_dev:
+    name: centrumalarmowe-docker-dev
+    ipam:
+      config:
+        - subnet: 10.240.12.0/24
+volumes:
+  centrumalarmowe_nuget:
+  centrumalarmowe_node_modules:
+  centrumalarmowe_cache:
+  centrumalarmowe_home:
+
+
+
+
+
+
+

@@ -23,8 +23,11 @@ services:
       - ContentBundles__DataRoot=/app/data
       - Security__Jwt__SigningKey=${JWT_SIGNING_KEY}
       - Security__RequireAuth=${REQUIRE_AUTH:-true}
+      - Security__AllowAnonymousDemoSessions=${ALLOW_ANONYMOUS_DEMO_SESSIONS:-false}
       - Cors__AllowedOrigins=https://${DOMAIN}
-      - AllowedHosts=${DOMAIN};localhost
+      - AllowedHosts=${DOMAIN};alarm112_api;alarm112_api:8080;localhost;127.0.0.1
+      - RELAY_BASE_URL=${RELAY_BASE_URL:-https://serwerai1.gbcom.pl}
+      - RELAY_API_KEY=${RELAY_API_KEY:-}
     ports:
       - "${API_PORT:-7580}:8080"
     networks:
@@ -63,6 +66,14 @@ services:
       - ApiAuth__Jwt__SigningKey=${JWT_SIGNING_KEY}
       - ApiAuth__Jwt__Issuer=Alarm112.Api
       - ApiAuth__Jwt__Audience=Alarm112.Client
+      - Mail__Enabled=${MAIL_ENABLED:-false}
+      - Mail__Host=${MAIL_HOST:-}
+      - Mail__Port=${MAIL_PORT:-465}
+      - Mail__UseSsl=${MAIL_USE_SSL:-true}
+      - Mail__Username=${MAIL_USERNAME:-}
+      - Mail__Password=${MAIL_PASSWORD:-}
+      - Mail__From=${MAIL_FROM:-}
+      - Mail__ContactRecipient=${MAIL_CONTACT_RECIPIENT:-}
     ports:
       - "${ADMIN_PORT:-7581}:8080"
     networks:

@@ -43,7 +43,8 @@ inne     → pierwsza dostępna jednostka
 - `≥2 critical` jednocześnie → sygnał `multi_critical`
 - incydent `escalated` → sygnał `escalation_ack`
 - brak wolnych jednostek + pending → sygnał `resource_exhausted`
-- Akcja `coordinate` **nie jest obsługiwana przez SessionService** — jest logowana w `IBotActionLog` i może być obsługiwana przez CoordinationService (przyszłe rozszerzenie)
+- Akcja `coordinate` przechodzi przez `SessionService` i wymaga payloadu z polem `signal`;
+  zapisuje alert koordynacyjny bez sztucznej zmiany statusu incydentu
 
 ### CrisisOfficer Bot (CrisisBot)
 Próg aktywacji procedur (zależny od profilu bota):
@@ -59,6 +60,8 @@ medical → mass_casualty_protocol
 rescue  → search_rescue_protocol
 inne    → general_crisis_protocol
 ```
+- Akcja `crisis_activate` przechodzi przez `SessionService` i wymaga `procedureType`;
+  eskaluje nierozwiązane incydenty krytyczne oraz zapisuje alert procedury.
 Dodatkowy trigger: `≥3` ról obsadzonych botami → `high_bot_backfill_alert`
 
 ---
@@ -91,6 +94,8 @@ Każda akcja bota jest zapisywana przez `IBotActionLog.AppendAsync`:
 - Ring-buffer: ostatnie **10** wpisów per sesja
 - Endpoint: `GET /api/v26/bot-activity/{sessionId}`
 - Format: `{ sessionId, role, actionType, reason, timestamp }`
+- wpis powstaje dopiero po zaakceptowaniu i wykonaniu akcji przez `SessionService`;
+  odrzucone akcje nie są przedstawiane jako wykonane
 
 ---
 

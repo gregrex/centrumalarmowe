@@ -23,8 +23,21 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore Alarm112.sln
 
+    - name: Audit NuGet vulnerabilities
+      run: |
+        dotnet list Alarm112.sln package --vulnerable --include-transitive --no-restore
+        dotnet list client-stride/Alarm112.Web/Alarm112.Web.csproj package --vulnerable --include-transitive --no-restore
+        dotnet list client-stride/Alarm112.Game/Alarm112.Game.csproj package --vulnerable --include-transitive
+
     - name: Build
-      run: dotnet build Alarm112.sln --no-restore -c Release
+      run: |
+        dotnet build client-stride/Alarm112.Web/Alarm112.Web.csproj --no-restore -c Release
+        dotnet build Alarm112.sln --no-restore -c Release
+
+    - name: Verify embedded Web client bundle (/game/)
+      run: |
+        test -f artifacts/bin/Alarm112.AdminWeb/Release/net10.0/wwwroot/game/index.html
+        test -f artifacts/bin/Alarm112.AdminWeb/Release/net10.0/wwwroot/game/_framework/dotnet.js
 
     - name: Run tests
       run: |
@@ -33,8 +46,10 @@ jobs:
           --collect:"XPlat Code Coverage" \
           --results-directory ./coverage
 
-    - name: Validate content bundles
-      run: pwsh tools/content-verify.ps1
+    - name: Validate content bundles and client contracts
+      run: |
+        pwsh tools/content-verify.ps1
+        pwsh tools/client-contract-check.ps1
       shell: pwsh
 
     - name: Upload test results

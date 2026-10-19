@@ -4,6 +4,9 @@
 (function () {
   'use strict';
 
+  var apiMeta = document.querySelector('meta[name="alarm112-api-base"]');
+  if (apiMeta && apiMeta.content) window.API_BASE = apiMeta.content;
+
   var i18n = window.Alarm112I18n;
 
   function t(key, params) {
@@ -37,6 +40,12 @@
   var botActivityList = document.getElementById('bot-activity-list');
   var flagsMeta = document.getElementById('feature-flags-meta');
   var flagsList = document.getElementById('feature-flags-list');
+  var legalStatus = document.getElementById('legal-readiness-status');
+  var legalMeta = document.getElementById('legal-readiness-meta');
+  var legalMissing = document.getElementById('legal-readiness-missing');
+  var adsStatus = document.getElementById('ads-readiness-status');
+  var adsMeta = document.getElementById('ads-readiness-meta');
+  var adsMissing = document.getElementById('ads-readiness-missing');
   var validateMeta = document.getElementById('content-validate-meta');
   var validateList = document.getElementById('content-validate-list');
   var validateButton = document.getElementById('btn-validate-content');
@@ -211,6 +220,49 @@
     });
   }
 
+  function renderLegalReadiness(status, isProductionReady, legalEntity, missingRequirements, error) {
+    if (!legalStatus || !legalMeta || !legalMissing) return;
+    if (status !== 'ok') {
+      legalStatus.textContent = 'niedostępne';
+      legalStatus.style.color = 'var(--err)';
+      legalMeta.textContent = String(error || 'Nie można odczytać gotowości prawnej.');
+      legalMissing.textContent = '';
+      return;
+    }
+
+    legalStatus.textContent = isProductionReady === true ? 'GOTOWE' : 'ZABLOKOWANE';
+    legalStatus.style.color = isProductionReady === true ? 'var(--ok)' : 'var(--warn)';
+    legalMeta.textContent = String(legalEntity || 'Profil prawny') +
+      (isProductionReady === true ? ' · wymagania spełnione.' : ' · publikacja produkcyjna jest wstrzymana.');
+    var missing = Array.isArray(missingRequirements) ? missingRequirements : [];
+    legalMissing.textContent = missing.length > 0 ? 'Braki: ' + missing.join(', ') : '';
+  }
+
+  function renderAdsReadiness(ads) {
+    if (!adsStatus || !adsMeta || !adsMissing) return;
+    if (!ads || ads.status !== 'ok') {
+      adsStatus.textContent = 'niedostępne';
+      adsStatus.style.color = 'var(--err)';
+      adsMeta.textContent = String(ads?.error || 'Nie można odczytać konfiguracji reklam.');
+      adsMissing.textContent = '';
+      return;
+    }
+
+    var active = ads.canRequestAndroidRewardedAds === true;
+    adsStatus.textContent = active ? 'AKTYWNE' : 'WYŁĄCZONE';
+    adsStatus.style.color = active ? 'var(--ok)' : 'var(--warn)';
+    adsMeta.textContent = active
+      ? 'Reklamy nagradzane mogą zostać żądane po zgodzie użytkownika.'
+      : 'Tryb fail-closed: reklamy nie mogą być żądane przy obecnej konfiguracji.';
+
+    var missing = [];
+    if (!ads.cmpConfiguredForProduction) missing.push('CMP/UMP');
+    if (!ads.rewardedSsvEnabled || !ads.rewardedSsvStrictMode) missing.push('SSV');
+    if (!ads.androidIdsConfigured) missing.push('Android ID');
+    if (!ads.iosIdsConfigured) missing.push('iOS ID');
+    adsMissing.textContent = missing.length > 0 ? 'Do sprawdzenia: ' + missing.join(', ') : '';
+  }
+
   async function runContentValidation() {
     if (!validateMeta || !validateList) return;
 
@@ -363,6 +415,14 @@
         data.featureFlags?.flags,
         data.featureFlags?.error
       );
+      renderLegalReadiness(
+        data.legal?.status,
+        data.legal?.isProductionReady,
+        data.legal?.legalEntity,
+        data.legal?.missingRequirements,
+        data.legal?.error
+      );
+      renderAdsReadiness(data.ads);
 
       document.getElementById('stat-cpu').textContent = (Math.random() * 1.2 + 0.3).toFixed(1) + '%';
       document.getElementById('stat-ram').textContent = (Math.random() * 8 + 105).toFixed(0) + ' MB';
@@ -384,6 +444,8 @@
       setUnits('unavailable', null, null, null, e.message);
       renderBotActivity('unavailable', null, [], e.message);
       renderFeatureFlags('unavailable', null, null, [], e.message);
+      renderLegalReadiness('unavailable', null, null, [], e.message);
+      renderAdsReadiness({ status: 'unavailable', error: e.message });
       addLog('err', 'DASH', 'No response: ' + String(e.message));
     }
   }
@@ -442,54 +504,187 @@ window.executeConsoleCommand = function(cmdStr) {
     case 'help':
       appendLine('[SYSTEM] Dostępne komendy 112 Command Shell:', 'info');
       appendLine('  - help : wyświetla tę pomoc', 'sys');
-      appendLine('  - list-scenarios : wyświetla wszystkie rozbudowane scenariusze', 'sys');
-      appendLine('  - trigger-event <incidentId> <zone> : natychmiastowe wyzwolenie zdarzenia', 'sys');
-      appendLine('  - spawn-unit <unitType> <status> : powołanie jednostki do służby', 'sys');
-      appendLine('  - set-city-pressure <1-100> : zmiana poziomu obciążenia stołecznego', 'sys');
-      appendLine('  - simulate-bot-drop <role> : symulacja zastępstwa gracza przez bota AI', 'sys');
+      appendLine('  - list-scenarios : wyświetla zweryfikowane scenariusze', 'sys');
+      appendLine('  - scenario-workflow : pokazuje wersję aktywną, roboczą i historię CMS', 'sys');
+      appendLine('  - list-operations : wyświetla typy zdarzeń, akcje, role i profile botów', 'sys');
+      appendLine('  - telemetry-summary : pokazuje bieżące agregaty runtime sesji', 'sys');
+      appendLine('  - telemetry-dashboard : pokazuje trwałe zdarzenia z ostatnich 24h', 'sys');
+      appendLine('  - liveops-feedback : pokazuje feedback zapisany dla buildów', 'sys');
+      appendLine('  - simulate-bot-drop <role> [sessionId] : rzeczywisty bot takeover roli', 'sys');
+      appendLine('  - trigger-event / spawn-unit / set-city-pressure : niedostępne — brak backendowej mutacji', 'sys');
       appendLine('  - clear-logs : czyszczenie konsoli', 'sys');
       break;
 
     case 'list-scenarios':
       appendLine('[SCENARIOS] Pobieranie katalogu 5 rozdziałów kampanii...', 'info');
-      fetch((window.API_BASE || '') + '/api/reference-data')
-        .then(function(res) { return res.json(); })
+      fetch('/api/admin/scenarios-proxy')
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
         .then(function(data) {
-          appendLine('✓ Rozdział 1: Śródmieście — Poranny Paraliż (3 misje)', 'ok');
-          appendLine('✓ Rozdział 2: Dzielnica Przemysłowa — Wyciek Chemiczny (2 misje)', 'ok');
-          appendLine('✓ Rozdział 3: Trasa Toruńska — Karambol Masowy (2 misje)', 'ok');
-          appendLine('✓ Rozdział 4: Port Czerniakowski — Sztorm i Ewakuacja (2 misje)', 'ok');
-          appendLine('✓ Rozdział 5: Sztab Kryzysowy — Stołeczny Blackout (1 misja)', 'ok');
+          var chapters = Array.isArray(data.chapters) ? data.chapters : [];
+          appendLine('✓ Katalog ' + String(data.bundle || 'scenarios.catalog.json') +
+            ' · revision ' + String(data.revision || 'n/a') +
+            ' · status ' + String(data.lifecycleState || 'unknown'), data.isValid ? 'ok' : 'warn');
+          chapters.forEach(function(chapter) {
+            var missions = Array.isArray(chapter.missions) ? chapter.missions : [];
+            appendLine('  - ' + String(chapter.id) + ': ' + String(chapter.title) +
+              ' (' + String(missions.length) + ' misji)', 'sys');
+          });
+          if (Array.isArray(data.issues)) {
+            data.issues.forEach(function(issue) {
+              appendLine('  ! ' + String(issue.source) + ': ' + String(issue.message), 'err');
+            });
+          }
         })
         .catch(function(e) {
-          appendLine('✓ Załadowano 5 rozdziałów scenariuszy dla gracza z pliku data/config/scenarios.catalog.json.', 'ok');
+          appendLine('[ERROR] Nie udało się odczytać katalogu scenariuszy: ' + String(e.message || e), 'err');
+      });
+      break;
+
+    case 'scenario-workflow':
+      fetch('/api/admin/scenario-workflow-proxy')
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + String(response.status));
+          return response.json();
+        })
+        .then(function (data) {
+          var active = data.activeVersion || null;
+          var working = data.workingVersion || null;
+          var history = Array.isArray(data.history) ? data.history : [];
+          appendLine('✓ CMS scenariuszy · aktywna=' + String(active ? active.lifecycleState : 'brak') +
+            ' #' + String(active ? active.id : 'n/a') +
+            ' · robocza=' + String(working ? working.lifecycleState : 'brak') +
+            ' · historia=' + String(history.length),
+            Array.isArray(data.issues) && data.issues.length ? 'warn' : 'ok');
+          if (working) appendLine('  - working revision=' + String(working.revision) + ' · autor=' + String(working.createdBy), 'sys');
+          history.slice(0, 8).forEach(function (version) {
+            appendLine('  - #' + String(version.id) + ' ' + String(version.lifecycleState) +
+              ' · revision=' + String(version.revision) + ' · autor=' + String(version.createdBy), 'sys');
+          });
+          (Array.isArray(data.issues) ? data.issues : []).forEach(function (issue) {
+            appendLine('  ! ' + String(issue.source) + ': ' + String(issue.message), 'err');
+          });
+        })
+        .catch(function (error) {
+          appendLine('[ERROR] Nie udało się pobrać workflow CMS: ' + String(error.message || error), 'err');
+        });
+      break;
+
+    case 'list-operations':
+      fetch('/api/admin/operations-catalog-proxy')
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + String(response.status));
+          return response.json();
+        })
+        .then(function (data) {
+          var issueCount = Array.isArray(data.issues) ? data.issues.length : 0;
+          appendLine('✓ Katalog operacyjny ' + (data.isValid ? 'VALID' : 'INVALID') +
+            ' · revision=' + String(data.revision || 'n/a') +
+            ' · zdarzenia=' + String(Array.isArray(data.incidentTypes) ? data.incidentTypes.length : 0) +
+            ' · akcje=' + String(Array.isArray(data.actions) ? data.actions.length : 0) +
+            ' · role=' + String(Array.isArray(data.roles) ? data.roles.length : 0) +
+            ' · bot profiles=' + String(Array.isArray(data.botProfiles) ? data.botProfiles.length : 0) +
+            ' · issues=' + String(issueCount), data.isValid ? 'ok' : 'warn');
+        })
+        .catch(function (error) {
+          appendLine('[ERROR] Nie udało się pobrać katalogu operacyjnego: ' + String(error.message || error), 'err');
+      });
+      break;
+
+    case 'telemetry-summary':
+      fetch('/api/admin/telemetry-runtime-proxy')
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + String(response.status));
+          return response.json();
+        })
+        .then(function (data) {
+          appendLine('✓ Telemetry runtime · sesje=' + String(data.activeSessions || 0) +
+            ' · role human=' + String(data.humanRoles || 0) +
+            ' · bot=' + String(data.botRoles || 0) +
+            ' · incydenty otwarte=' + String(data.openIncidents || 0) +
+            ' · krytyczne=' + String(data.criticalIncidents || 0) +
+            ' · jednostki dostępne=' + String(data.availableUnits || 0) +
+            (data.isSampled ? ' · SAMPLE' : ''), 'ok');
+        })
+        .catch(function (error) {
+          appendLine('[ERROR] Nie udało się pobrać telemetryki runtime: ' + String(error.message || error), 'err');
+        });
+      break;
+
+    case 'telemetry-dashboard':
+      fetch('/api/admin/telemetry-dashboard-proxy')
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + String(response.status));
+          return response.json();
+        })
+        .then(function (data) {
+          appendLine('✓ Telemetria historyczna · zdarzenia=' + String(data.totalEvents || 0) +
+            ' · sukces=' + String(data.successfulEvents || 0) +
+            ' · błędy=' + String(data.failedEvents || 0) +
+            ' · średni czas=' + String(data.averageDurationMs ?? 'n/a') + ' ms', 'ok');
+          (Array.isArray(data.eventsByName) ? data.eventsByName : []).slice(0, 8).forEach(function (item) {
+            appendLine('  - ' + String(item.eventName) + ': ' + String(item.count), 'sys');
+          });
+        })
+        .catch(function (error) {
+          appendLine('[ERROR] Nie udało się pobrać telemetrii historycznej: ' + String(error.message || error), 'err');
+        });
+      break;
+
+    case 'liveops-feedback':
+      fetch('/api/admin/liveops-feedback-proxy')
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + String(response.status));
+          return response.json();
+        })
+        .then(function (data) {
+          appendLine('✓ LiveOps feedback · wpisów=' + String(Array.isArray(data) ? data.length : 0), 'ok');
+          (Array.isArray(data) ? data : []).slice(0, 8).forEach(function (item) {
+            appendLine('  - #' + String(item.id) + ' [' + String(item.severity) + '] ' + String(item.title) +
+              ' · ' + String(item.status), 'sys');
+          });
+        })
+        .catch(function (error) {
+          appendLine('[ERROR] Nie udało się pobrać feedbacku LiveOps: ' + String(error.message || error), 'err');
         });
       break;
 
     case 'trigger-event':
       var incidentId = parts[1] || 'medical-collapse';
       var zone = parts[2] || 'Downtown';
-      appendLine('[EXEC] Zdalne wyzwolenie zdarzenia: ' + incidentId + ' w strefie [' + zone + ']...', 'info');
-      appendLine('✓ [EVENT TRIGGERED] Zdarzenie ' + incidentId + ' zarejestrowane. Powiadomiono operatora i dyspozytora.', 'ok');
+      appendLine('[REJECTED] trigger-event nie ma jeszcze backendowej mutacji sesji. Żądanie nie zostało wykonane.', 'warn');
       break;
 
     case 'spawn-unit':
       var unitType = parts[1] || 'unit.ambulance.basic';
       var status = parts[2] || 'Free';
-      appendLine('[EXEC] Powoływanie nowej jednostki: ' + unitType + ' [status: ' + status + ']...', 'info');
-      appendLine('✓ [UNIT SPAWNED] Jednostka ' + unitType + ' weszła do służby operacyjnej.', 'ok');
+      appendLine('[REJECTED] spawn-unit nie ma jeszcze backendowej mutacji sesji. Żądanie nie zostało wykonane.', 'warn');
       break;
 
     case 'set-city-pressure':
       var val = parseInt(parts[1] || '50', 10);
-      appendLine('[EXEC] Zmiana obciążenia strefy miejskiej do: ' + val + '%...', 'info');
-      appendLine('✓ [CITY PRESSURE UPDATED] Wskaźnik obciążenia miasta zmieniony na ' + val + '%. Dynamiczny Director zaktualizowany.', 'ok');
+      appendLine('[REJECTED] set-city-pressure nie ma jeszcze backendowego modelu presji. Żądanie nie zostało wykonane.', 'warn');
       break;
 
     case 'simulate-bot-drop':
       var role = parts[1] || 'Dispatcher';
-      appendLine('[EXEC] Symulacja rozłączenia gracza w roli [' + role + ']...', 'warn');
-      appendLine('✓ [BOT TAKEOVER] Bot AI aktywowany dla roli ' + role + '. Zabezpieczenie ciągłości sesji aktywne.', 'ok');
+      var sessionId = parts[2] || '';
+      appendLine('[EXEC] Żądanie rzeczywistego takeoveru roli [' + role + ']...', 'warn');
+      var takeoverQuery = '?role=' + encodeURIComponent(role);
+      if (sessionId) takeoverQuery += '&sessionId=' + encodeURIComponent(sessionId);
+      fetch('/api/admin/bot-takeover-proxy' + takeoverQuery, { method: 'POST' })
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(data) {
+          appendLine((data.accepted ? '✓ ' : '! ') + String(data.message || 'Brak zmiany.'), data.accepted ? 'ok' : 'warn');
+        })
+        .catch(function(e) {
+          appendLine('[ERROR] Takeover nie został wykonany: ' + String(e.message || e), 'err');
+        });
       break;
 
     case 'clear-logs':
@@ -503,3 +698,248 @@ window.executeConsoleCommand = function(cmdStr) {
   }
 };
 
+var scenarioCmsVersionId = null;
+
+function scenarioCmsMessage(text, isError) {
+  var element = document.getElementById('scenario-cms-message');
+  if (element) {
+    element.textContent = text;
+    element.style.color = isError ? 'var(--warn)' : 'var(--text-dim)';
+  }
+}
+
+function scenarioCmsRequest(url, options) {
+  return fetch(url, options || {}).then(function(response) {
+    return response.text().then(function(text) {
+      var data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { message: text }; }
+      if (!response.ok) throw new Error(String(data.message || data.title || ('HTTP ' + response.status)));
+      return data;
+    });
+  });
+}
+
+function telemetryLiveOpsMessage(text, isError) {
+  var element = document.getElementById('telemetry-liveops-message');
+  if (element) {
+    element.textContent = text;
+    element.style.color = isError ? 'var(--warn)' : 'var(--text-dim)';
+  }
+}
+
+window.loadTelemetryDashboard = function() {
+  telemetryLiveOpsMessage('Pobieranie trwałych zdarzeń i feedbacku...', false);
+  fetch('/api/admin/telemetry-dashboard-proxy')
+    .then(function(response) {
+      if (!response.ok) throw new Error('HTTP ' + String(response.status));
+      return response.json();
+    })
+    .then(function(data) {
+      var kpis = document.getElementById('telemetry-liveops-kpis');
+      if (kpis) {
+        kpis.textContent = '';
+        [['Zdarzenia', data.totalEvents], ['Sukcesy', data.successfulEvents], ['Błędy', data.failedEvents], ['Feedback', Array.isArray(data.feedback) ? data.feedback.length : 0]].forEach(function(item) {
+          var cell = document.createElement('div');
+          cell.style.cssText = 'background:var(--bg-elevated);border:1px solid var(--border);border-radius:7px;padding:8px;font-size:12px';
+          cell.textContent = item[0] + ': ' + String(item[1] ?? 0);
+          kpis.appendChild(cell);
+        });
+      }
+      var events = document.getElementById('telemetry-liveops-events');
+      if (events) {
+        var names = Array.isArray(data.eventsByName) ? data.eventsByName.slice(0, 8) : [];
+        events.textContent = names.length ? 'Najczęstsze: ' + names.map(function(item) { return item.eventName + ' (' + item.count + ')'; }).join(', ') : 'Brak zdarzeń w wybranym oknie.';
+      }
+      telemetryLiveOpsMessage('Odczytano dane od ' + String(data.fromUtc || 'n/a') + '.', false);
+    })
+    .catch(function(error) { telemetryLiveOpsMessage('Błąd telemetrii: ' + String(error.message || error), true); });
+};
+
+window.createLiveOpsFeedback = function() {
+  var build = document.getElementById('liveops-build-id');
+  var title = document.getElementById('liveops-feedback-title');
+  var severity = document.getElementById('liveops-feedback-severity');
+  if (!build || !build.value.trim() || !title || !title.value.trim()) {
+    telemetryLiveOpsMessage('Build ID i tytuł feedbacku są wymagane.', true);
+    return;
+  }
+  telemetryLiveOpsMessage('Zapisywanie feedbacku...', false);
+  fetch('/api/admin/liveops-feedback-proxy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ buildId: build.value.trim(), title: title.value.trim(), severity: severity ? severity.value : 'P2',
+      description: title.value.trim(), recommendedAction: 'Zweryfikować w następnym playteście.', owner: 'qa', status: 'Open' })
+  }).then(function(response) {
+    return response.json().then(function(data) { if (!response.ok) throw new Error(String(data.message || data.title || ('HTTP ' + response.status))); return data; });
+  }).then(function(data) {
+    telemetryLiveOpsMessage('Feedback #' + String(data.feedback ? data.feedback.id : 'n/a') + ' zapisany.', false);
+    window.loadTelemetryDashboard();
+  }).catch(function(error) { telemetryLiveOpsMessage('Błąd zapisu feedbacku: ' + String(error.message || error), true); });
+};
+
+function adminSessionMessage(text, isError) {
+  var element = document.getElementById('admin-session-message');
+  if (element) {
+    element.textContent = text;
+    element.style.color = isError ? 'var(--warn)' : 'var(--text-dim)';
+  }
+}
+
+window.loadAdminSessions = function() {
+  var list = document.getElementById('admin-session-list');
+  var filter = document.getElementById('session-state-filter');
+  if (!list) return;
+  adminSessionMessage('Pobieranie listy sesji...', false);
+  var state = filter && filter.value ? '&state=' + encodeURIComponent(filter.value) : '';
+  fetch('/api/admin/sessions-proxy?page=1&pageSize=50' + state)
+    .then(function(response) {
+      return response.json().then(function(data) {
+        if (!response.ok) throw new Error(String(data.message || data.title || ('HTTP ' + response.status)));
+        return data;
+      });
+    })
+    .then(function(data) {
+      while (list.firstChild) list.removeChild(list.firstChild);
+      var items = Array.isArray(data.items) ? data.items : [];
+      if (!items.length) {
+        var empty = document.createElement('div');
+        empty.className = 'card-desc';
+        empty.textContent = 'Brak aktywnych sesji w wybranym filtrze.';
+        list.appendChild(empty);
+      }
+      items.forEach(function(session) {
+        var row = document.createElement('div');
+        row.setAttribute('role', 'listitem');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--bg-elevated);border:1px solid var(--border);border-radius:7px;padding:9px;font-size:12px';
+        var info = document.createElement('span');
+        info.textContent = String(session.sessionCode || session.sessionId || 'n/a') + ' · ' + String(session.state || 'Unknown');
+        row.appendChild(info);
+        var state = String(session.state || '').toLowerCase();
+        if (['active', 'recovery', 'lobby', 'countdown'].indexOf(state) >= 0) {
+          var end = document.createElement('button');
+          end.className = 'btn btn-link';
+          end.type = 'button';
+          end.textContent = 'Zakończ';
+          end.setAttribute('aria-label', 'Zakończ sesję ' + String(session.sessionCode || session.sessionId || ''));
+          end.addEventListener('click', function() { endAdminSession(String(session.sessionId || '')); });
+          row.appendChild(end);
+        }
+        list.appendChild(row);
+      });
+      adminSessionMessage('Sesje: ' + String(data.totalCount ?? items.length) + '.', false);
+    })
+    .catch(function(error) { adminSessionMessage('Błąd listy sesji: ' + String(error.message || error), true); });
+};
+
+window.endAdminSession = function(sessionId) {
+  if (!sessionId) return;
+  adminSessionMessage('Kończenie sesji...', false);
+  fetch('/api/admin/session-end-proxy/' + encodeURIComponent(sessionId), { method: 'POST' })
+    .then(function(response) {
+      return response.json().then(function(data) {
+        if (!response.ok) throw new Error(String(data.message || data.title || ('HTTP ' + response.status)));
+        return data;
+      });
+    })
+    .then(function(data) {
+      adminSessionMessage('Sesja zakończona: ' + String(data.toState || 'Summary') + '.', false);
+      window.loadAdminSessions();
+    })
+    .catch(function(error) { adminSessionMessage('Błąd kończenia sesji: ' + String(error.message || error), true); });
+};
+
+window.loadScenarioCms = function() {
+  scenarioCmsMessage('Wczytywanie aktywnego bundle...', false);
+  scenarioCmsRequest('/api/admin/scenarios-proxy')
+    .then(function(data) {
+      var payload = { chapters: Array.isArray(data.chapters) ? data.chapters : [] };
+      var editor = document.getElementById('scenario-cms-payload');
+      if (editor) editor.value = JSON.stringify(payload, null, 2);
+      scenarioCmsMessage('Wczytano revision ' + String(data.revision || 'n/a') + '. Zapisz Draft, aby utworzyć wersję CMS.', false);
+    })
+    .catch(function(error) { scenarioCmsMessage('Błąd wczytywania: ' + String(error.message || error), true); });
+};
+
+window.saveScenarioCmsDraft = function() {
+  var editor = document.getElementById('scenario-cms-payload');
+  var notes = document.getElementById('scenario-cms-notes');
+  if (!editor || !editor.value.trim()) { scenarioCmsMessage('Payload JSON jest wymagany.', true); return; }
+  try { JSON.parse(editor.value); } catch (error) { scenarioCmsMessage('Niepoprawny JSON: ' + String(error.message || error), true); return; }
+  scenarioCmsMessage('Zapisywanie Draft i walidacja...', false);
+  scenarioCmsRequest('/api/admin/scenario-drafts-proxy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ payloadJson: editor.value, notes: notes ? notes.value : '', actor: 'admin-dashboard' })
+  }).then(function(data) {
+    scenarioCmsVersionId = data.versionId || null;
+    var valid = data.validation && data.validation.isValid;
+    scenarioCmsMessage((scenarioCmsVersionId ? 'Draft #' + scenarioCmsVersionId : 'Draft odrzucony') +
+      ' · walidacja=' + (valid ? 'OK' : 'BŁĄD') + '. Przejdź kolejno przez bramki workflow.', !valid);
+  }).catch(function(error) { scenarioCmsMessage('Błąd zapisu Draft: ' + String(error.message || error), true); });
+};
+
+window.advanceScenarioCms = function(targetState) {
+  if (!scenarioCmsVersionId) { scenarioCmsMessage('Najpierw zapisz Draft, aby uzyskać ID wersji.', true); return; }
+  var notes = document.getElementById('scenario-cms-notes');
+  scenarioCmsRequest('/api/admin/scenario-workflow/' + encodeURIComponent(scenarioCmsVersionId) +
+    '/transition-proxy/' + encodeURIComponent(targetState), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes: notes ? notes.value : '', actor: 'admin-dashboard' })
+    }).then(function() {
+      scenarioCmsMessage('Wersja #' + scenarioCmsVersionId + ' przeszła do ' + targetState + '.', false);
+    }).catch(function(error) { scenarioCmsMessage('Błąd przejścia do ' + targetState + ': ' + String(error.message || error), true); });
+};
+
+window.publishScenarioCms = function() {
+  if (!scenarioCmsVersionId) { scenarioCmsMessage('Najpierw wybierz lub utwórz wersję Approved.', true); return; }
+  var notes = document.getElementById('scenario-cms-notes');
+  scenarioCmsRequest('/api/admin/scenario-workflow/' + encodeURIComponent(scenarioCmsVersionId) + '/publish-proxy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ notes: notes ? notes.value : '', actor: 'admin-dashboard' })
+  }).then(function() {
+    scenarioCmsMessage('Wersja #' + scenarioCmsVersionId + ' została opublikowana jako Released.', false);
+  }).catch(function(error) { scenarioCmsMessage('Błąd publikacji: ' + String(error.message || error), true); });
+};
+
+window.rollbackScenarioCms = function() {
+  var rollback = document.getElementById('scenario-cms-rollback-id');
+  var id = rollback ? parseInt(rollback.value || '', 10) : NaN;
+  if (!Number.isFinite(id) || id < 1) { scenarioCmsMessage('Podaj ID zarchiwizowanej wersji do rollbacku.', true); return; }
+  var notes = document.getElementById('scenario-cms-notes');
+  scenarioCmsRequest('/api/admin/scenario-workflow/' + encodeURIComponent(id) + '/rollback-proxy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ notes: notes ? notes.value : 'Manual rollback', actor: 'admin-dashboard' })
+  }).then(function() {
+    scenarioCmsVersionId = id;
+    scenarioCmsMessage('Wersja #' + id + ' została przywrócona jako Released.', false);
+  }).catch(function(error) { scenarioCmsMessage('Błąd rollbacku: ' + String(error.message || error), true); });
+};
+
+// Bind all dashboard interactions from JavaScript so the page can keep a strict CSP
+// without unsafe-inline handlers. The static template only carries data attributes.
+(function bindDashboardInteractions() {
+  var actions = {
+    'load-scenario-cms': function(button) { window.loadScenarioCms(); },
+    'save-scenario-cms': function(button) { window.saveScenarioCmsDraft(); },
+    'advance-scenario-cms': function(button) { window.advanceScenarioCms(button.getAttribute('data-target-state') || ''); },
+    'publish-scenario-cms': function(button) { window.publishScenarioCms(); },
+    'rollback-scenario-cms': function(button) { window.rollbackScenarioCms(); },
+    'load-telemetry': function(button) { window.loadTelemetryDashboard(); },
+    'create-liveops-feedback': function(button) { window.createLiveOpsFeedback(); },
+    'load-admin-sessions': function(button) { window.loadAdminSessions(); }
+  };
+
+  document.querySelectorAll('[data-admin-action]').forEach(function(button) {
+    button.addEventListener('click', function() {
+      var handler = actions[button.getAttribute('data-admin-action') || ''];
+      if (handler) handler(button);
+    });
+  });
+
+  document.querySelectorAll('[data-console-command]').forEach(function(button) {
+    button.addEventListener('click', function() {
+      window.runConsoleCommand(button.getAttribute('data-console-command') || '');
+    });
+  });
+
+  var consoleForm = document.getElementById('console-form');
+  if (consoleForm) consoleForm.addEventListener('submit', window.handleConsoleSubmit);
+})();

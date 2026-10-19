@@ -7,14 +7,25 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       - ASPNETCORE_URLS=http://+:8080
+      - AllowedHosts=api;api:8080;localhost;127.0.0.1
       - ConnectionStrings__Main=Host=db;Port=5432;Database=${POSTGRES_DB:-alarm112};Username=${POSTGRES_USER:-alarm112app};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       - Redis__Url=redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
       - Security__Jwt__Issuer=${JWT_ISSUER:-Alarm112.Api}
       - Security__Jwt__Audience=${JWT_AUDIENCE:-Alarm112.Client}
       - DataProtection__KeysPath=${DATA_PROTECTION_KEYS_PATH:-/tmp/alarm112-data-protection}
+      - Mail__Enabled=${MAIL_ENABLED:-false}
+      - Mail__Host=${MAIL_HOST:-}
+      - Mail__Port=${MAIL_PORT:-465}
+      - Mail__UseSsl=${MAIL_USE_SSL:-true}
+      - Mail__Username=${MAIL_USERNAME:-}
+      - Mail__Password=${MAIL_PASSWORD:-}
+      - Mail__From=${MAIL_FROM:-}
+      - Mail__ContactRecipient=${MAIL_CONTACT_RECIPIENT:-}
       - ContentBundles__DataRoot=/app/data
       - Security__Jwt__SigningKey=${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required}
       - Security__RequireAuth=${REQUIRE_AUTH:-false}
+      - RELAY_BASE_URL=${RELAY_BASE_URL:-https://serwerai1.gbcom.pl}
+      - RELAY_API_KEY=${RELAY_API_KEY:-}
     ports:
       - "${API_PORT:-5080}:8080"
     depends_on:

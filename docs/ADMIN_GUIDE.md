@@ -22,15 +22,45 @@ System bazuje na plikach JSON znajdujących się w folderze `data/`.
 1. **Walidacja:** Użyj przycisku "Waliduj" w panelu, aby sprawdzić, czy wszystkie pliki są zgodne ze schematem.
 2. **Aktualizacja:** Po zmianie plików JSON nie jest wymagany restart API (system używa output cache, który wygasa po max 5 minutach).
 3. **Reference Data:** Podgląd surowych danych przesyłanych do klientów mobilnych.
+4. **CMS scenariuszy:** karta „CMS scenariuszy” pozwala wczytać aktywny JSON, zapisać Draft,
+   przeprowadzić wersję przez `Validation`, `Playtest`, `Approved`, opublikować ją jako
+   `Released` albo wykonać rollback po ID wersji archiwalnej. Backend odrzuca niepoprawny
+   JSON na bramkach i zapisuje historię wersji oraz audyt w PostgreSQL.
+   Podgląd katalogu pozostaje dostępny przez `GET /api/admin/scenarios-proxy`, a stan workflow
+   przez `GET /api/admin/scenario-workflow-proxy`.
+5. **Katalog operacyjny:** `GET /api/admin/operations-catalog-proxy` pokazuje zweryfikowane
+   typy zdarzeń, akcje, role i profile botów. Edycja polityk i publikacja bundle pozostają poza zakresem.
+6. **Telemetry runtime:** `GET /api/admin/telemetry-runtime-proxy` pokazuje bieżące agregaty
+   snapshotów sesji. Dane są ograniczone do próby maksymalnie 200 sesji; nie jest to historyczne BI.
+7. **Telemetria historyczna:** karta „Telemetria i LiveOps” oraz
+   `GET /api/admin/telemetry-dashboard-proxy` pokazują trwałe zdarzenia z ostatnich 24 godzin,
+   agregaty sukcesów/błędów, ekrany i ostatnie wpisy. Zdarzenia bez zgody użytkownika są odrzucane.
+8. **Feedback LiveOps:** w tej samej karcie można zapisać wpis dla builda. API
+   `GET/POST /api/admin/liveops-feedback-proxy` oraz `PUT /api/admin/liveops-feedback-proxy/{id}`
+   obsługuje kolejkę z priorytetem `P0–P3`, właścicielem, rekomendacją i statusem review.
 
-## 5. Monitoring i Logi
+Operacje CMS proxy wymagają Basic Auth i przekazują token serwerowy do API. Nie edytują pliku
+źródłowego w `data/`; publikowana wersja jest przechowywana jako bundle w bazie.
+
+## 5. Operacje sesji i botów
+
+Proxy `GET /api/admin/sessions-proxy?page=1&pageSize=50&state=Active` pokazuje stronicowaną
+listę aktywnych sesji i pozwala filtrować ją po stanie. Proxy
+`POST /api/admin/session-end-proxy/{sessionId}` kończy sesję przejściem do `Summary` oraz
+wysyła zmianę stanu do klientów SignalR.
+
+Proxy `POST /api/admin/bot-takeover-proxy?role=Dispatcher&sessionId=<id>` przekazuje wybraną
+rolę botowi przez backend, przełącza sesję do `Recovery` i zapisuje zdarzenie w aktywności bota.
+Wszystkie operacje wymagają Basic Auth.
+
+## 6. Monitoring i Logi
 Panel zawiera wbudowany **Live Feed**, który rejestruje:
 - Próby połączeń do API.
 - Błędy autoryzacji.
 - Wyniki automatycznych kontroli zdrowia (Health Checks).
 - Zdarzenia systemowe bota (BotDirector).
 
-## 6. Procedury Awaryjne
+## 7. Procedury Awaryjne
 
 ### 6.1 Restart Systemu
 W przypadku krytycznych błędów bazy danych lub braku spójności:
@@ -47,5 +77,5 @@ Jeśli automatyczne migracje nie zostały wykonane:
 ### 6.3 Czyszczenie Cache
 API używa mechanizmu `OutputCache`. Aby wymusić odświeżenie danych bez restartu, należy poczekać 5 minut lub zrestartować usługę API.
 
-## 7. Specyfikacja Zmiennych Środowiskowych
+## 8. Specyfikacja Zmiennych Środowiskowych
 Pełna lista zmiennych znajduje się w `README.md` oraz `infra/.env.example`. Kluczowe dla admina to sekcja `AdminAuth` oraz `ApiAuth`.

@@ -84,8 +84,8 @@ if [ -n "$API_BASE" ]; then
     ((FAIL++))
   fi
 
-  # Production HTTPS (sslip.io)
-  PROD_URL="https://centrumalarmowe.51-254-140-87.sslip.io"
+  # Production HTTPS
+  PROD_URL="https://api.centrumalarmowe.gbcom.pl"
   if curl -sf --max-time 5 "$PROD_URL/health/live" > /dev/null 2>&1; then
     echo "  [OK] Production HTTPS reachable: $PROD_URL"
     ((PASS++))

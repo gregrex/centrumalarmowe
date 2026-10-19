@@ -39,8 +39,17 @@ dotnet workload install maui
 ## Build
 
 ```powershell
+# Web (Blazor WASM)
+dotnet build Alarm112.Web/Alarm112.Web.csproj
+
 # PC (Debug)
 dotnet build Alarm112.Windows/Alarm112.Windows.csproj
+
+# Native Stride host (local 2D runtime; default)
+dotnet run --project Alarm112.Windows/Alarm112.Windows.csproj
+
+# Diagnostic WinForms fallback
+dotnet run --project Alarm112.Windows/Alarm112.Windows.csproj -- --fallback
 
 # PC (Release)
 dotnet publish Alarm112.Windows/Alarm112.Windows.csproj -c Release -r win-x64 --self-contained
@@ -54,6 +63,8 @@ dotnet publish Alarm112.Android/Alarm112.Android.csproj -c Release -r android-ar
 # iOS (na macOS)
 dotnet publish Alarm112.iOS/Alarm112.iOS.csproj -c Release -r ios-arm64
 ```
+
+Szczegółowy stan migracji i uruchomienie klienta webowego opisuje `../docs/platform-migration.md`.
 
 ## Konfiguracja graficzna per platforma
 
@@ -79,6 +90,8 @@ dotnet publish Alarm112.iOS/Alarm112.iOS.csproj -c Release -r ios-arm64
 | `PlatformInputManager` | Klawiatura+mysz na PC, virtual joystick na Mobile |
 | `VirtualJoystickScript` | On-screen joystick dla Android/iOS |
 | `SessionNetworkClient` | SignalR AsyncScript — połączenie z backendem |
+| `Alarm112.Web/SessionHubClient` | SignalR web adapter — join/claim, reconnect i sygnał odświeżenia snapshotu |
+| `ClientTelemetryClient` | consent-gated POST eventów gameplayu; błędy sieci nie blokują sesji |
 | `GameSessionManager` | Stan sesji, routing eventów, lista incydentów |
 | `UIScaleManager` | Skalowanie UI 1080×1920 → dowolna rozdzielczość |
 | `RoleHudController` | 4 panele HUD (CallOperator/Dispatcher/Coordinator/CrisisOfficer) |
@@ -98,5 +111,7 @@ Stride/Stride Client
 
 - Wszystkie dane scenariuszy/ról/incydentów ładowane z `data/content/` przez `IReferenceDataService`.
 - Nigdy nie hardcoduj tekstu UI w C# — używaj JSON bundli (`data/ui/`).
-- `SessionActionDto.ActionId` to GUID — każda akcja gracza jest idempotentna.
+- `SessionActionDto.CorrelationId` to GUID — każda akcja gracza jest idempotentna.
 - Jeśli gracz rozłączy się, backend automatycznie aktywuje `IBotDirector` dla jego roli.
+- Webowy vertical slice łączy się z `/hubs/session`, zgłasza rolę `Dispatcher`, ponawia handshake po reconnect oraz odświeża autorytatywny snapshot po każdym envelope. Polling 15 s pozostaje bezpiecznym fallbackiem.
+- Klient kopiuje moduł Hot Reload generowany przez SDK w `obj` do `_framework` (`CopyHotReloadModuleToWebRoot`), dzięki czemu statyczny artefakt serwowany pod `/game` nie zależy od devservera.

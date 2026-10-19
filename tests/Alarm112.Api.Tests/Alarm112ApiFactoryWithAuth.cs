@@ -14,6 +14,7 @@ public sealed class Alarm112ApiFactoryWithAuth : WebApplicationFactory<Alarm112.
         builder.UseSetting("ContentBundles:DataRoot", Path.Combine(solutionRoot, "data"));
         builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Development");
         builder.UseSetting("Security:RequireAuth", "true");
+        builder.UseSetting("Security:AllowAnonymousDemoSessions", "true");
         builder.UseSetting("Security:EnableDevTokenEndpoint", "true");
         builder.UseSetting("Security:Jwt:SigningKey", "test-key-exactly-32-chars-minimum!!");
         builder.UseSetting("Security:Jwt:Issuer", "Alarm112.Api");

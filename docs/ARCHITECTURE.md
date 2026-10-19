@@ -123,7 +123,7 @@ Draft → Lobby → Countdown → Active → Recovery → Summary → Archived
 
 - Każda zmiana stanu jest wysyłana przez SignalR jako `RealtimeEnvelopeDto`
 - Zdarzenia pakowane w `session.envelope` 
-- Akcje gracza są **idempotentne** (pole `ActionId` w `SessionActionDto`)
+- Akcje gracza są **idempotentne** (pole `CorrelationId` w `SessionActionDto`)
 
 ---
 

@@ -1,11 +1,15 @@
 using Alarm112.Application.Interfaces;
+using Alarm112.Application.Models;
 using Alarm112.Application.Services;
 using Alarm112.Infrastructure.Cache;
 using Alarm112.Infrastructure.Logging;
 using Alarm112.Infrastructure.Networking;
 using Alarm112.Infrastructure.Persistence;
+using Alarm112.Infrastructure.Advertising;
 using Alarm112.Api.Localization;
+using Alarm112.Infrastructure.Relay;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace Alarm112.Api;
@@ -24,10 +28,17 @@ internal static class ServiceCollectionExtensions
         {
             services.AddSingleton<ISessionStore>(sp =>
                 new PostgresSessionStore(pgConnStr!, sp.GetRequiredService<ILogger<PostgresSessionStore>>()));
+            services.AddSingleton<IAdminContentWorkflowStore>(sp =>
+                new PostgresAdminContentWorkflowStore(pgConnStr!));
+            services.AddSingleton<ITelemetryStore>(_ => new PostgresTelemetryStore(pgConnStr!));
+            services.AddSingleton<ILiveOpsFeedbackStore>(_ => new PostgresLiveOpsFeedbackStore(pgConnStr!));
         }
         else
         {
             services.AddSingleton<ISessionStore, InMemorySessionStore>();
+            services.AddSingleton<IAdminContentWorkflowStore, InMemoryAdminContentWorkflowStore>();
+            services.AddSingleton<ITelemetryStore, InMemoryTelemetryStore>();
+            services.AddSingleton<ILiveOpsFeedbackStore, InMemoryLiveOpsFeedbackStore>();
         }
 
         // Distributed cache + distributed lock: Redis gdy dostępny, InMemory jako fallback (dev/test)
@@ -68,6 +79,14 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IReferenceDataService, ReferenceDataService>();
         services.AddSingleton<ILobbyService, LobbyService>();
         services.AddSingleton<IContentValidationService, ContentValidationService>();
+        services.AddSingleton<AdminScenarioCatalogService>();
+        services.AddSingleton<IAdminScenarioCatalogService>(sp => sp.GetRequiredService<AdminScenarioCatalogService>());
+        services.AddSingleton<IAdminOperationsCatalogService, AdminOperationsCatalogService>();
+        services.AddSingleton<IAdminRuntimeTelemetryService, AdminRuntimeTelemetryService>();
+        services.AddSingleton<AdminContentWorkflowService>();
+        services.AddSingleton<IAdminContentWorkflowService>(sp => sp.GetRequiredService<AdminContentWorkflowService>());
+        services.AddSingleton<ILiveOpsFeedbackService, LiveOpsFeedbackService>();
+        services.AddSingleton<ITelemetryService, TelemetryService>();
         services.AddSingleton<IQuickPlayService, QuickPlayService>();
         services.AddSingleton<ICityMapService, CityMapService>();
         services.AddSingleton<IOperationsBoardService, OperationsBoardService>();
@@ -88,6 +107,43 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IBotActionLog, InMemoryBotActionLog>();
         services.AddSingleton<IFeatureFlagService, FeatureFlagService>();
         services.AddSingleton<IAdsConfigurationService, AdsConfigurationService>();
+        services.AddSingleton<IAdsVisibilityService, AdsVisibilityService>();
+        services.AddSingleton<ILegalComplianceService, LegalComplianceService>();
+        services.AddOptions<AdMobSsvOptions>()
+            .Bind(configuration.GetSection(AdMobSsvOptions.SectionName));
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
+        if (usingPostgres)
+            services.AddSingleton<IRewardedAdStore>(_ => new PostgresRewardedAdStore(pgConnStr!));
+        else
+            services.AddSingleton<IRewardedAdStore, InMemoryRewardedAdStore>();
+        services.AddSingleton<IAdMobSsvVerifier, AdMobSsvVerifier>();
+        services.AddSingleton<IRewardedAdAccessService, RewardedAdAccessService>();
+        services.AddHttpClient<IAdMobPublicKeyProvider, AdMobPublicKeyProvider>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Alarm112-SSV/1.0");
+        });
+        services.AddOptions<RelayOptions>().Configure(options =>
+        {
+            options.BaseUrl = configuration["RELAY_BASE_URL"] ??
+                              configuration["Relay:BaseUrl"] ??
+                              "https://serwerai1.gbcom.pl";
+            options.ApiKey = configuration["RELAY_API_KEY"] ?? configuration["Relay:ApiKey"];
+            options.PollIntervalSeconds = configuration.GetValue("Relay:PollIntervalSeconds", 2);
+            options.PollTimeoutSeconds = configuration.GetValue("Relay:PollTimeoutSeconds", 300);
+            options.MaxRetries = configuration.GetValue("Relay:MaxRetries", 2);
+        });
+        services.AddHttpClient<IRelayClient, RelayClient>((serviceProvider, client) =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<RelayOptions>>().Value;
+            if (Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseUri))
+                client.BaseAddress = baseUri;
+            client.Timeout = Timeout.InfiniteTimeSpan;
+        });
+        // V26 live freeze endpoint is used by the release smoke gate in every
+        // environment. Keep the read-only checklist available even when the
+        // broader internal review-build endpoints remain DevTools-only.
+        services.AddSingleton<IRealAndroidBuildService, RealAndroidBuildService>();
         services.AddHostedService<BotTickHostedService>();
         services.AddHostedService<SessionCleanupHostedService>();
 
@@ -110,7 +166,6 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IAndroidPreviewService, AndroidPreviewService>();
         services.AddSingleton<IInternalTestService, InternalTestService>();
         services.AddSingleton<IFinalHandoffService, FinalHandoffService>();
-        services.AddSingleton<IRealAndroidBuildService, RealAndroidBuildService>();
         return services;
     }
 }

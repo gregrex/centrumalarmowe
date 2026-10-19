@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /instrukcja
+Disallow: /api/
+Disallow: /game/_framework/
+
+Sitemap: /sitemap.xml

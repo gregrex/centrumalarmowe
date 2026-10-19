@@ -49,12 +49,16 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: "http://+:8080"
-      AllowedHosts: "centrumalarmowe.gbcom.pl;api.centrumalarmowe.gbcom.pl;centrumalarmowe.51.38.129.135.sslip.io;api.centrumalarmowe.51.38.129.135.sslip.io;centrum-alarmowe-api;localhost;127.0.0.1"
+      AllowedHosts: "centrumalarmowe.gbcom.pl;api.centrumalarmowe.gbcom.pl;centrumalarmowe.51.38.129.135.sslip.io;api.centrumalarmowe.51.38.129.135.sslip.io;centrum-alarmowe-api;centrum-alarmowe-api:8080;localhost;127.0.0.1"
       ConnectionStrings__Main: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"
       ConnectionStrings__DefaultConnection: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"
       Security__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
+      Security__RequireAuth: "true"
+      Security__AllowAnonymousDemoSessions: ${ALLOW_ANONYMOUS_DEMO_SESSIONS:-true}
       RequireAuth: "true"
       Cors__AllowedOrigins: "https://centrumalarmowe.gbcom.pl,https://centrumalarmowe.51.38.129.135.sslip.io"
+      RELAY_BASE_URL: ${RELAY_BASE_URL:-https://serwerai1.gbcom.pl}
+      RELAY_API_KEY: ${RELAY_API_KEY:-}
     networks:
       - proxy
       - internal
@@ -87,6 +91,14 @@ services:
       AdminAuth__Username: ${ADMIN_USERNAME:-admin}
       AdminAuth__Password: ${ADMIN_PASSWORD:?required}
       ApiAuth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
+      Mail__Enabled: ${MAIL_ENABLED:-false}
+      Mail__Host: ${MAIL_HOST:-}
+      Mail__Port: ${MAIL_PORT:-465}
+      Mail__UseSsl: ${MAIL_USE_SSL:-true}
+      Mail__Username: ${MAIL_USERNAME:-}
+      Mail__Password: ${MAIL_PASSWORD:-}
+      Mail__From: ${MAIL_FROM:-}
+      Mail__ContactRecipient: ${MAIL_CONTACT_RECIPIENT:-}
     networks:
       - proxy
       - internal

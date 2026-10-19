@@ -13,6 +13,7 @@
 
   <!-- Stride Core -->
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Alarm112.Contracts\Alarm112.Contracts.csproj" />
     <PackageReference Include="Stride.Engine" Version="4.3.0.2507" />
     <PackageReference Include="Stride.UI" Version="4.3.0.2507" />
     <PackageReference Include="Stride.Physics" Version="4.3.0.2507" />
@@ -21,8 +22,8 @@
 
   <!-- SignalR client (backend integration) -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.8" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.13" />
   </ItemGroup>
 
 </Project>

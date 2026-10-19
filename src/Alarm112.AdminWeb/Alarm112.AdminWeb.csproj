@@ -1,15 +1,41 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="..\Alarm112.Contracts\Alarm112.Contracts.csproj" />
+    <!-- Build and package the playable Blazor client under /game. -->
+    <ProjectReference Include="..\..\client-stride\Alarm112.Web\Alarm112.Web.csproj"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"
+                      SetConfiguration="Configuration=$(Configuration)"
+                      ShouldUnsetParentConfigurationAndPlatform="false" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.17.0" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.17.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.19.2" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.19.2" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Templates\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <Content Update="wwwroot\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
+  <PropertyGroup>
+    <WebClientOutput>$(MSBuildThisFileDirectory)..\..\client-stride\Alarm112.Web\bin\$(Configuration)\net10.0\wwwroot</WebClientOutput>
+  </PropertyGroup>
+  <Target Name="CopyPlayableWebClient" AfterTargets="Build">
+    <ItemGroup>
+      <PlayableWebFiles Include="$(WebClientOutput)\**\*" />
+      <PlayableWebSourceFiles Include="$(MSBuildThisFileDirectory)..\..\client-stride\Alarm112.Web\wwwroot\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PlayableWebFiles)"
+          DestinationFiles="@(PlayableWebFiles->'$(OutDir)wwwroot\game\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(WebClientOutput)')" />
+    <Copy SourceFiles="@(PlayableWebSourceFiles)"
+          DestinationFiles="@(PlayableWebSourceFiles->'$(OutDir)wwwroot\game\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>

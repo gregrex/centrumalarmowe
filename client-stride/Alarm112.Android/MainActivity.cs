@@ -1,5 +1,6 @@
 using Android.App;
 using Android.OS;
+using Alarm112.Android.Ads;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Starter;
@@ -27,16 +28,21 @@ namespace Alarm112.Android;
 public class MainActivity : StrideActivity
 {
     private Ump.IConsentInformation? _consentInformation;
+    private RewardedAdCoordinator? _rewardedAds;
+
+    public static MainActivity? Current { get; private set; }
 
     /// <summary>
-    /// True only after UMP has completed its current launch flow. This property is an
-    /// integration gate for a future rewarded-ad presenter; it never loads an ad itself.
+    /// True only after UMP has completed its current launch flow. The rewarded presenter
+    /// checks this gate again immediately before creating a server-side attempt.
     /// </summary>
     public bool CanRequestAds { get; private set; }
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Current = this;
+        _rewardedAds = new RewardedAdCoordinator(this, "https://api.centrumalarmowe.gbcom.pl");
 
         // Mobile-specific: keep screen on during active session
         Window?.AddFlags(global::Android.Views.WindowManagerFlags.KeepScreenOn);
@@ -46,7 +52,8 @@ public class MainActivity : StrideActivity
 
     /// <summary>
     /// Refreshes consent on every launch and presents the UMP form when Google requires it.
-    /// No advertisement is initialized or requested in this method.
+    /// This method only resolves UMP consent. Rewarded Ads are initialized lazily after
+    /// the player explicitly requests protected content.
     /// </summary>
     private void RequestConsentForThisLaunch()
     {
@@ -89,6 +96,40 @@ public class MainActivity : StrideActivity
             {
                 CanRequestAds = _consentInformation.CanRequestAds();
             }));
+    }
+
+    /// <summary>
+    /// Shows one server-authorized Rewarded Ad. The server creates the opaque custom data,
+    /// the client only reports the SDK callback, and access is returned only after SSV.
+    /// The method is intentionally unavailable until UMP grants ad requests.
+    /// </summary>
+    public Task<RewardedAdResult> ShowRewardedAdAsync(
+        string contentKey,
+        string anonymousInstallationId,
+        CancellationToken cancellationToken = default) =>
+        _rewardedAds is not null && CanRequestAds
+            ? _rewardedAds.ShowAsync(contentKey, anonymousInstallationId, GetConsentPayload(), cancellationToken)
+            : Task.FromResult(RewardedAdResult.Disabled("consent_not_ready"));
+
+    private object GetConsentPayload() => new
+    {
+        isConsentResolved = CanRequestAds,
+        canRequestAds = CanRequestAds,
+        canRequestPersonalizedAds = false,
+        canRequestNonPersonalizedAds = CanRequestAds,
+        isPrivacyOptionsRequired = _consentInformation?.PrivacyOptionsRequirementStatus?.ToString()
+            ?.Equals("REQUIRED", StringComparison.OrdinalIgnoreCase) == true,
+        consentStatus = CanRequestAds ? "GrantedNonPersonalized" : "Unknown",
+        cmpProvider = "Google UMP",
+        lastConsentUpdateUtc = DateTimeOffset.UtcNow
+    };
+
+    protected override void OnDestroy()
+    {
+        _rewardedAds?.Dispose();
+        _rewardedAds = null;
+        if (ReferenceEquals(Current, this)) Current = null;
+        base.OnDestroy();
     }
 
     private sealed class ConsentInfoUpdatedListener : Java.Lang.Object,

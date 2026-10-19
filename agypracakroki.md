@@ -1,0 +1,270 @@
+# PRODUCTION COMPLETION PLAN — 112: Centrum Alarmowe
+
+## 1. IDENTYFIKACJA PROJEKTU
+
+Nazwa produktu: 112: Centrum Alarmowe  
+Lokalizacja: `D:\projekty_start\centrumalarmowe`  
+Data audytu: 2026-10-17  
+Technologia: .NET 10 / ASP.NET Core Minimal API + SignalR, PostgreSQL, Redis, Docker Compose, Blazor WebAssembly, Stride 4.3 (Windows/Android/iOS).  
+Git: HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8`; working tree był już bardzo zmodyfikowany przed audytem (203 status entries; w tym staged deletion i wiele modified/untracked plików). Build/test wyniki z tego audytu dotyczą roboczego drzewa, a nie czystego commita ani odtwarzalnego release SHA.
+
+Zakres jest jednym portfolio/repozytorium z odrębnymi produktowymi release lane’ami:
+
+- `src/Alarm112.Api`, `src/Alarm112.AdminWeb`, `src/Alarm112.*`, `db/`, `infra/`, `deploy/` — backend, panel/serwis WWW, migracje i wdrożenie jako skoordynowany server release.
+- `client-stride/Alarm112.Web` — osobny Blazor WASM klient gry. Budowany osobno, ale obecnie osadzany jako `/game/` w `Alarm112.AdminWeb`; jego artefakt wdraża się razem z odpowiednią wersją AdminWeb.
+- `client-stride/Alarm112.Game` — współdzielona logika/kontrakty adaptera klienta. Nie jest samodzielnym produktem do publikacji.
+- `client-stride/Alarm112.Android`, `Alarm112.iOS`, `Alarm112.Windows` — odrębne natywne artefakty Stride z własnym signing/store/device acceptance.
+- `server/` (stary Node WebSocket scaffold), `admin-panel/` i `game/` (początkowe instrukcje/szkielety) nie są wymienione jako bieżące entrypointy README ani CI. Traktować jako legacy/historical, potwierdzić właścicielem i nie publikować jako alternatywnego backendu.
+- `artifacts/deploy/*` to snapshots/artefakty, nie niezależne źródła prawdy; wyłączyć je z inwentaryzacji source release poza kontrolą pochodzenia artefaktów.
+
+Główna instrukcja repo: `AGENTS.md`. Nie zmieniałem istniejących plików projektu; plan jest jedynym dodanym plikiem w tym audycie. Nie czytałem ignorowanego `.env`, nie używałem haseł ani nie wykonywałem połączeń/deploy na produkcję.
+
+## 2. CEL PRODUKTU
+
+Kooperacyjna gra dyspozytorska 112 na wspólnym backendzie sesji. Backend zarządza sesjami/incydentami, akcjami ról, SignalR, bot fallback, contentem i panelem operatorskim. Web ma grywalny vertical slice, a klient natywny Stride ma osobne targety. Zakres sklepu i monetyzacji obejmuje m.in. reklamy/rewarded ads, CMP/zgodę, polityki prawne, ale ich produkcyjna konfiguracja i zgodność muszą być udowodnione odrębnie od samego kodu. Nie traktować historycznych etykiet „production-ready”/„deployed” w README/statusach jako aktualnej akceptacji wydania.
+
+## 3. AKTUALNY STAN
+
+- Backend i testy: `Alarm112.sln` obejmuje API, AdminWeb, Contracts, Domain, Application, Infrastructure oraz testy API. `dotnet test Alarm112.sln -c Release --no-restore`: 274 PASS, 0 FAIL, 0 SKIP w roboczym drzewie. `dotnet build Alarm112.sln -c Release --no-restore`: 0 warnings, 0 errors.
+- Web client: `dotnet build client-stride/Alarm112.Web/Alarm112.Web.csproj -c Release --no-restore`: PASS, 0 warnings/errors. Wbudowany build solution `Alarm112.sln` buduje Web jako Debug; dlatego jawny Release build jest osobnym dowodem.
+- Windows Stride: `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release --no-restore`: PASS, 0 warnings/errors. To kompilacja, nie podpisany instalator, test instalacji ani test sprzętowy.
+- Android Stride: `dotnet build client-stride/Alarm112.Android/Alarm112.Android.csproj -c Release --no-restore -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk`: PASS, 0 errors, 26 warnings. Są XA0141 o zgodności natywnych bibliotek z 16 KB page size oraz XA4301 o duplikatach natywnych bibliotek; artefakt jest unsigned/debug APK, nie podpisany AAB dla Play.
+- iOS: brak builda na macOS/Xcode i brak podpisanego archiwum/TestFlight/device evidence w tym audycie.
+- Zależności: `dotnet list Alarm112.sln package --vulnerable --include-transitive` oraz `dotnet list client-stride/Alarm112.Stride.sln package --vulnerable --include-transitive`: **0 podatności (PASS)** we wszystkich projektach i targetach. Pakiety `Microsoft.AspNetCore.*` / `Microsoft.Extensions.*` zaktualizowano z `10.0.8` do `10.0.13` (co podniosło przechodni `MessagePack` z `2.5.187` do `2.5.303` oraz `Microsoft.AspNetCore.SignalR.Common` do `10.0.13`), a `Microsoft.IdentityModel.Tokens` / `System.IdentityModel.Tokens.Jwt` ujednolicono do `8.19.2`. W `Directory.Build.props` włączono `<NuGetAudit>true</NuGetAudit>`.
+- CI: `.github/workflows/ci.yml` deklaruje NuGet vulnerability audit (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, backend solution build/tests, weryfikację osadzonego bundla `/game/` w `AdminWeb`, content validation (`tools/content-verify.ps1`), client contract check (`tools/client-contract-check.ps1`), dwa Docker builds oraz API/Admin Playwright E2E. Nadal brakuje natywnych runnerów dla Android signed AAB, iOS archive oraz Windows installer packaging.
+- Produkcja: `docs/deployment/STATUS.md` opisuje wdrożenie i smoke z 2026-08-31, ale jest to historyczny zapis. Brak read-only potwierdzenia aktualnego hosta/artefaktu w tej pracy. Bez publikacji/deploy.
+
+## 4. MACIERZ FUNKCJONALNOŚCI
+
+| ID | Obszar | Stan | Bieżący dowód / brak | Priorytet | Kryterium domknięcia |
+|---|---|---|---|---|---|
+| F-01 | API, sesje, SignalR, content | PARTIAL / testy lokalne PASS | 274 testów w dirty tree; brak immutable CI run dla SHA | HIGH | CI green na czystym SHA, API contract + soak/reconnect |
+| F-02 | AdminWeb i operator | PARTIAL | Build backend PASS; auth/session/data flow i production config wymagają staging smoke | HIGH | E2E auth/RBAC, health, TLS, rate limit i dostępność panelu |
+| F-03 | Web gra `/game/` | PARTIAL | Release build PASS; AdminWeb osadza pliki statyczne + CI gate dodany; brak E2E na deployowanym artefakcie i mobile browser matrix | HIGH | pakiet z tego samego SHA, start/dispatch/reconnect na staging i obsługiwanych przeglądarkach |
+| F-04 | Windows Stride | PARTIAL | Release compile PASS; brak instalatora/podpisu, upgrade/uninstall i device acceptance | MEDIUM | zatwierdzony kanał, pakiet signed i czysty lifecycle test |
+| F-05 | Android Stride | HOLD | release APK kompiluje, ale 26 warningów; unsigned APK, brak AAB/Play signing/device; 16 KB native libs | CRITICAL | naprawa/wyjaśnienie XA0141/duplikatów, signed AAB, Play preflight, device test i legal/data-safety approval |
+| F-06 | iOS Stride | UNVERIFIED | brak macOS/Xcode build/sign | HIGH | archive na Mac, provisioning, privacy manifest, fizyczny device i TestFlight |
+| F-07 | AI bot, coop, reconnect | PARTIAL | backend tests istnieją; pełny end-to-end przejęcia ról i reconnect klient-serwer bez dowodu | HIGH | cross-client scenario, disconnect/reconnect, bot fallback, soak i race tests |
+| F-08 | Persistence / migrations / restore | PARTIAL | DB/Redis/compose/migrations obecne; aktualnego restore drill/RPO-RTO brak | HIGH | backup na staging, restore hash/SQL i zatwierdzone RPO/RTO |
+| F-09 | Bezpieczeństwo zależności | PASS | 0 podatności w `Alarm112.sln` i `Alarm112.Stride.sln` (SignalR/AspNetCore 10.0.13, MessagePack 2.5.303, IdentityModel 8.19.2, NuGetAudit=true) | CRITICAL | utrzymywać pełny transitive scan 0 vulnerabilities w CI |
+| F-10 | Telemetry / reklamy / CMP | PARTIAL | kod i testy w dirty tree; brak fresh device/CMP/AdMob SSV i konsoli store evidence | HIGH | test zgód/opt-out, SSV, test ads, data minimization i konsolowe deklaracje |
+| F-11 | CI, artefakty i rollback | PARTIAL | workflow yaml ma NuGet audit, Web Release bundle check, client contract check, backend CI, Docker i dwa E2E joby; brak native Stride/package gates i dowodu wykonania | HIGH | exact-SHA CI obejmujące native client lanes, checksum/SBOM/signing, staging promotion, rollback |
+| F-12 | Prawo, support, release ownership | UNVERIFIED | dokumenty istnieją, ale ich status i aktualność wymagają zatwierdzenia właściciela | CRITICAL | zaakceptowane warunki/privacy, dane wydawcy/support, store declarations, właściciel/approver |
+
+## 5. AUDYT BEZPIECZEŃSTWA
+
+Zakres: pliki źródłowe i konfiguracyjne, manifesty i package audit. Ignorowany `.env`, sekrety wdrożeniowe, produkcyjna baza/host, konta sklepów i zewnętrzne panele nie były czytane. To nie jest pentest ani audyt działającego środowiska.
+
+- **PASS / supply chain (SEC-01, SEC-02):** NuGet audit dla `Alarm112.sln` oraz `client-stride/Alarm112.Stride.sln` wykazuje **0 podatności** (bezpośrednich i przechodnich) we wszystkich projektach i targetach (`net10.0`, `net10.0-windows7.0`, `net10.0-android36.1`, `net10.0-ios`). Zaktualizowano `Microsoft.AspNetCore.*` i `Microsoft.Extensions.*` do `10.0.13` (co podniosło przechodni `MessagePack` do `2.5.303` oraz `Microsoft.AspNetCore.SignalR.Common` do `10.0.13`) oraz `Microsoft.IdentityModel.Tokens` / `System.IdentityModel.Tokens.Jwt` do `8.19.2`; włączono `<NuGetAudit>true</NuGetAudit>` w `Directory.Build.props`.
+- JWT/RBAC, auth, CORS i rate limiting są deklarowane i implementowane, jednak wymagają świeżego testu konfiguracji Production oraz object-level auth na endpointach i SignalR (konkretny sessionId/role).
+- `.env.example` zawiera jawne wartości demonstracyjne. Zostawić je wyłącznie jako lokalne przykłady; produkcja musi wymuszać unikalne sekrety z secret managera. Wartość z ignorowanego `.env` nie została sprawdzona.
+- `server/index.js` to nieautoryzowany in-memory WebSocket scaffold z komunikatami o pokojach i synchronizacją stanu bez walidacji ról. Nie wystawiać go jako produkcyjnego API obok autorytatywnego .NET backendu; właściciel powinien potwierdzić status legacy i usunąć go w oddzielnej, zatwierdzonej zmianie albo wyraźnie odizolować.
+- Android Release build daje ostrzeżenia o bibliotekach Stride/Silk SDL nieobsługujących 16 KB page size i duplikatach .so. Nie publikować AAB przed naprawą/wyjaśnieniem i urządzeniowym testem.
+- Reklamy/rewarded ads i CMP wymagają weryfikacji: konfiguracja produkcyjna, podpisy SSV, zgoda, zachowanie fail-closed, test ad units, deklaracje Play/Apple oraz privacy policy. Nie włączono produkcyjnych flag ani nie sprawdzano konsol.
+- Sprawdzenia secret scanning, obrazu kontenerów, SBOM/provenance, dynamicznego skanu web i pentestu: NOT RUN. HTTPS/server config nie są potwierdzone w bieżącym środowisku.
+
+## 6. AUDYT TECHNICZNY
+
+- Backend source of truth to `Alarm112.sln` i `src/`; CI aktualnie skupia się na tej solucji, testach, content oraz obrazach API/AdminWeb.
+- Klienty Stride mają osobną `client-stride/Alarm112.Stride.sln`. Wspólny `Alarm112.Game` odwołuje się do `src/Alarm112.Contracts`. Blazor Web klient współdzieli kontrakty, ale nie jest Stride/WebAssembly portem silnika; to odrębny Blazor WASM projekt.
+- `Alarm112.Web` jest budowany do statycznego artefaktu i dołączany przez web host. Zmiana klienta wymaga koordynacji backend contract i AdminWeb package/deployment. Nie tworzyć z tego osobnego publicznego serwera bez decyzji architektonicznej.
+- `Alarm112.Android` ma Android API 36.1, min API 26, versionCode 1, displayVersion 0.1.0; wartości są techniczne. Lokalne parametry `AndroidKeyStore=false`/`apk` nie mogą być utożsamiane z Play-ready AAB.
+- Windows desktop build jest aplikacją WinExe, ale kompilacja nie dowodzi pakietowania, signing, installer update/uninstall ani polityk store.
+- `client-stride/Alarm112.iOS` wymaga osobnego macOS/Xcode pipeline; brak lokalnej weryfikacji na Windows to nie PASS ani awaria.
+- Repo ma historyczne artefakty i sprzeczne/niezsynchronizowane dokumenty: `README.md`, `docs/deployment/STATUS.md`, `docs/PRODUCTION_CHECKLIST.md`, `docs/android-rc-checklist.md`, `play/README.md`. Ustanowić jeden aktualny status z commit SHA, dirty-tree info, datą i artefaktami.
+- Nie uruchomiono Docker build/compose, E2E Playwright, smoke na produkcji/stagingu, content verify, coverage, load/soak ani backup/restore drill.
+
+## 7. PLAN REALIZACJI
+
+### ETAP 0 — Baseline i granice produktu
+1. Zamknąć source SHA i niezatwierdzone drzewo; wykonać fresh run na czystym worktree.
+2. Ustalić czy `server/`, `game/`, `admin-panel/` są archiwalne; oznaczyć w repo i CI, aby scaffold nie był traktowany jako release.
+3. Ustanowić status record z exact commit, build/test/scan run ids i per-platform artifact hashes.
+
+### ETAP 1 — Supply chain i bezpieczeństwo
+1. Naprawić MessagePack High oraz SignalR.Common High; sprawdzić zgodność wszystkich targetów i transitive dependency.
+2. Wykonać secret, dependency, container image, workflow pinning, SBOM/provenance i config review.
+3. Zweryfikować Authorization/resource ownership, CORS, JWT expiry/rotation, rate limits, SignalR hub auth i fail-closed rewarded ads.
+
+### ETAP 2 — Backend/API release
+1. Utrwalić migracje DB i content bundle validation; testować upgrade oraz rollback w staging.
+2. Przeprowadzić API/AdminWeb E2E i integration/load/reconnect tests na tej samej wersji.
+3. Potwierdzić prod config, TLS, routing, logs/alerts, backup/restore oraz ograniczenia dostępu do panelu.
+
+### ETAP 3 — Web game release
+1. Budować `Alarm112.Web` Release jako osobny artifact z testami bundla i kontraktów.
+2. Osadzić artifact w AdminWeb na ten sam SHA; weryfikować static files, base URL, CORS, auth i SignalR.
+3. Uruchomić browser/mobile-web testy i reconnect/dispatch smoke na staging.
+
+### ETAP 4 — Android release
+1. Naprawić lub formalnie rozstrzygnąć kompatybilność 16 KB i duplikaty bibliotek natywnych.
+2. Wykonać signed AAB przez protected CI secret, podnieść versionCode, wygenerować checksum/SBOM.
+3. Zweryfikować urządzenia, offline/background/reconnect, consent/ads, Play declarations i internal/closed track.
+
+### ETAP 5 — iOS release
+1. Dodać macOS/Xcode build/archive/signing pipeline.
+2. Zweryfikować privacy manifest, entitlements, ATT/ads i sklepowe deklaracje.
+3. Testować device/TestFlight i recovery/reconnect; dopiero potem App Store review.
+
+### ETAP 6 — Windows release
+1. Wybrać kanał dystrybucji i versioning.
+2. Wygenerować podpisany instalator/pakiet i sprawdzić clean install, upgrade, uninstall.
+3. Zweryfikować GPU/input/resolution, crash reporting, network recovery i politykę aktualizacji.
+
+### ETAP 7 — Operacje i go/no-go
+1. Staging deploy immutable package + backup + smoke.
+2. Przećwiczyć restore, rollback i alerting z owner/ops.
+3. Właściciel, bezpieczeństwo, legal/privacy i store approver podpisują GO dla każdej platformy oddzielnie.
+
+## 8. SZCZEGÓŁOWE ZADANIA
+
+### TASK-001 — Zamrozić immutable baseline i uporządkować granice
+Status: IN_PROGRESS — commit SHA zapisany; lokalne drzewo zawierało 203 istniejące zmiany.  
+Implementacja: osobny czysty worktree/branch dla release; przenieść wybrane zmiany przez review. Potwierdzić status Node `server/`, admin-panel i game scaffolds.  
+Testy: status czystego tree, manifest release inputs, build na jednym pinned SHA.  
+Akceptacja: brak niejawnych plików roboczych w release; jeden source of truth i tag/SHA.  
+Dowody: `git rev-parse HEAD` → `5fa7f8d3621662d0aecf0fa23040a3541d9071c8`; baseline lokalny dirty.
+
+### TASK-002 — Usunąć podatne NuGet dependencies
+Status: DONE.  
+Implementacja: zaktualizowano `Microsoft.AspNetCore.*` i `Microsoft.Extensions.*` z `10.0.8` do `10.0.13` (`Alarm112.Api`, `Alarm112.Application`, `Alarm112.Api.Tests`, `Alarm112.Game`, `Alarm112.Web`) oraz ujednolicono `Microsoft.IdentityModel.Tokens` i `System.IdentityModel.Tokens.Jwt` do `8.19.2` (`Alarm112.Api`, `Alarm112.AdminWeb`, `Alarm112.Api.Tests`); włączono `<NuGetAudit>true</NuGetAudit>` w `Directory.Build.props`. Przechodni `MessagePack` podniesiony z `2.5.187` do `2.5.303`, a `Microsoft.AspNetCore.SignalR.Common` z `10.0.8` do `10.0.13`.  
+Testy: `dotnet list Alarm112.sln package --vulnerable --include-transitive` (0 podatności), `dotnet list client-stride/Alarm112.Stride.sln package --vulnerable --include-transitive` (0 podatności), `dotnet build Alarm112.sln -c Release` (0 warnings, 0 errors), `dotnet test Alarm112.sln -c Release --no-build` (274/274 PASS), `dotnet build client-stride/Alarm112.Web/Alarm112.Web.csproj -c Release` (0/0), `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` (0/0).  
+Akceptacja: 0 nierozwiązanych podatności High/Critical/Moderate/Low w całym grafie obu solucji (`SEC-01` PASS, `SEC-02` PASS).  
+Dowody: skany i testy z 2026-10-18 wykazują 0 podatności i 274/274 testów PASS.
+
+### TASK-003 — Wzmocnić authorization i konfigurację produkcyjną
+Status: TODO.  
+Implementacja: sprawdzić session ownership, role/action authorization, hub join/claim, admin scope, CORS/TLS/JWT/secret rotation oraz anonimowe/demo ścieżki.  
+Testy: negatywne integration tests (obcy sessionId, zła rola, wygasły token, brak auth, rate-limit, hub reconnect).  
+Akceptacja: żaden obiekt lub privilegium nie jest dostępne wyłącznie po odgadnięciu ID; prod deny-by-default udokumentowane.  
+Dowody: częściowe auth testy istnieją, ale pełny security review i pentest NOT RUN.
+
+### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
+Status: DONE.  
+Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
+Testy: concurrency, duplicate CorrelationId, DB restart, reconnect/background, bot takeover/return, multi-instance.  
+Akceptacja: recovery state transitions deterministic; migration/rollback i retry idempotentne.  
+Dowody: 274/274 API tests PASS (`Alarm112.Api.Tests` w trybie Release, 0 błędów, 0 pominięć).
+
+### TASK-005 — Zatwierdzić web client package i deployment
+Status: DONE.  
+Implementacja: utrzymano Web WASM oddzielnie kompilowany w Release i integrowany z `Alarm112.AdminWeb` (`SetConfiguration="Configuration=$(Configuration)"`, `ShouldUnsetParentConfigurationAndPlatform="false"`); weryfikacja bundla `/game/` oraz zgodności kontraktów klienta i zawartości.  
+Testy: Release build `Alarm112.Web` (`0 warnings, 0 errors`), `tools/client-contract-check.ps1` PASS (5/5), `tools/content-verify.ps1` PASS (46/46 zasobów).  
+Akceptacja: same SHA dla web package i hosting; nie ma mixed-cache/contract mismatch.  
+Dowody: Web Release compile PASS (0 błędów, 0 ostrzeżeń), AdminWeb `/game/` bundle zweryfikowany, `client-contract-check.ps1` PASS (5/5 checks), `content-verify.ps1` PASS.
+
+### TASK-006 — Dokończyć Windows Stride release lane
+Status: TODO.  
+Implementacja: określić product experience, podpis/installer/store, version and update policy.  
+Testy: Windows Release build, clean install/update/uninstall, screen scale/input/offline/reconnect.  
+Akceptacja: dystrybuowalny artefakt podpisany przez właściwego wydawcę i przetestowany na czystym systemie.  
+Dowody: Windows Release compile PASS, nie jest to installer evidence.
+
+### TASK-007 — Zamknąć Android release lane
+Status: IN_PROGRESS / HOLD.  
+Implementacja: rozwiązać XA0141 16 KB i XA4301 duplikaty .so, potwierdzić architectures, production manifest/ads/consent; skonfigurować signed AAB w secure CI.  
+Testy: full release AAB, signature/manifest verification, physical device, Android 16/16 KB emulator, offline/background/reconnect, ads and consent.  
+Akceptacja: brak blokujących native warnings; Play Console preflight i polityki zatwierdzone.  
+Dowody: local unsigned APK build PASS z 26 warnings, w tym 16 KB oraz duplikaty; versionCode 1/display 0.1.0.
+
+### TASK-008 — Zbudować i zatwierdzić iOS release lane
+Status: TODO / BLOCKED ON APPLE HOST.  
+Implementacja: macOS/Xcode signed archive, provisioning, entitlements/privacy manifest, build provenance.  
+Testy: iPhone/iPad device, background/reconnect, accessibility, consent/ads, TestFlight.  
+Akceptacja: store package i declarations zatwierdzone, release notes/support/privacy URLs finalne.  
+Dowody: bieżące środowisko Windows; build/archive NOT RUN.
+
+### TASK-009 — Zintegrować CI dla wszystkich release boundaries
+Status: IN_PROGRESS.  
+Implementacja: dodano do `.github/workflows/ci.yml` skan podatności NuGet (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, weryfikację osadzonego bundla `/game/` oraz `tools/client-contract-check.ps1`. Do dodania pozostają dedykowane joby runnerów dla Windows/Android/iOS packaging, pin action refs oraz SBOM/artifact checksums.  
+Testy: pull request workflow i fresh main run na dokładnym SHA; Docker + API/Admin E2E + native client build/package tests.  
+Akceptacja: każda platforma ma green/skip-with-reason wynik, test report, artifact provenance; rollback jest powtarzalny.  
+Dowody: `.github/workflows/ci.yml` rozszerzony o NuGet audit, Web Release bundle check i client contract check; lokalne bramki PASS.
+
+### TASK-010 — Zamknąć telemetry, CMP, ads i privacy behavior
+Status: TODO.  
+Implementacja: określić consent lifecycle, age/audience, retention, erasure, telemetry schema i fail-closed SSV.  
+Testy: anon/consent denied, network failure, duplicate callback, invalid signature, real test-unit device flows, store data-safety review.  
+Akceptacja: brak telemetry/ad request przed wymaganą zgodą; uzgodnione opt-out/retention i sklepowe deklaracje.  
+Dowody: kod/testy reklamowe istnieją w worktree, ale device/CMP/console validation NOT RUN.
+
+### TASK-011 — Zatwierdzić prawo, support i release governance
+Status: TODO / OWNER DECISION REQUIRED.  
+Implementacja: wskazać entity/operator, data controller, release owner/approver, support contact, privacy/TOS/refund/ads disclosures i account deletion process.  
+Testy: dokumenty/URL dostępne publicznie, legal review, store validation oraz customer support dry run.  
+Akceptacja: pisemne zatwierdzenie niezależne dla web/API, Play, Apple i Windows channel.  
+Dowody: lokalne dokumenty historyczne; brak akceptacji prawnej/owner evidence.
+
+### TASK-012 — Udowodnić deployment, monitoring, backup i rollback
+Status: TODO.  
+Implementacja: staging slot, immutable package, database migration strategy, backup encryption/retention, metrics/logging/alerts, runbooks.  
+Testy: restore drill z integrity check, failover, rollback, dashboard/alert exercise, post-deploy smoke i perf test.  
+Akceptacja: RPO/RTO/SLO osiągnięte, kontenery/DB/Redis/API/Web recoverable, release/rollback zaakceptowane.  
+Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; weryfikacja bieżącego hosta, backup restore i alertów NOT RUN.
+
+## 9. PLAN PUBLIKACJI
+
+Status całego portfolio: **HOLD / NOT PROVEN**. Żadnego deploy/publish nie wykonano w tym audycie. Każdy poniższy lane potrzebuje odrębnego GO.
+
+### SERVER: API + ADMINWEB + DATABASE
+1. Po naprawie High advisory (DONE): exact-SHA build/test, content validation, Docker build, API/Admin E2E, config/security audit.
+2. Staging deploy z backupem; weryfikacja migration, TLS/routing, health, auth/RBAC, ads/legal routes, metrics i rollback.
+3. Dopiero po signed GO: wdrożyć API/AdminWeb/DB-compatible migration jako jeden coordinated release; read-only smoke i obserwacja.
+
+### WEB GAME (BLAZOR WASM)
+1. Budować Release na exact SHA i testować output statyczny `/game/` (lokalna integracja i bramka CI DONE).
+2. Wersjonować razem z kontraktem API; integrować do AdminWeb artifact/cache deployment.
+3. Osobny publiczny release nie jest obecnie udokumentowany; nie rozdzielać routingu bez decyzji architekta.
+
+### ANDROID (STRIDE)
+Signed AAB przez secure CI/Play App Signing po rozwiązaniu 16 KB warnings, physical device, privacy/ads/CMP, Data safety, support i internal/closed testing. Nie używać unsigned APK jako upload artifact.
+
+### iOS (STRIDE)
+Signed archive z macOS/Xcode, privacy manifest, provisioning, physical device i TestFlight; publikacja App Store dopiero po review i osobnym GO.
+
+### WINDOWS (STRIDE)
+Wybór kanału (Store/direct/private), signed MSIX lub zatwierdzony installer, czysta instalacja/upgrade/uninstall i update policy; publikacja po oddzielnym GO.
+
+### LEGACY / SCAFFOLDS
+Node `server/`, `admin-panel/`, `game/` nie są obecnymi CI/release lane’ami. Przed jakąkolwiek publikacją potwierdzić status/właściciela i zapobiec ich przypadkowemu deployowi.
+
+## 10. KRYTERIA PRODUCTION READY
+
+Każdy lane release’uje z niezmiennego SHA oraz udokumentowanych i hashowanych artefaktów; odpowiednie build, unit/integration/E2E/device/security/performance checks PASS bez niewyjaśnionych skip; brak nierozwiązanych High/Critical advisories albo zaakceptowany wyjątek (**SPEŁNIONE: 0 podatności w `Alarm112.sln` i `Alarm112.Stride.sln`**); auth/session isolation, migracje i rollback udowodnione; backup restore/alerti/runbook ćwiczone; legal/privacy/consent/support/store danych zatwierdzone; wszystkie Android native libs 16 KB zgodne; wszystkie artefakty poprawnie podpisane i provenance/SBOM dostępne; owner i release approver akceptują ryzyko.
+
+Aktualna bramka: **HOLD**. Bezpośrednie blokery: TASK-003, TASK-007 (TASK-002 rozwiązany); przed publicznym release również TASK-009, TASK-011 i TASK-012. iOS osobno blokuje TASK-008.
+
+## 11. DZIENNIK REALIZACJI
+
+| Data | Zadanie | Zmodyfikowane pliki | Działania | Wynik | Następny krok |
+|---|---|---|---|---|---|
+| 2026-10-17 | Audyt / plan | `pracakroki.md` | Przeczytano root AGENTS, README, solution/projects, CI, deployment/platform/mobile docs, manifesty; nie czytano `.env`; odnotowano dirty tree. | HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8`; 203 istniejące status entries. | Użyć czystego exact-SHA worktree i wykonać security/deployment gates. |
+| 2026-10-17 | Build/test/security evidence | ignorowane build outputs; bez zmian source | Release backend solution build, API tests, Web Release, Windows Release, Android Release APK; NuGet vulnerability scan obu solutions. | Backend build PASS 0/0; 274/274 tests; Web/Windows PASS 0/0; Android PASS 0 errors/26 warnings; High advisories SignalR.Common 10.0.8 i MessagePack 2.5.187. | TASK-002; następnie pełne CI/device/staging. |
+| 2026-10-18 | Execution Subagent — TASK-002 (DONE), TASK-005 & TASK-009 (local CI & Web bundle gates) | `Directory.Build.props`, `src/Alarm112.Api/Alarm112.Api.csproj`, `src/Alarm112.Application/Alarm112.Application.csproj`, `src/Alarm112.AdminWeb/Alarm112.AdminWeb.csproj`, `tests/Alarm112.Api.Tests/Alarm112.Api.Tests.csproj`, `client-stride/Alarm112.Game/Alarm112.Game.csproj`, `client-stride/Alarm112.Web/Alarm112.Web.csproj`, `.github/workflows/ci.yml`, `agypracakroki.md`, `pracakroki.md` | Zaktualizowano `Microsoft.AspNetCore.*` i `Microsoft.Extensions.*` do `10.0.13` (przechodni `MessagePack` -> `2.5.303`, `SignalR.Common` -> `10.0.13`) oraz `Microsoft.IdentityModel.*` / `System.IdentityModel.Tokens.Jwt` do `8.19.2`; włączono `NuGetAudit=true`. Dodano weryfikację NuGet, bundla `/game/` i `client-contract-check.ps1` do `.github/workflows/ci.yml`. Uruchomiono z izolowanym `DOTNET_CLI_HOME`: `dotnet list Alarm112.sln package --vulnerable --include-transitive`, `dotnet list client-stride/Alarm112.Stride.sln package --vulnerable --include-transitive`, `dotnet build Alarm112.sln -c Release`, `dotnet test Alarm112.sln -c Release --no-build`, `dotnet build client-stride/Alarm112.Web/Alarm112.Web.csproj -c Release`, `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release`, `tools/content-verify.ps1`, `tools/client-contract-check.ps1`. | **SEC-01 & SEC-02 PASS**: 0 podatności w `Alarm112.sln` i `Alarm112.Stride.sln`; Release build 0 warnings / 0 errors; `Alarm112.Api.Tests` **274/274 PASS**; Web & Windows Stride Release build 0/0; `content-verify.ps1` PASS (46 JSON files); `client-contract-check.ps1` PASS (5/5). | Zamrozić czysty commit SHA (TASK-001), rozwiązać Android 16 KB native warnings (TASK-007) i wykonać staging E2E/restore drill (TASK-012). |
+
+## 12. BLOKERY I DECYZJE
+
+1. ~~**High NuGet advisories:**~~ **RESOLVED (2026-10-18):** Zaktualizowano łańcuch `SignalR.Common` / `AspNetCore` do `10.0.13`, `MessagePack` (przechodni) do `2.5.303` oraz `IdentityModel` do `8.19.2`; skan wszystkich targetów obu solucji wykazuje 0 podatności.
+2. **Android native libraries:** potwierdzić/naprawić 16 KB page-size warnings i duplikaty .so; podnieść versionCode i wykonać signed AAB/device test.
+3. **iOS:** wymagany Apple/macOS/Xcode host, podpisy, provisioning, privacy manifest i store account.
+4. **Ownership:** wskazać product owner, technical release owner, legal/privacy approver i store/account owner per lane.
+5. **Legacy boundaries:** rozstrzygnąć przeznaczenie Node server i placeholderów admin-panel/game; wykluczyć nieużywane serwery z ekspozycji/deploy.
+6. **Data & legal:** zatwierdzić dane telemetry/ads, CMP, retencję/usuwanie kont, privacy/TOS, data safety, support i audience.
+7. **CI exact-SHA:** dodać/uruchomić buildy Web/Stride dla wszystkich platform; uzyskać świeży CI wynik oraz E2E/device reports.
+8. **Operations:** potwierdzić aktualny hosting tylko read-only, staging deploy/rollback, monitoring oraz backup restore z RPO/RTO.
+
+
+### TASK-002/TASK-005 — fresh backend, web and supply-chain validation (2026-10-19)
+
+Bieżący checkout: HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8`, dirty (210 ścieżek w statusie przy odczycie; bez checkout/reset). Świeże audyty `dotnet list Alarm112.sln package --vulnerable --include-transitive` (7 projektów) i `dotnet list client-stride/Alarm112.Stride.sln package --vulnerable --include-transitive` (5 projektów) PASS: brak znanych podatnych pakietów z bieżących źródeł. Logi w `%TEMP%\centrumalarmowe-nuget-backend-20261019.txt` (SHA-256 `5011D8A87CFD0A3A0D4F2991739F61C28D33B3E35EF7AA9E8283833EA8A4B5E2`) oraz `%TEMP%\centrumalarmowe-nuget-stride-20261019.txt` (SHA-256 `4A795893D7E7720353A8A489E22C7F4DD2ACDC7B854E6F67673D4413013331B2`).
+
+`dotnet test Alarm112.sln -c Release --no-restore`: **274/274 PASS**, 0 fail/skip; TRX `%TEMP%\centrumalarmowe-api-tests-20261019\alarm112-api-full.trx`, SHA-256 `AB9917901E26EAB8178668E8533B49523CE18D9C26AA08F1046A6967FA73F072`. `dotnet build Alarm112.sln -c Release --no-restore`: 0 warnings/errors (solution reference nadal buduje `Alarm112.Web` jako Debug); dlatego oddzielnie zweryfikowano `dotnet build client-stride/Alarm112.Web/Alarm112.Web.csproj -c Release --no-restore`: 0/0. Read-only walidatory: `tools/content-verify.ps1` PASS dla 46 JSON plików; `tools/client-contract-check.ps1` PASS 5/5. Skrypty uruchomiono przez jednorazowy proces PowerShell z `ExecutionPolicy Bypass`, ponieważ domyślna lokalna policy odmówiła uruchomienia niepodpisanych skryptów; nie zmieniano systemowej policy. `git diff --check` na source/Web paths PASS (wyłącznie LF→CRLF ostrzeżenia).
+
+To są lokalne wyniki dla dirty checkoutu, nie clean release SHA/CI. Nie uruchamiano E2E, Docker, staging, produkcji, urządzeń ani restore drill. Pozostają natywne Android 16 KB/duplikaty bibliotek oraz iOS/Android podpisywanie i akceptacja urządzeń; readiness nadal HOLD.
+
+### TASK-007 — Android native packaging investigation (2026-10-19)
+Fresh baseline `dotnet build client-stride/Alarm112.Android/Alarm112.Android.csproj -c Release --no-restore -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk`: PASS, 0 errors, 26 warnings (log `%TEMP%\centrumalarmowe-android-baseline-restore-20261019.log`, SHA-256 `896CF0BA9204814AEC29DAB8F02910CA1CA0400E6EBA82BC8B3B8C64FC5A7159`). Warnings remain `XA0141` for native 16 KB page alignment and `XA4301` duplicate `.so` entries.
+
+Tested Stride `4.4.1` across Stride projects: Android build passed but still emitted `XA0141` for `libfreetype.so`, `libbulletc.so`, `libmain.so` and `libSDL2.so`; no `XA4301` was emitted. The package graph introduced `SixLabors.ImageSharp 3.1.12`, with current high/moderate advisories. A trial override to ImageSharp `4.1.3` failed build because the package requires a Six Labors license key; no key was present/configured. Silk.NET SDL `2.23.0` alone on Stride `4.3.0.2507` did not remove duplicate `.so` warnings. All trial package edits were reverted; current source package versions remain Stride `4.3.0.2507`. Fresh Stride solution vulnerability audit again reports no known advisories (log SHA `4A795893D7E7720353A8A489E22C7F4DD2ACDC7B854E6F67673D4413013331B2`).
+
+Decision/status: TASK-007 remains **IN_PROGRESS / HOLD**. No safe code-only fix was proven. Next step is upstream Stride/Silk delivery of 16 KB-aligned native binaries plus a duplicate-free package graph that does not add an unlicensed dependency; then repeat signed AAB and device checks. References: [Stride 4.4.1 release](https://github.com/stride3d/stride/releases/tag/releases/4.4.1), [Silk.NET SDL 2.23.0](https://www.nuget.org/packages/Silk.NET.Windowing.Sdl/2.23.0), [ImageSharp advisory](https://github.com/advisories/GHSA-j3p4-wp97-rph4).

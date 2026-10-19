@@ -7,8 +7,12 @@
 ## 1. Wybrany Serwer Produkcyjny
 
 - **Host SSH**: `ubuntu@51.38.129.135` (`gbcom2.vps.ovh.net`)
-- **Katalog Aplikacji**: `/opt/apps/centrum-alarmowe`
-- **Katalog Wspólnego Proxy Caddy**: `/opt/infra/caddy`
+- **Katalog aktualnej instancji**: `/opt/apps/centrum-alarmowe`
+- **Compose produkcyjny**: `/opt/apps/centrum-alarmowe/deploy/ovh/compose.production.yml`
+- **Kontenery aktualnej instancji**: `centrum-alarmowe-api`, `centrum-alarmowe-web`,
+  `centrum-alarmowe-db`
+- **Uwaga**: katalog na VPS nie jest obecnie repozytorium Git; przed aktualizacją trzeba
+  dostarczyć zweryfikowaną paczkę/checkout i wykonać backup.
 
 ---
 
@@ -16,31 +20,41 @@
 
 ### Pierwsze Wdrożenie (First Deploy)
 ```bash
-ssh ubuntu@51.38.129.135
+ssh ubuntu@vps-49d453fc.vps.ovh.net
 cd /opt/apps/centrum-alarmowe
-sudo ./deploy/ovh/deploy-first.sh
+# Najpierw przygotuj checkout/paczkę i backup zgodnie z STATUS.md.
 ```
 
 ### Aktualizacja Wdrożenia (Update Deploy)
 ```bash
-ssh ubuntu@51.38.129.135
+ssh ubuntu@vps-49d453fc.vps.ovh.net
 cd /opt/apps/centrum-alarmowe
-sudo ./deploy/ovh/deploy-update.sh main
+# Aktualizacja dopiero po przygotowaniu zweryfikowanego checkoutu.
 ```
 
 ### Wykonanie Kopia Zapasowej (Backup)
 ```bash
-ssh ubuntu@51.38.129.135
+ssh ubuntu@vps-49d453fc.vps.ovh.net
 cd /opt/apps/centrum-alarmowe
-sudo ./deploy/ovh/backup.sh
+bash deploy/ovh/backup.sh
 ```
 
 ### Cofnięcie Wdrożenia (Rollback)
 ```bash
-ssh ubuntu@51.38.129.135
+ssh ubuntu@vps-49d453fc.vps.ovh.net
 cd /opt/apps/centrum-alarmowe
-sudo ./deploy/ovh/rollback.sh RELEASE_ID
+bash deploy/ovh/rollback.sh /home/ubuntu/backups/centrum-alarmowe/<UTC_TIMESTAMP>
 ```
+
+Aktualizacja przyjmuje zweryfikowaną paczkę źródłową, ponieważ katalog produkcyjny nie jest
+repozytorium Git:
+
+```bash
+bash deploy/ovh/deploy-update.sh /home/ubuntu/centrum-alarmowe-current.tar.gz
+```
+
+Paczka nie może zawierać `.env` ani innych sekretów środowiskowych. Skrypt odrzuca taką
+paczkę przed podmianą plików; produkcyjny `.env` pozostaje na VPS i jest objęty osobnym backupem.
 
 ---
 

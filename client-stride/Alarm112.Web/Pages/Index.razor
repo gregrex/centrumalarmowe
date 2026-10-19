@@ -1,0 +1,209 @@
+@page "/"
+@inject AlarmApiClient Api
+@inject SessionHubClient Hub
+@implements IDisposable
+
+<PageTitle>112 / Stanowisko operatora</PageTitle>
+
+<section class="welcome-grid">
+    <div class="hero-panel reveal">
+        <p class="eyebrow">DYŻUR DEMO · CENTRUM MIASTA</p>
+        <h1>Każda sekunda<br /><em>ma znaczenie.</em></h1>
+        <p class="hero-copy">Wspólny dyżur dla operatora, dyspozytora i zespołu kryzysowego. Rozpocznij sesję demo i przejmij centrum miasta.</p>
+        <button class="primary-cta" @onclick="StartSessionAsync" disabled="@busy" aria-busy="@busy">
+            @(busy ? "URUCHAMIAM…" : "ROZPOCZNIJ DYŻUR") <span aria-hidden="true">↗</span>
+        </button>
+        <label class="telemetry-consent">
+            <input type="checkbox" checked="@telemetryConsent" @onchange="ToggleTelemetryConsent" />
+            Zgoda na anonimową telemetrię sesji
+        </label>
+        <div class="trust-row">
+            <span><b>4</b> role do wyboru</span>
+            <span><b>BOTY</b> pomagają</span>
+            <span><b>NA ŻYWO</b> wspólny dyżur</span>
+        </div>
+    </div>
+
+    <div class="briefing-panel reveal delay-1">
+        <div class="panel-kicker">AKTUALNY BRIEFING <span>01 / 04</span></div>
+        <div class="city-silhouette">
+            <div class="radar-ring r1"></div>
+            <div class="radar-ring r2"></div>
+            <div class="map-dot dot-a"></div>
+            <div class="map-dot dot-b"></div>
+            <div class="map-dot dot-c"></div>
+            <div class="map-label">NOWOGRÓD<br /><small>SEKTOR CENTRALNY</small></div>
+        </div>
+        <div class="briefing-foot"><span>18:42</span><span>3 zgłoszenia oczekują</span></div>
+    </div>
+</section>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="error-banner" role="alert">@errorMessage</div>
+}
+
+@if (session is not null)
+{
+    <SessionDashboard Snapshot="session"
+                      SelectedIncidentId="@selectedIncidentId"
+                      IsBusy="@actionBusy"
+                      RealtimeConnected="@realtimeConnected"
+                      OnIncidentSelected="@(EventCallback.Factory.Create<string>(this, SelectIncident))"
+                      OnAction="@(EventCallback.Factory.Create<string>(this, HandleActionAsync))" />
+}
+
+@code {
+    private SessionSnapshotDto? session;
+    private bool busy;
+    private bool actionBusy;
+    private bool telemetryConsent;
+    private bool realtimeConnected;
+    private string? errorMessage;
+    private string? selectedIncidentId;
+    private PeriodicTimer? timer;
+    private CancellationTokenSource? refreshCts;
+
+    private void SelectIncident(string incidentId) => selectedIncidentId = incidentId;
+
+    private void ToggleTelemetryConsent(ChangeEventArgs args)
+    {
+        telemetryConsent = args.Value is bool value && value;
+        Api.TelemetryConsentGranted = telemetryConsent;
+    }
+
+    private async Task StartSessionAsync()
+    {
+        busy = true;
+        errorMessage = null;
+
+        try
+        {
+            session = await Api.CreateDemoSessionAsync()
+                ?? throw new InvalidOperationException("Serwer zwrócił pusty snapshot sesji.");
+            selectedIncidentId = session.Incidents.FirstOrDefault()?.IncidentId;
+
+            Hub.SnapshotInvalidated -= RefreshFromHubAsync;
+            Hub.ConnectionStateChanged -= OnConnectionStateChanged;
+            Hub.SnapshotInvalidated += RefreshFromHubAsync;
+            Hub.ConnectionStateChanged += OnConnectionStateChanged;
+
+            await Hub.ConnectAsync(session.SessionId, "Dispatcher");
+            realtimeConnected = Hub.IsConnected;
+            await Api.TrackAsync("web.session.started", session.SessionId, "start", true);
+            StartRefresh();
+        }
+        catch (Exception ex)
+        {
+            realtimeConnected = false;
+            errorMessage = $"Nie udało się uruchomić dyżuru: {ex.Message}";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void StartRefresh()
+    {
+        refreshCts?.Cancel();
+        refreshCts = new CancellationTokenSource();
+        _ = RefreshLoopAsync(refreshCts.Token);
+    }
+
+    private async Task RefreshLoopAsync(CancellationToken cancellationToken)
+    {
+        timer?.Dispose();
+        timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+                await RefreshOnceAsync();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Połączenie z dyżurem wymaga ponowienia: {ex.Message}";
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RefreshFromHubAsync()
+    {
+        await RefreshOnceAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnConnectionStateChanged(bool connected)
+    {
+        realtimeConnected = connected;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleActionAsync(string unitId)
+    {
+        if (session is null || actionBusy)
+            return;
+
+        var incidentId = selectedIncidentId
+            ?? session.Incidents.FirstOrDefault()?.IncidentId
+            ?? "incident-1";
+        actionBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = await Api.DispatchAsync(new DispatchActionDto
+            {
+                SessionId = session.SessionId,
+                ActorId = "web-operator",
+                ActorRole = "Dispatcher",
+                ActionType = "assign",
+                UnitId = unitId,
+                IncidentId = incidentId,
+                CorrelationId = Guid.NewGuid().ToString("N")
+            });
+            await Api.TrackAsync("web.action.completed", session.SessionId, "dispatch", result?.Accepted == true);
+            errorMessage = result is null ? "Brak odpowiedzi serwera sesji." : result.OutcomeMessage;
+
+            if (result?.Accepted == true)
+                await RefreshOnceAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Akcja nie została wykonana: {ex.Message}";
+        }
+        finally
+        {
+            actionBusy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RefreshOnceAsync()
+    {
+        if (session is null)
+            return;
+
+        var fresh = await Api.GetSessionAsync(session.SessionId);
+        if (fresh is not null)
+        {
+            session = fresh;
+            if (fresh.Incidents.All(x => x.IncidentId != selectedIncidentId))
+                selectedIncidentId = fresh.Incidents.FirstOrDefault()?.IncidentId;
+        }
+    }
+
+    public void Dispose()
+    {
+        Hub.SnapshotInvalidated -= RefreshFromHubAsync;
+        Hub.ConnectionStateChanged -= OnConnectionStateChanged;
+        refreshCts?.Cancel();
+        timer?.Dispose();
+        refreshCts?.Dispose();
+        _ = Hub.DisconnectAsync();
+    }
+}

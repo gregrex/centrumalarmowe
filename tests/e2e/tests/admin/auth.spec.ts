@@ -12,11 +12,11 @@ import { test, expect } from '@playwright/test';
  *
  * Credentials come from env vars (matching docker-compose / CI):
  *   ADMIN_USERNAME  (default: admin)
- *   ADMIN_PASSWORD  (default: AdminPass_dev_only_1)
+ *   ADMIN_PASSWORD  (default: AdminDemoPass_12345)
  */
 
 const ADMIN_USER = process.env.ADMIN_USERNAME ?? 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASSWORD ?? 'AdminPass_dev_only_1';
+const ADMIN_PASS = process.env.ADMIN_PASSWORD ?? 'AdminDemoPass_12345';
 
 function basicAuth(user: string, pass: string): string {
   return 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
@@ -125,7 +125,7 @@ test.describe('AdminWeb Basic Auth — authenticated access', () => {
 
   test('Dashboard shows Status API card when authenticated', async ({ page }) => {
     await page.setExtraHTTPHeaders({ Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) });
-    await page.goto('/admin');
-    await expect(page.getByText('Status API')).toBeVisible();
+    await page.goto('/admin?lang=pl');
+    await expect(page.getByRole('main').getByText('Status API', { exact: true })).toBeVisible();
   });
 });

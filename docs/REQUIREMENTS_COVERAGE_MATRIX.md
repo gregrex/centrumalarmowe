@@ -1,7 +1,10 @@
 # Requirements Coverage Matrix — 112: Centrum Alarmowe
 
-> Generowano: 2026-03-29  
-> Wersja repo: v26 (Real Android Build + Bugfix Freeze)
+> Ostatni przegląd: 2026-08-31
+> Wersja repo: aktualny vertical slice / demo produkcyjne
+>
+> Uwaga: starsze wpisy `MISSING` w tej macierzy pochodziły z audytu bazowego.
+> Bieżący dowód stanu znajduje się w `docs/PROMPTY-AUDYT.md` i `docs/RAPORT-KONCOWY.md`.
 
 ## Legenda statusów
 | Status | Opis |
@@ -17,11 +20,11 @@
 
 | Wymaganie | Backend | Status | Pliki / kod | Test | Uwagi |
 |-----------|---------|--------|-------------|------|-------|
-| Health endpoint | API | ✅ DONE | `Program.cs:/health` | smoke-v26 | wersja pokazuje v25 (powinno v26) |
+| Health endpoint | API | ✅ DONE | `Program.cs:/health` | smoke-v26 | wersja v26 |
 | Swagger UI | API | ✅ DONE | `Program.cs` | brak | ok dla dev |
 | Sesja demo (POST /api/sessions/demo) | API | ✅ DONE | `SessionService.cs` | brak | in-memory |
 | Pobranie sesji (GET /api/sessions/{id}) | API | ✅ DONE | `SessionService.cs` | brak | in-memory |
-| Akcja na sesji (POST /api/sessions/{id}/actions) | API | 🟡 PARTIAL | `SessionService.cs:ApplyActionAsync` | brak | TODO: real action dispatch |
+| Akcja na sesji (POST /api/sessions/{id}/actions) | API | ✅ DONE | `SessionService.cs:ApplyActionAsync` | 264/264 | dispatch/escalate/resolve/coordinate/crisis_activate mutują snapshot lub alerty, idempotencja CorrelationId |
 | SignalR: JoinSession | API | ✅ DONE | `SessionHub.cs` | brak | |
 | SignalR: session.envelope push | API | ✅ DONE | `Program.cs` | brak | |
 | Reference data | API | ✅ DONE | `ReferenceDataService.cs` | brak | |
@@ -38,18 +41,27 @@
 | Dispatch command | API | ✅ DONE | `CityMapService.cs` | brak | |
 | Lobby create/get | API | ✅ DONE | `LobbyService.cs` | brak | |
 | Quick play bootstrap/start | API | ✅ DONE | `QuickPlayService.cs` | brak | |
-| Content validation | API | 🟡 PARTIAL | `ContentValidationService.cs` | brak | dwie referencje do nieistniejących plików |
+| Content validation | API | ✅ DONE | `ContentValidationService.cs`, `ContentValidationCatalog.cs` | 264/264 | katalog wymaganych plików i walidacja wszystkich JSON bundle |
+| Admin scenario catalog | API | ✅ DONE | `AdminContentEndpoints.cs`, `AdminScenarioCatalogService.cs` | AdminScenarioCatalogTests | chroniony read-only odczyt, walidacja i revision `scenarios.catalog.json` |
+| Admin scenario workflow | API | ✅ DONE | `AdminContentWorkflowService.cs`, `024_content_workflow.sql` | AdminContentWorkflowTests, ContentEndpointTests | trwałe wersje, walidacja, bramki Draft/Validation/Playtest/Approved i baseline Released |
+| Admin scenario publish/rollback API | API | ✅ DONE | `AdminContentEndpoints.cs`, `PostgresAdminContentWorkflowStore.cs` | AdminContentWorkflowTests | publikacja tylko Approved, rollback tylko Archived, audyt operacji |
+| Admin operations catalog | API | ✅ DONE | `AdminContentEndpoints.cs`, `AdminOperationsCatalogService.cs` | AdminOperationsCatalogTests | chroniony read-only odczyt i walidacja zdarzeń, akcji, ról i profili botów |
+| Admin bot takeover | API | ✅ DONE | `AdminOperationsEndpoints.cs`, `SessionService.cs` | SessionEndpointTests | chroniona operacja disconnect roli, przejście do Recovery i aktywacja bota |
+| Admin runtime telemetry | API | ✅ DONE | `AdminContentEndpoints.cs`, `AdminRuntimeTelemetryService.cs` | AdminRuntimeTelemetryTests | bounded aggregates z aktualnych snapshotów sesji; bez udawania historycznego BI |
+| Telemetry event ingest/dashboard | API | ✅ DONE | `TelemetryEndpoints.cs`, `TelemetryService.cs`, `025_telemetry_liveops.sql` | TelemetryEndpointTests | zgoda użytkownika, trwały event log PostgreSQL, agregaty okna czasowego |
+| LiveOps feedback API | API | ✅ DONE | `TelemetryEndpoints.cs`, `LiveOpsFeedbackService.cs`, `025_telemetry_liveops.sql` | TelemetryEndpointTests | create/list/update z severity, owner, rekomendacją i statusem |
 | Real Android build endpoints | API | ✅ DONE | `RealAndroidBuildService.cs` | brak | |
 | Near-final slice flow | API | ✅ DONE | `NearFinalSliceService.cs` | brak | |
 | Showcase demo flow | API | ✅ DONE | `ShowcaseDemoService.cs` | brak | |
 | Internal test pack | API | ✅ DONE | `InternalTestService.cs` | brak | |
 | Final handoff | API | ✅ DONE | `FinalHandoffService.cs` | brak | |
-| **CORS** | API | ❌ MISSING | — | — | brak AddCors/UseCors |
-| **Error handling middleware** | API | ❌ MISSING | — | — | brak obsługi wyjątków |
-| **Rate limiting** | API | ❌ MISSING | — | — | |
-| **Structured logging / correlation ID** | API | ❌ MISSING | — | — | tylko default logging |
-| **Versioning API** | API | 🟡 PARTIAL | — | — | /api/ bez numerów wersji |
-| **Input validation** | API | 🟡 PARTIAL | — | — | brak FluentValidation / DataAnnotations |
+| **CORS** | API | ✅ DONE | `Program.cs` | testy API | polityka środowiskowa |
+| **Error handling middleware** | API | ✅ DONE | `Program.cs` | testy API | ProblemDetails |
+| **Rate limiting** | API | ✅ DONE | `Program.cs` | testy security | fixed window |
+| **Structured logging / correlation ID** | API | ✅ DONE | middleware | smoke/logi | |
+| **Versioning API** | API | 🟡 PARTIAL | `Endpoints/`, `/api/v26/*` | 264/264 | starsze endpointy `/api/` współistnieją z wersjonowanymi ścieżkami |
+| **Input validation** | API | ✅ DONE | kontrakty `DataAnnotations`, walidacja endpointów | 264/264 | walidacja transportowa i semantyczna |
+| **Session state transition** | API | ✅ DONE | `SessionStateMachine.cs`, `POST /api/sessions/{id}/state` | SessionServiceTests | allow-lista przejść, zapis snapshotu i broadcast SignalR |
 
 ---
 
@@ -57,11 +69,11 @@
 
 | Wymaganie | Komponent | Status | Pliki / kod | Test | Uwagi |
 |-----------|-----------|--------|-------------|------|-------|
-| Bot fallback dla każdej roli | Application | 🟡 PARTIAL | `BotDirector.cs` | brak | symuluje bez realnej mutacji stanu |
+| Bot fallback dla każdej roli | Application | ✅ DONE | `BotDirector.cs` | BotDirectorTests | strategie dla 4 ról i realne akcje sesji |
 | BotTick hosted service | API | ✅ DONE | `BotTickHostedService.cs` | brak | cykl 5s |
 | Profil bota z JSON | Application | ✅ DONE | `BotDirector.cs` | brak | ładuje bot_profiles.json |
-| AI takeover po disconneccie gracza | Application | ❌ MISSING | — | — | brak obsługi reconnect/takeover |
-| Bot wykonuje realne akcje na sesji | Application | ❌ MISSING | `BotDirector.cs:ExecuteBotTickAsync` | brak | TODO w kodzie |
+| AI takeover po disconnectcie gracza | Application | ✅ DONE | `SessionService`, `SessionHub`, `IConnectionRegistry` | BotDirectorTests, SignalRHubTests | takeover, marker cache i okno ochronne po reconnect |
+| Bot wykonuje realne akcje na sesji | Application | ✅ DONE | `BotDirector.cs:ExecuteBotTickAsync` | BotDirectorTests | akcje przechodzą przez `SessionService.ApplyActionAsync` |
 
 ---
 
@@ -69,11 +81,11 @@
 
 | Wymaganie | Komponent | Status | Pliki / kod | Test | Uwagi |
 |-----------|-----------|--------|-------------|------|-------|
-| Stany: Draft→Lobby→Countdown→Active→Recovery→Summary→Archived | Domain | 🟡 PARTIAL | `SessionState.cs` | brak | enumy istnieją, brak state machine |
-| Idempotentne akcje (ActionId) | API | 🟡 PARTIAL | `SessionActionDto` | brak | pole istnieje, brak deduplication |
+| Stany: Draft→Lobby→Countdown→Active→Recovery→Summary→Archived | Domain | ✅ DONE | `SessionState.cs`, `SessionStateMachine.cs` | SessionServiceTests | centralna allow-lista przejść i endpoint mutacji |
+| Idempotentne akcje (CorrelationId) | API | ✅ DONE | `SessionService.cs` | testy sesji | Redis/in-memory deduplication |
 | RealtimeEnvelopeDto push po akcji | API | ✅ DONE | `Program.cs` | brak | |
 | Heartbeat SignalR | API | ✅ DONE | `SessionHub.cs` | brak | |
-| Reconnect / takeover | API | ❌ MISSING | — | — | poza zakresem v26 |
+| Reconnect / takeover | API | ✅ DONE | `SessionHub.cs`, `SessionService.cs` | SignalRHubTests, SessionServiceTests | role wracają do gracza, bot oddaje sterowanie |
 
 ---
 
@@ -82,14 +94,14 @@
 | Wymaganie | Komponent | Status | Pliki / kod | Test | Uwagi |
 |-----------|-----------|--------|-------------|------|-------|
 | Health endpoint | AdminWeb | ✅ DONE | `Program.cs` | brak | |
-| Dashboard | AdminWeb | ❌ MISSING | — | — | tylko scaffold HTML |
-| Zarządzanie scenariuszami | AdminWeb | ❌ MISSING | — | — | |
-| Event catalog | AdminWeb | ❌ MISSING | — | — | |
-| Zarządzanie rolami/botami | AdminWeb | ❌ MISSING | — | — | |
-| Telemetry | AdminWeb | ❌ MISSING | — | — | |
-| Zarządzanie sesjami | AdminWeb | ❌ MISSING | — | — | |
-| Liveops | AdminWeb | ❌ MISSING | — | — | |
-| Autentykacja admina | AdminWeb | ❌ MISSING | — | — | brak auth całkowicie |
+| Dashboard | AdminWeb | ✅ DONE | `Program.cs`, `Dashboard.html` | AdminDashboardEndpointTests | sesje, content, incydenty, jednostki, boty, flags, legal, ads |
+| Zarządzanie scenariuszami | AdminWeb | ✅ DONE | `Dashboard.html`, `admin.js`, workflow proxy | AdminContentWorkflowTests, E2E | edytor JSON, Draft, bramki review, publish i rollback; bez zapisu do pliku źródłowego |
+| Event catalog | AdminWeb | 🟡 PARTIAL | `AdminOperationsCatalogService.cs`, `AdminContentEndpoints.cs`, `admin.js` | AdminOperationsCatalogTests, E2E | odczyt i walidacja typów zdarzeń/akcji; brak edytora i publikacji |
+| Zarządzanie rolami/botami | AdminWeb | 🟡 PARTIAL | `AdminOperationsCatalogService.cs`, `admin.js` | AdminOperationsCatalogTests, E2E | odczyt ról i profili botów; brak edycji polityk |
+| Telemetry | AdminWeb | ✅ DONE | `telemetry-dashboard-proxy`, `admin.js`, `Dashboard.html` | TelemetryEndpointTests, E2E | runtime + trwałe agregaty ostatnich 24 h; zewnętrzne BI/tracing poza MVP |
+| Zarządzanie sesjami | AdminWeb | ✅ DONE | `AdminOperationsEndpoints.cs`, `sessions-proxy`, `session-end-proxy` | SessionEndpointTests, E2E | stronicowane listowanie, filtr stanu, kontrolowane zakończenie do `Summary` i bot takeover |
+| Liveops | AdminWeb | ✅ DONE | `liveops-feedback-proxy`, `admin.js`, `Dashboard.html` | TelemetryEndpointTests, E2E | kolejka feedbacku buildów z P0–P3, ownerem, akcją i statusem; bez scheduler'a release |
+| Autentykacja admina | AdminWeb | ✅ DONE | `Program.cs` | AdminDashboardEndpointTests | Basic Auth dla `/admin` i ścieżek operacyjnych |
 
 ---
 
@@ -108,7 +120,7 @@
 | Panel aktywnych zdarzeń | Stride/UI | 🟡 PARTIAL | `UI/` | brak | |
 | Raport końca zmiany | Stride/UI/Reports | 🟡 PARTIAL | `UI/Reports/` (7 pliki) | brak | |
 | AI boty w Stride | Stride/Bots | 🟡 PARTIAL | `Bots/` (4 pliki) | brak | |
-| Networking / SignalR | Stride/Networking | 🟡 PARTIAL | `Networking/` (2 pliki) | brak | |
+| Networking / SignalR | Stride/Networking | 🟡 PARTIAL | `SessionNetworkClient.cs`, `GameSessionManager.cs` | client-contract-check, build Stride | SignalR, JoinSession/ClaimRole, reconnect i envelope są spięte; brak testu na fizycznym urządzeniu |
 | Coop | Stride/Coop | 🟡 PARTIAL | `Coop/` (1 plik) | brak | minimalny |
 | Quick play | Stride/QuickPlay | 🟡 PARTIAL | `QuickPlay/` (2 pliki) | brak | |
 
@@ -122,11 +134,11 @@
 | Porty z .env | infra | ✅ DONE | `.env.example`, `docker-compose.yml` | brak | |
 | Dockerfile API | API | ✅ DONE | `src/Alarm112.Api/Dockerfile` | brak | |
 | Dockerfile AdminWeb | AdminWeb | ✅ DONE | `src/Alarm112.AdminWeb/Dockerfile` | brak | |
-| Healthchecks w docker-compose | infra | ❌ MISSING | — | — | brak healthcheck sekcji |
-| Wolumeny dla bazy danych | infra | ❌ MISSING | — | — | brak persist volume |
-| DB migracje | db | 🟡 PARTIAL | `db/schema/001_init.sql...021` | brak | szkielety, nieaplikowane |
-| Redis jako store | infra | ❌ MISSING | — | — | tylko w compose, brak implementacji |
-| Caddy reverse proxy | infra | ❌ MISSING | — | — | brak Caddyfile |
+| Healthchecks w docker-compose | infra | ✅ DONE | `infra/docker-compose.yml` | verify-running | |
+| Wolumeny dla bazy danych | infra | ✅ DONE | `infra/docker-compose.yml` | compose | |
+| DB migracje | db | ✅ DONE | `db/schema/001_init.sql...025` | verify-running, PostgreSQL journal | 024 dodaje CMS, 025 trwały event log telemetrii i feedback LiveOps |
+| Redis jako store | infra | 🟡 PARTIAL | `RedisDistributedCacheService`, `RedisDistributedLockService` | smoke Docker | Redis obsługuje cache/lock/backplane; trwały snapshot sesji jest w PostgreSQL |
+| Caddy reverse proxy | infra | ✅ DONE | `deploy/ovh/Caddyfile.project.caddy` | public smoke | shared `gbcom_proxy` |
 
 ---
 
@@ -136,7 +148,7 @@
 |-----------|-----------|--------|-------|------|-------|
 | JSON bundles content-driven | data | ✅ DONE | `data/content/*.json` | content-verify.ps1 | |
 | Reference data bundles | data | ✅ DONE | `data/reference/*.json` | smoke | |
-| Content validation endpoint | API | 🟡 PARTIAL | `ContentValidationService.cs` | brak | sprawdza tylko 4 pliki (2 błędne ścieżki) |
+| Content validation endpoint | API | ✅ DONE | `ContentValidationService.cs`, `ContentValidationCatalog.cs` | 264/264 | sprawdza wymagane katalogi/pliki i wszystkie JSON-y |
 | Content verify script | tools | ✅ DONE | `tools/content-verify.ps1` | — | |
 
 ---
@@ -145,13 +157,14 @@
 
 | Wymaganie | Komponent | Status | Pliki | Wynik | Uwagi |
 |-----------|-----------|--------|-------|-------|-------|
-| Smoke testy per wersja | tools | ✅ DONE | `tools/smoke-v*.ps1`, `.sh` | PASS | tylko sprawdzają obecność plików |
-| API integration tests | tests | ❌ MISSING | — | — | brak projektu testowego |
-| E2E Playwright (web) | tests | ❌ MISSING | — | — | brak |
+| Smoke testy per wersja | tools | ✅ DONE | `tools/smoke-v*.ps1`, `.sh` | PASS | sprawdzają build, endpointy, content, demo i dispatch |
+| API integration tests | tests | ✅ DONE | `tests/Alarm112.Api.Tests` | 274/274 | endpointy sesji, bezpieczeństwa, reklam, prawne, SMTP, Relay, katalogi, telemetryka i CMS workflow |
+| E2E Playwright (web) | tests | ✅ DONE | `tests/e2e` | 124/124 | API + AdminWeb + klient `/game/`; Chromium w lokalnym Dockerze |
 | E2E Appium (mobile) | tests | ❌ MISSING | — | — | brak; OUT-OF-SCOPE v26 |
-| Unit tests | tests | ❌ MISSING | — | — | brak |
-| verify.ps1 (real build+test) | tools | ❌ MISSING | `tools/verify.ps1` | PLACEHOLDER | tylko printuje stubs |
-| docker-verify.ps1 | tools | 🟡 PARTIAL | `tools/docker-verify.ps1` | działa | brak smoke po up |
+| Unit tests | tests | ✅ DONE | `tests/Alarm112.Api.Tests` | 274/274 | testy domenowych serwisów, adapterów, telemetryki, workflow CMS i operacji sesji |
+| verify.ps1 (real build+test) | tools | ✅ DONE | `tools/verify.ps1` | 274/274 | restore/build/test/content/smoke; `RESULT: ALL GATES PASS` |
+| verify.sh (real build+test) | tools | ✅ DONE | `tools/verify.sh` | — | odpowiednik bash |
+| docker-verify.ps1 | tools | ✅ DONE | `tools/docker-verify.ps1` | Docker smoke | build/up, sesja+dispatch, telemetria/LiveOps, AdminWeb i bezpieczne down bez kasowania wolumenu |
 
 ---
 
@@ -161,7 +174,7 @@
 |-----------|-----------|--------|-------|-------|
 | 4 role (CallOperator, Dispatcher, OperationsCoordinator, CrisisOfficer) | Domain | ✅ DONE | `RoleType.cs` | |
 | Role-based HUD | Stride | 🟡 PARTIAL | `UI/Huds/` | |
-| Autentykacja API | API | ❌ MISSING | — | brak; uwaga: OUT-OF-SCOPE v26 per docs |
+| Autentykacja API | API | 🟡 PARTIAL | `Program.cs`, JWT Bearer | testy security | mechanizm i polityki są gotowe, wymaganie pozostaje opcjonalne per środowisko |
 
 ---
 
@@ -169,11 +182,11 @@
 
 | Wymaganie | Status | Uwagi |
 |-----------|--------|-------|
-| CORS | ❌ MISSING | API bezpośrednio brak konfiguracji |
-| Rate limiting | ❌ MISSING | |
-| Input sanitization | 🟡 PARTIAL | brak walidacji wejść |
+| CORS | ✅ DONE | konfiguracja środowiskowa |
+| Rate limiting | ✅ DONE | fixed window |
+| Input sanitization | ✅ DONE | DataAnnotations + walidacja kontraktów |
 | Sekrety w user-secrets | 🟡 PARTIAL | .env.example istnieje, bez secrets w repo |
-| HTTPS | 🟡 PARTIAL | brak konfiguracji, docker EXPOSE 8080 |
+| HTTPS | ✅ DONE | Caddy + publiczne domeny |
 
 ---
 
@@ -181,14 +194,14 @@
 
 | Kategoria | DONE | PARTIAL | MISSING |
 |-----------|------|---------|---------|
-| Backend API (endpoints) | 26 | 5 | 3 |
-| AI Boty | 2 | 1 | 2 |
-| Session State | 2 | 2 | 1 |
-| Admin Web | 1 | 0 | 8 |
+| Backend API (endpoints) | 41 | 1 | 0 |
+| AI Boty | 5 | 0 | 0 |
+| Session State | 5 | 0 | 0 |
+| Admin Web | 6 | 3 | 0 |
 | Stride Client | 0 | 14 | 0 |
-| Infrastruktura | 4 | 1 | 5 |
-| Content Pipeline | 3 | 1 | 0 |
-| Testy | 1 | 1 | 5 |
-| Role/Uprawnienia | 2 | 1 | 1 |
-| Bezpieczeństwo | 0 | 2 | 3 |
-| **RAZEM** | **41** | **28** | **28** |
+| Infrastruktura | 8 | 1 | 0 |
+| Content Pipeline | 4 | 0 | 0 |
+| Testy | 6 | 1 | 1 |
+| Role/Uprawnienia | 1 | 2 | 0 |
+| Bezpieczeństwo | 4 | 1 | 0 |
+| **RAZEM** | **77** | **23** | **3** |

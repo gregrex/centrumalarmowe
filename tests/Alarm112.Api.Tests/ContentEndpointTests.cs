@@ -24,6 +24,54 @@ public sealed class ContentEndpointTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
+    public async Task AdminScenarioCatalog_ReturnsValidatedCatalog()
+    {
+        var response = await _client.GetAsync("/api/admin/content/scenarios");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(payload.GetProperty("isValid").GetBoolean());
+        Assert.Equal(5, payload.GetProperty("chapters").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task AdminOperationsCatalog_ReturnsValidatedCatalog()
+    {
+        var response = await _client.GetAsync("/api/admin/content/operations");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(payload.GetProperty("isValid").GetBoolean());
+        Assert.Equal(3, payload.GetProperty("incidentTypes").GetArrayLength());
+        Assert.Equal(4, payload.GetProperty("roles").GetArrayLength());
+        Assert.Equal(3, payload.GetProperty("botProfiles").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task AdminRuntimeTelemetry_ReturnsRuntimeAggregate()
+    {
+        var response = await _client.GetAsync("/api/admin/telemetry/runtime");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(payload.GetProperty("activeSessions").GetInt32() >= 0);
+        Assert.True(payload.GetProperty("sessionsSampled").GetInt32() >= 0);
+        Assert.True(payload.TryGetProperty("stateCounts", out _));
+    }
+
+    [Fact]
+    public async Task AdminScenarioWorkflow_ReturnsReleasedBaseline()
+    {
+        var response = await _client.GetAsync("/api/admin/content/scenarios/workflow");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("config/scenarios.catalog.json", payload.GetProperty("bundle").GetString());
+        Assert.Equal("Released", payload.GetProperty("activeVersion").GetProperty("lifecycleState").GetString());
+        Assert.True(payload.GetProperty("history").GetArrayLength() >= 1);
+    }
+
+    [Fact]
     public async Task HomeHub_Returns200()
     {
         var response = await _client.GetAsync("/api/home-hub");

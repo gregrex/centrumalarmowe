@@ -8,7 +8,8 @@ import { test, expect } from '@playwright/test';
  */
 
 const ADMIN_USER = process.env.ADMIN_USERNAME ?? 'admin';
-const ADMIN_PASS = process.env.ADMIN_PASSWORD ?? 'AdminPass_dev_only_1';
+const ADMIN_PASS = process.env.ADMIN_PASSWORD ?? 'AdminDemoPass_12345';
+const API_BASE = process.env.API_BASE ?? 'http://localhost:5080';
 
 function basicAuth(user: string, pass: string): string {
   return 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
@@ -76,28 +77,28 @@ test.describe('AdminWeb dashboard', () => {
     });
 
     test('Dashboard has API Status card', async ({ page }) => {
-      await page.goto('/admin');
-      await expect(page.getByText('Status API')).toBeVisible();
+      await page.goto('/admin?lang=pl');
+      await expect(page.getByRole('main').getByText('Status API', { exact: true })).toBeVisible();
     });
 
     test('Dashboard has Content Validation card', async ({ page }) => {
-      await page.goto('/admin');
-      await expect(page.getByText('Walidacja contentu')).toBeVisible();
+      await page.goto('/admin?lang=pl');
+      await expect(page.getByRole('main').getByText('Walidacja contentu', { exact: true })).toBeVisible();
     });
 
     test('Dashboard has Session Demo card', async ({ page }) => {
-      await page.goto('/admin');
-      await expect(page.getByText('Sesje demo')).toBeVisible();
+      await page.goto('/admin?lang=pl');
+      await expect(page.getByRole('main').getByText('Sesje demo', { exact: true })).toBeVisible();
     });
 
     test('Dashboard has Reference Data card', async ({ page }) => {
-      await page.goto('/admin');
-      await expect(page.getByText('Reference data')).toBeVisible();
+      await page.goto('/admin?lang=en');
+      await expect(page.getByRole('main').getByText('Reference Data', { exact: true })).toBeVisible();
     });
 
     test('Dashboard has City Map card', async ({ page }) => {
-      await page.goto('/admin');
-      await expect(page.getByText('City Map')).toBeVisible();
+      await page.goto('/admin?lang=en');
+      await expect(page.getByRole('main').getByText('City Map', { exact: true })).toBeVisible();
     });
 
     test('Dashboard links are present', async ({ page }) => {
@@ -105,6 +106,132 @@ test.describe('AdminWeb dashboard', () => {
       const links = page.locator('a.btn');
       const count = await links.count();
       expect(count).toBeGreaterThan(3);
+    });
+
+    test('Scenario catalog proxy returns validated live bundle', async ({ request }) => {
+      const response = await request.get('/api/admin/scenarios-proxy', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body).toHaveProperty('isValid', true);
+      expect(body.chapters).toHaveLength(5);
+    });
+
+    test('Scenario workflow proxy returns released baseline', async ({ request }) => {
+      const response = await request.get('/api/admin/scenario-workflow-proxy', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body.bundle).toBe('config/scenarios.catalog.json');
+      expect(body.activeVersion.lifecycleState).toBe('Released');
+      expect(body.history.length).toBeGreaterThanOrEqual(1);
+    });
+
+    test('Operations catalog proxy returns validated events and bot profiles', async ({ request }) => {
+      const response = await request.get('/api/admin/operations-catalog-proxy', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body).toHaveProperty('isValid', true);
+      expect(body.incidentTypes).toHaveLength(3);
+      expect(body.actions).toHaveLength(5);
+      expect(body.roles).toHaveLength(4);
+      expect(body.botProfiles).toHaveLength(3);
+    });
+
+    test('Runtime telemetry proxy returns bounded live aggregates', async ({ request }) => {
+      const response = await request.get('/api/admin/telemetry-runtime-proxy', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body.activeSessions).toBeGreaterThanOrEqual(0);
+      expect(body.sessionsSampled).toBeGreaterThanOrEqual(0);
+      expect(body).toHaveProperty('stateCounts');
+    });
+
+    test('Historical telemetry proxy returns durable aggregates', async ({ request }) => {
+      const response = await request.get('/api/admin/telemetry-dashboard-proxy?limit=5000', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body.totalEvents).toBeGreaterThanOrEqual(0);
+      expect(body).toHaveProperty('eventsByName');
+      expect(body).toHaveProperty('feedback');
+    });
+
+    test('LiveOps feedback proxy returns persisted review queue', async ({ request }) => {
+      const response = await request.get('/api/admin/liveops-feedback-proxy?limit=100', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(Array.isArray(body)).toBeTruthy();
+    });
+
+    test('Session operations proxy lists and ends a demo session', async ({ request }) => {
+      const created = await request.post(`${API_BASE}/api/sessions/demo`);
+      expect(created.status()).toBe(200);
+      const session = await created.json();
+
+      const listed = await request.get('/api/admin/sessions-proxy?page=1&pageSize=50&state=Active', {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(listed.status()).toBe(200);
+      const listBody = await listed.json();
+      expect(listBody.items.some((item: { sessionId: string }) => item.sessionId === session.sessionId)).toBeTruthy();
+
+      const ended = await request.post(`/api/admin/session-end-proxy/${session.sessionId}`, {
+        headers: { Authorization: basicAuth(ADMIN_USER, ADMIN_PASS) },
+      });
+      expect(ended.status()).toBe(200);
+      expect((await ended.json()).toState).toBe('Summary');
+    });
+
+    test('Dashboard exposes telemetry and LiveOps card', async ({ page }) => {
+      await page.goto('/admin?lang=en', {
+        httpCredentials: { username: ADMIN_USER, password: ADMIN_PASS },
+      });
+      await expect(page.getByText('Telemetria i LiveOps', { exact: true })).toBeVisible();
+    });
+
+    test('Dashboard exposes session operations and refreshes the list', async ({ page }) => {
+      await page.goto('/admin?lang=pl', {
+        httpCredentials: { username: ADMIN_USER, password: ADMIN_PASS },
+      });
+      await expect(page.getByText('Zarządzanie sesjami', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Odśwież sesje' }).click();
+      await expect(page.locator('#admin-session-message')).toContainText('Sesje:', { timeout: 10000 });
+    });
+
+    test('Admin dashboard remains usable on a phone viewport', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/admin?lang=pl', {
+        httpCredentials: { username: ADMIN_USER, password: ADMIN_PASS },
+      });
+      await expect(page.getByText('Telemetria i LiveOps', { exact: true })).toBeVisible();
+      const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+      expect(horizontalOverflow).toBeFalsy();
+    });
+
+    test('Player dashboard remains usable on a phone viewport', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/game/?lang=pl');
+      await expect(page.getByText('ROZPOCZNIJ DYŻUR', { exact: false })).toBeVisible();
+      const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+      expect(horizontalOverflow).toBeFalsy();
+    });
+
+    test('Player can start a demo duty from the phone viewport', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/game/?lang=pl');
+      await page.getByRole('button', { name: /ROZPOCZNIJ DYŻUR/ }).click();
+      await expect(page.getByRole('heading', { name: 'Centrum operacyjne' })).toBeVisible({ timeout: 15000 });
+      await expect(page.getByRole('button', { name: /Wyślij jednostkę/ }).first()).toBeVisible();
     });
   });
 });

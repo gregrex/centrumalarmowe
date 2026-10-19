@@ -51,6 +51,46 @@ public static class SessionEndpoints
                 return Results.Ok(snapshot);
             });
 
+        app.MapPost("/api/sessions/{sessionId}/state",
+            async (string sessionId, SessionStateTransitionRequest? request,
+                   [FromServices] ISessionService sessionService,
+                   [FromServices] IHubContext<SessionHub> hub,
+                   CancellationToken cancellationToken) =>
+            {
+                if (request is null)
+                    return Results.Problem(
+                        title: "Request body is required.",
+                        detail: "Provide targetState and optionally reason.",
+                        statusCode: StatusCodes.Status400BadRequest);
+                if (!IsValidSessionId(sessionId))
+                    return InvalidSessionIdResult();
+
+                var validationResults = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+                var context = new System.ComponentModel.DataAnnotations.ValidationContext(request);
+                if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(request, context, validationResults, true))
+                {
+                    var errors = validationResults
+                        .GroupBy(v => v.MemberNames.FirstOrDefault() ?? "general")
+                        .ToDictionary(g => g.Key, g => g.Select(v => v.ErrorMessage ?? "Invalid value.").ToArray());
+                    return Results.ValidationProblem(errors);
+                }
+
+                var result = await sessionService.TransitionStateAsync(
+                    sessionId, request.TargetState, request.Reason, cancellationToken);
+                if (!result.Success)
+                    return Results.BadRequest(result);
+
+                await hub.Clients.Group(sessionId).SendAsync(
+                    "session.envelope",
+                    new RealtimeEnvelopeDto(
+                        Guid.NewGuid().ToString("N"), sessionId, "session.state.changed",
+                        DateTimeOffset.UtcNow, "session-lifecycle", "state_transition", "1.0",
+                        new { sessionId, fromState = result.FromState, toState = result.ToState, result.Message }),
+                    cancellationToken);
+
+                return Results.Ok(result);
+            }).RequireAuthorization();
+
         app.MapPost("/api/sessions/{sessionId}/actions",
             async (string sessionId, SessionActionDto? action, [FromServices] ISessionService sessionService,
                    [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>

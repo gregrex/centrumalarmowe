@@ -51,6 +51,7 @@ var usingPostgres = builder.Services.AddAlarm112Services(
 
 // Security (optional): JWT auth can be enabled per-environment via configuration.
 var requireAuth = builder.Configuration.GetValue<bool>("Security:RequireAuth");
+var allowAnonymousDemoSessions = builder.Configuration.GetValue<bool>("Security:AllowAnonymousDemoSessions");
 
 // IMPORTANT: Always register authorization policies and services, even when auth is disabled.
 // This allows endpoints to use .RequireAuthorization() without errors.
@@ -138,6 +139,16 @@ builder.Services.AddRateLimiter(options =>
         limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
         limiter.QueueLimit = 10;
     });
+    options.AddFixedWindowLimiter("admin-content", limiter =>
+    {
+        limiter.Window = TimeSpan.FromSeconds(10);
+        // The admin dashboard may fan out several read-only probes in parallel.
+        // Keep this separate from session mutations while allowing one dashboard
+        // refresh and its E2E/browser workers to complete without false 429s.
+        limiter.PermitLimit = 120;
+        limiter.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiter.QueueLimit = 5;
+    });
     options.RejectionStatusCode = 429;
 });
 
@@ -163,6 +174,12 @@ startupLogger.LogInformation("Session store: {StoreType}",
 // Startup validation — fail fast if production config is incomplete
 var isProduction = app.Environment.IsProduction();
 var jwtKeyAtRuntime = app.Configuration["Security:Jwt:SigningKey"];
+if (isProduction && !requireAuth)
+    throw new InvalidOperationException(
+        "Security:RequireAuth must be true in production. Set Security__RequireAuth=true.");
+if (isProduction && app.Configuration.GetValue<bool>("Security:EnableDevTokenEndpoint"))
+    throw new InvalidOperationException(
+        "Security:EnableDevTokenEndpoint must be false in production.");
 if (isProduction && string.IsNullOrWhiteSpace(jwtKeyAtRuntime))
     throw new InvalidOperationException(
         "Security:Jwt:SigningKey is required in production. Set the Security__Jwt__SigningKey environment variable.");
@@ -223,7 +240,10 @@ if (requireAuth)
             path.StartsWith("/health", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase);
+            path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admob/ssv/reward", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/api/rewarded-ads", StringComparison.OrdinalIgnoreCase) ||
+            (allowAnonymousDemoSessions && IsAnonymousDemoSessionPath(context.Request));
 
         var requiresAuthPath =
             path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||
@@ -281,6 +301,28 @@ app.MapGet("/health/backend", async (
     });
 });
 
+static bool IsAnonymousDemoSessionPath(HttpRequest request)
+{
+    var segments = request.Path.Value?
+        .Trim('/')
+        .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    if (segments is null || segments.Length < 3 ||
+        !segments[0].Equals("api", StringComparison.OrdinalIgnoreCase) ||
+        !segments[1].Equals("sessions", StringComparison.OrdinalIgnoreCase))
+        return false;
+
+    const string demoPrefix = "demo-";
+    var sessionId = segments[2];
+    if (!sessionId.StartsWith(demoPrefix, StringComparison.OrdinalIgnoreCase) ||
+        !Guid.TryParseExact(sessionId[demoPrefix.Length..], "N", out _))
+        return false;
+
+    return (segments.Length == 3 && request.Method.Equals(HttpMethods.Get, StringComparison.OrdinalIgnoreCase))
+        || (segments.Length == 4 &&
+            segments[3].Equals("dispatch-action", StringComparison.OrdinalIgnoreCase) &&
+            request.Method.Equals(HttpMethods.Post, StringComparison.OrdinalIgnoreCase));
+}
+
 // Endpoint groups — each group in its own file under Endpoints/
 app.MapAuthEndpoints();
 app.MapSessionEndpoints();
@@ -292,6 +334,12 @@ app.MapHudEndpoints();
 app.MapShowcaseEndpoints();
 app.MapLocalizedContentEndpoints();
 app.MapFeatureFlagEndpoints();
+app.MapAdminContentEndpoints();
+app.MapAdminOperationsEndpoints();
+app.MapLegalEndpoints();
+app.MapAdsAdminEndpoints();
+app.MapRewardedAdEndpoints();
+app.MapTelemetryEndpoints();
 
 app.MapHub<SessionHub>("/hubs/session");
 

@@ -1,6 +1,5 @@
 using Foundation;
 using Stride.Engine;
-using Stride.Starter;
 using UIKit;
 
 namespace Alarm112.iOS;
@@ -15,24 +14,26 @@ namespace Alarm112.iOS;
 ///       Cross-compile from Windows using: dotnet build -r ios-arm64 with remote Mac.
 /// </summary>
 [Register("AppDelegate")]
-public class AppDelegate : StrideApplicationDelegate
+public class AppDelegate : UIApplicationDelegate
 {
-    public override bool FinishedLaunching(UIApplication app, NSDictionary options)
+    private Stride.Engine.Game? _game;
+
+    public override bool FinishedLaunching(UIApplication app, NSDictionary? options)
     {
-        Game = new Stride.Engine.Game();
+        _game = new Stride.Engine.Game();
 
         // Keep screen on during active session (mirrors Android KeepScreenOn)
         UIApplication.SharedApplication.IdleTimerDisabled = true;
-        return base.FinishedLaunching(app, options);
+        return true;
     }
 
     public override void WillTerminate(UIApplication application)
     {
-        Game.Dispose();
+        _game?.Dispose();
     }
 }
 
 internal static class Program
 {
-    static void Main(string[] args) => UIApplication.Main(args, null, nameof(AppDelegate));
+    static void Main(string[] args) => UIApplication.Main(args, null, typeof(AppDelegate));
 }

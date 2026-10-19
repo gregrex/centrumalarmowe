@@ -68,17 +68,20 @@ $env:API_BASE="http://localhost:5090"; npm test
 tests/e2e/
   tests/
     api/
-      health.spec.ts      — /health endpoint (4 testy)
-      sessions.spec.ts    — sesja demo, snapshot, akcje (6 testów)
-      content.spec.ts     — content/reference data endpoints (20+ testów)
-      lobby.spec.ts       — lobby endpoints (4 testy)
-      errors.spec.ts      — obsługa błędów, Swagger UI (5 testów)
-      flow.spec.ts        — pełny przepływ sesji (3 testy)
+      health.spec.ts      — /health endpoint
+      sessions.spec.ts    — sesja demo, snapshot, akcje i state machine
+      content.spec.ts     — content/reference data endpoints
+      lobby.spec.ts       — lobby endpoints
+      errors.spec.ts      — obsługa błędów, Swagger UI
+      flow.spec.ts        — pełny przepływ sesji
     admin/
-      admin-panel.spec.ts — AdminWeb dashboard (8 testów)
+      admin-panel.spec.ts — AdminWeb dashboard i Basic Auth
   playwright.config.ts
   package.json
 ```
+
+Ostatni lokalny przebieg: `npm test` — **124/124 PASS** na Chromium, przy API i AdminWeb oraz klientem `/game/`
+uruchomionych przez Docker Compose.
 
 ## Konfiguracja dla CI
 

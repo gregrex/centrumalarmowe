@@ -1,6 +1,6 @@
 # Android Release Candidate — Checklist wdrożeniowy
 > Projekt: 112 Centrum Alarmowe  
-> Backend: `https://centrumalarmowe.51-254-140-87.sslip.io`
+> Backend: `https://api.centrumalarmowe.gbcom.pl`
 
 ---
 
@@ -20,13 +20,13 @@
 
 - [ ] **Company Name** → `GBCom` (lub faktyczna nazwa firmy)
 - [ ] **Product Name** → `112 Centrum Alarmowe`
-- [ ] **Package Name** → `pl.gbcom.alarm112` (musi być unikalna)
-- [ ] **Version** → zaktualizowana do bieżącej (np. `0.26.0`)
+- [x] **Package Name** → `pl.centrumalarmowe.alarm112`
+- [ ] **Version** → zaktualizowana do bieżącej (obecny baseline: `0.1.0`)
 - [ ] **Bundle Version Code** → inkrementowany (int, wymagany przez Google Play)
-- [ ] **Minimum API Level** → 24 (Android 7.0)
-- [ ] **Target API Level** → 34 (wymagane przez Google Play 2024+)
+- [x] **Minimum API Level** → 26 (Android 8.0)
+- [x] **Target API Level** → 36 (Android 16; wymagane dla nowych aplikacji i aktualizacji od 2026-08-31)
 - [ ] **Scripting Backend** → IL2CPP
-- [ ] **Target Architectures** → ARM64 ✅, ARMv7 ✅ (arm64-v8a + armeabi-v7a)
+- [ ] **Target Architectures** → zweryfikować w finalnym AAB; minimalnie ARM64 (`arm64-v8a`)
 - [ ] **Internet Access** → `Require`
 - [ ] **Write Permission** → `External (SDCard)` (jeśli logowanie na disk)
 
@@ -40,7 +40,7 @@
 
 ## 3. API i sieć
 
-- [ ] `Alarm112ApiClient.ProductionBaseUrl` = `https://centrumalarmowe.51-254-140-87.sslip.io`
+- [x] klient używa `https://api.centrumalarmowe.gbcom.pl` oraz `/hubs/session`
 - [ ] `OperatorDispatcherShowcaseController._apiBaseUrl` = sslip.io URL (domyślnie z const)
 - [ ] Brak hardcoded `localhost` w kodzie produkcyjnym (sprawdź `grep -r "localhost" client-stride/Assets/Scripts/Runtime`)
 - [ ] `AndroidManifest.xml` ma `usesCleartextTraffic="false"` (HTTPS only)
@@ -63,18 +63,18 @@
 
 ```bash
 # Health live
-curl -sf https://centrumalarmowe.51-254-140-87.sslip.io/health/live | jq .
+curl -sf https://api.centrumalarmowe.gbcom.pl/health/live | jq .
 
 # Health ready (sprawdza DB + Redis)
-curl -sf https://centrumalarmowe.51-254-140-87.sslip.io/health/ready | jq .
+curl -sf https://api.centrumalarmowe.gbcom.pl/health/ready | jq .
 
 # Utwórz sesję demo
-curl -sf -X POST https://centrumalarmowe.51-254-140-87.sslip.io/api/sessions/demo | jq .
+curl -sf -X POST https://api.centrumalarmowe.gbcom.pl/api/sessions/demo | jq .
 
 # Pełny smoke test
 .\tools\smoke-v27.ps1
 # lub:
-SMOKE_API_BASE=https://centrumalarmowe.51-254-140-87.sslip.io bash tools/smoke-v27.sh
+SMOKE_API_BASE=https://api.centrumalarmowe.gbcom.pl bash tools/smoke-v27.sh
 ```
 
 - [ ] `/health/live` → `{"ok":true}`
@@ -101,22 +101,21 @@ SMOKE_API_BASE=https://centrumalarmowe.51-254-140-87.sslip.io bash tools/smoke-v
 - [ ] `tools/android-build-check.sh` → `0 failures` ✅
 - [ ] `dotnet build Alarm112.sln` → `0 Error(s)` ✅
 - [ ] AAB podpisany kluczem produkcyjnym
-- [ ] Commit + tag: `git tag v0.26.0 && git push origin v0.26.0`
+- [ ] Commit + tag odpowiadający zatwierdzonej wersji, np. `v0.1.0`
 
 ---
 
 ## 8. Wdrożenie na serwer (jeśli kod backendu się zmienił)
 
 ```bash
-ssh ubuntu@51.254.140.87
-cd /opt/alarm112
-git pull origin master
-docker compose -p alarm112 -f infra/docker-compose.prod.yml up -d --build api
-docker compose -p alarm112 -f infra/docker-compose.prod.yml ps
+ssh ubuntu@vps-49d453fc.vps.ovh.net
+cd /opt/apps/centrum-alarmowe
+bash deploy/ovh/deploy-update.sh /home/ubuntu/centrum-alarmowe-current.tar.gz
+docker compose -p centrum-alarmowe -f deploy/ovh/compose.production.yml ps
 ```
 
-- [ ] Kontener `alarm112_api` → `healthy`
-- [ ] `curl https://centrumalarmowe.51-254-140-87.sslip.io/health/live` → HTTP 200
+- [ ] Kontener `centrum-alarmowe-api` → `healthy`
+- [ ] `curl https://api.centrumalarmowe.gbcom.pl/health/live` → HTTP 200
 
 ---
 

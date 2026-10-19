@@ -1,7 +1,7 @@
 # DEMO_REPORT.md — Raport stanu projektu i demo
 
-> Data: 2026-03-29  
-> Wersja: v26 (Real Android Build + Bugfix Freeze)  
+> Data: 2026-08-31
+> Wersja: aktualny vertical slice / demo produkcyjne
 > Przygotowano przez: GitHub Copilot Autonomous Agent
 
 ---
@@ -13,15 +13,15 @@
 | Obszar | Status | Opis |
 |---|---|---|
 | Backend API (.NET 10) | ✅ DONE | 40+ endpointów, SignalR, CORS, rate limiting, error handling |
-| Testy integracyjne API | ✅ DONE | 24 testy w `Alarm112.Api.Tests` — 24/24 PASS |
-| E2E Playwright | ✅ DONE | 50+ testów w `tests/e2e/` (API + AdminWeb) |
-| Panel Admina | ✅ DONE | Dashboard HTML z kartami do wszystkich endpointów |
+| Testy API | ✅ DONE | 274/274 PASS w `Alarm112.Api.Tests` |
+| E2E Playwright | ✅ DONE | 124/124 PASS w `tests/e2e/` (API + AdminWeb + klient `/game/`) |
+| Panel Admina | ✅ DONE | Dashboard HTML, CMS scenariuszy i karty operacyjne |
 | Docker Compose | ✅ DONE | API + AdminWeb + PostgreSQL + Redis; healthchecks + volumes |
 | Content pipeline | ✅ DONE | JSON bundles w `data/`; content validate endpoint |
 | Dokumentacja | ✅ DONE | BUILD, RUN_LOCAL, RUN_DOCKER, ARCHITECTURE, QA_GUIDE, DEMO_SCRIPT |
 | Skrypty weryfikacji | ✅ DONE | verify.ps1, docker-verify.ps1, smoke-v26.ps1, find-free-port.ps1 |
 | Infrastruktura | ✅ DONE | Dockerfile z data/ copy, healthchecks, named volumes |
-| AI Bot system | 🟡 PARTIAL | BotTickHostedService działa; ExecuteBotTickAsync wymaga mutacji stanu |
+| AI Bot system | ✅ DONE | BotTickHostedService wykonuje role-specific akcje przez SessionService; dalszy tuning pozostaje zadaniem produkcyjnym |
 | Stride client | 🟡 PARTIAL | Szkielety klientów C# w `client-stride/Assets/Scripts/` |
 | Autentykacja | 🔲 OUT-OF-SCOPE | Poza zakresem v26 per dokumentacja |
 
@@ -40,21 +40,21 @@ dotnet build Alarm112.sln
 
 ```
 dotnet test tests/Alarm112.Api.Tests
-➜ Passed: 24 | Failed: 0 | Skipped: 0
+➜ Passed: 269 | Failed: 0 | Skipped: 0
 ```
 
 | Klasa testów | Testy | Status |
 |---|---|---|
 | `HealthEndpointTests` | 4 | ✅ PASS |
 | `SessionEndpointTests` | 5 | ✅ PASS |
-| `ContentEndpointTests` | 12 | ✅ PASS |
+| `ContentEndpointTests` | 13 | ✅ PASS |
 | `LobbyEndpointTests` | 3 | ✅ PASS |
 
 ### 2.3 E2E Playwright
 
 ```
 tests/e2e: npm test
-➜ ~50 testy (API 40+ | AdminWeb 8)
+➜ 124 testy (API + AdminWeb + klient `/game/`) — 124/124 PASS
 ```
 
 | Zestaw | Pliki | Pokrycie |
@@ -65,7 +65,7 @@ tests/e2e: npm test
 | `lobby.spec.ts` | Lobby | 4 testy — get, create |
 | `errors.spec.ts` | Error handling | 5 testów — 404, błędne żądanie, Swagger UI |
 | `flow.spec.ts` | Pełny flow | 3 testy — create→get→dispatch, izolacja sesji |
-| `admin-panel.spec.ts` | AdminWeb dashboard | 8 testów — health, tytuł, karty, linki |
+| `admin-panel.spec.ts` | AdminWeb dashboard | health, tytuł, karty, proxy katalogów, telemetryka i CMS workflow |
 
 ### 2.4 Smoke test v26
 
@@ -131,11 +131,11 @@ docker compose -f infra/docker-compose.yml up --build -d
 
 | ID | Opis | Priorytet | Obejście |
 |---|---|---|---|
-| BotDirector | `ExecuteBotTickAsync` nie mutuje stanu sesji | P1 | Boty "tykają" ale nie zmieniają stanu gry |
-| PostgreSQL | `InMemorySessionStore` — stan nie przeżywa restartu | P1 | Restart = reset; MVP behaviour |
-| Autentykacja | Brak JWT/auth na żadnym endpoincie | OUT-OF-SCOPE v26 | Plan: v27 |
+| BotDirector | role-specific akcje są wykonywane przez `SessionService` | — | pozostał tuning zachowania i szersze scenariusze produkcyjne |
+| PostgreSQL | Docker używa `PostgresSessionStore`; InMemory pozostaje fallbackiem testowym/dev | — | migracje produkcyjne i polityka retencji nadal wymagają domknięcia |
+| Autentykacja | API ma opcjonalny JWT, AdminWeb ma Basic Auth | — | włączenie i rotacja sekretów zależą od środowiska |
 | Stride client | Szkielety C# bez logiki UI | OUT-OF-SCOPE backend-only | Niezależny projekt Stride |
-| Redis | Skonfigurowany w compose, brak implementacji w kodzie | P1 | Fallback to in-memory |
+| Redis | Cache, lock, rate limiting i backplane są podłączone; trwały snapshot jest w PostgreSQL | — | testy multi-node/soak pozostają do wykonania |
 
 ---
 
@@ -227,6 +227,5 @@ docker compose -f infra/docker-compose.yml up --build -d
 | DEMO_SCRIPT.md | ✅ |
 | REQUIREMENTS_COVERAGE_MATRIX.md | ✅ |
 | AUDIT_PLAN.md | ✅ |
-| Autentykacja | 🔲 OUT-OF-SCOPE |
-| BotDirector state mutation | 🟡 P1 backlog |
+| Autentykacja produkcyjna / rotacja sekretów | 🟡 DO DOMKNIĘCIA |
 | PostgreSQL live migration | 🟡 P1 backlog |

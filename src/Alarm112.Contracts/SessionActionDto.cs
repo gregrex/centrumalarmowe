@@ -19,8 +19,8 @@ public sealed class SessionActionDto : IValidatableObject
     public required string Role { get; set; }
 
     [Required(ErrorMessage = "ActionType is required.")]
-    [AllowedValues("dispatch", "escalate", "resolve",
-        ErrorMessage = "ActionType must be one of: dispatch, escalate, resolve.")]
+    [AllowedValues("dispatch", "escalate", "resolve", "coordinate", "crisis_activate",
+        ErrorMessage = "ActionType must be one of: dispatch, escalate, resolve, coordinate, crisis_activate.")]
     public required string ActionType { get; set; }
 
     [StringLength(1024, ErrorMessage = "PayloadJson must not exceed 1024 characters.")]
@@ -34,10 +34,11 @@ public sealed class SessionActionDto : IValidatableObject
     {
         // Business rule: transport-layer validation must reject actions that cannot be executed
         // without a payload; service-layer validation still performs semantic checks on JSON shape.
-        if (ActionType is "dispatch" or "escalate" or "resolve" && string.IsNullOrWhiteSpace(PayloadJson))
+        if (ActionType is "dispatch" or "escalate" or "resolve" or "coordinate" or "crisis_activate" &&
+            string.IsNullOrWhiteSpace(PayloadJson))
         {
             yield return new ValidationResult(
-                "PayloadJson is required for dispatch, escalate and resolve actions.",
+                "PayloadJson is required for dispatch, escalate, resolve, coordinate and crisis_activate actions.",
                 [nameof(PayloadJson)]);
         }
     }

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.13" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+    <ProjectReference Include="..\..\src\Alarm112.Contracts\Alarm112.Contracts.csproj" />
+  </ItemGroup>
+
+  <!--
+    The .NET 10 WebAssembly SDK emits the Hot Reload module into obj while
+    dotnet.js still references its fingerprinted public name. Copy it into
+    the distributable framework directory so hosted /game builds do not rely
+    on a development server's static-web-assets endpoint.
+  -->
+  <Target Name="CopyHotReloadModuleToWebRoot" AfterTargets="Build">
+    <PropertyGroup>
+      <HotReloadModuleSource>$(IntermediateOutputPath)hotreload\Microsoft.DotNet.HotReload.WebAssembly.Browser.lib.module.js</HotReloadModuleSource>
+      <HotReloadModuleDestination>$(OutputPath)wwwroot\_framework\Microsoft.DotNet.HotReload.WebAssembly.Browser.99zm1jdh75.lib.module.js</HotReloadModuleDestination>
+    </PropertyGroup>
+    <Copy SourceFiles="$(HotReloadModuleSource)"
+          DestinationFiles="$(HotReloadModuleDestination)"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(HotReloadModuleSource)')" />
+  </Target>
+</Project>

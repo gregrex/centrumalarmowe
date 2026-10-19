@@ -49,6 +49,15 @@ try {
     Write-Fail "content-verify: $_"
 }
 
+# 6. Cross-platform client contract wiring
+Write-Step "client-contract-check"
+try {
+    & "$PSScriptRoot/client-contract-check.ps1"
+    Write-Ok "client-contract-check"
+} catch {
+    Write-Fail "client-contract-check: $_"
+}
+
 # Summary
 $elapsed = (Get-Date) - $startTime
 Write-Host "`n===== Verify Summary =====" -ForegroundColor White

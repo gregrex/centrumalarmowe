@@ -41,6 +41,56 @@ public sealed class SessionEndpointTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
+    public async Task AdminDisconnect_TransfersHumanRoleToBotAndRecovery()
+    {
+        var created = await _client.PostAsync("/api/sessions/demo", null);
+        var session = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = session.GetProperty("sessionId").GetString()!;
+
+        var response = await _client.PostAsync($"/api/admin/sessions/{sessionId}/disconnect?role=CallOperator", null);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(result.GetProperty("accepted").GetBoolean());
+        Assert.Equal("Recovery", result.GetProperty("snapshot").GetProperty("state").GetString());
+        var role = result.GetProperty("snapshot").GetProperty("roles").EnumerateArray()
+            .First(item => item.GetProperty("role").GetString() == "CallOperator");
+        Assert.False(role.GetProperty("hasHuman").GetBoolean());
+        Assert.True(role.GetProperty("hasBot").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AdminListSessions_ReturnsCreatedSessionSnapshot()
+    {
+        var created = await _client.PostAsync("/api/sessions/demo", null);
+        var session = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = session.GetProperty("sessionId").GetString()!;
+
+        var response = await _client.GetAsync("/api/admin/sessions?page=1&pageSize=50&state=Active");
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(result.GetProperty("totalCount").GetInt32() >= 1);
+        Assert.Contains(result.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("sessionId").GetString() == sessionId);
+    }
+
+    [Fact]
+    public async Task AdminEndSession_TransitionsActiveSessionToSummary()
+    {
+        var created = await _client.PostAsync("/api/sessions/demo", null);
+        var session = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = session.GetProperty("sessionId").GetString()!;
+
+        var response = await _client.PostAsync($"/api/admin/sessions/{sessionId}/end", null);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(result.GetProperty("success").GetBoolean());
+        Assert.Equal("Summary", result.GetProperty("toState").GetString());
+    }
+
+    [Fact]
     public async Task GetSession_UnknownId_Returns404()
     {
         var response = await _client.GetAsync("/api/sessions/non-existent-session");

@@ -58,7 +58,7 @@ public class RoleHudController : AsyncScript
         BindElements();
         BindSessionEvents();
         ShowRolePanel(_session.RoleType);
-        UpdateConnectionStatus(true);
+        UpdateConnectionStatus(_session.IsConnected);
 
         while (!CancellationToken.IsCancellationRequested)
             await Script.NextFrame();
@@ -89,6 +89,7 @@ public class RoleHudController : AsyncScript
         _session!.OnIncidentAdded   += inc => UpdateIncidentCounter();
         _session.OnIncidentResolved += _  => UpdateIncidentCounter();
         _session.OnSystemAlert      += ShowToast;
+        _session.OnConnectionChanged += UpdateConnectionStatus;
         _session.OnStateChanged     += state =>
         {
             if (state == ClientSessionState.Active)

@@ -18,6 +18,7 @@ public static class ContentValidationCatalog
         Path.Combine("reference", "reference-data.extended.json"),
         Path.Combine("config", "roles.json"),
         Path.Combine("config", "bot_profiles.json"),
+        Path.Combine("config", "legal.settings.json"),
         Path.Combine("content", "home-hub.v1.json"),
         Path.Combine("ui", "home_cards.v1.json"),
         Path.Combine("art", "icon_catalog.json"),

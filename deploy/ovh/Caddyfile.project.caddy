@@ -1,24 +1,27 @@
 # Caddy configuration fragment for 112 Centrum Alarmowe
-# Installed in /opt/infra/caddy/sites/centrum-alarmowe.caddy
+# Install only after review in the shared Caddy configuration.
+# The shared Caddy container must be attached to Docker network `gbcom_proxy`.
 
 # ── Temporary sslip.io Hosts (Pre-DNS Propagation) ────────────────────────
 centrumalarmowe.51.38.129.135.sslip.io {
   encode zstd gzip
-  reverse_proxy centrum-alarmowe-web:8080
+  @api path /api/* /health* /hubs/* /swagger*
+  handle @api {
+    reverse_proxy centrum-alarmowe-api:8080
+  }
+  handle {
+    reverse_proxy centrum-alarmowe-web:8080
+  }
 }
 
-api.centrumalarmowe.51.38.129.135.sslip.io {
-  encode zstd gzip
-  reverse_proxy centrum-alarmowe-api:8080
-}
-
-# ── Production Domain Hosts (gbcom.pl Zone) ──────────────────────────────
+# ── Production Domain Host (configure DNS before enabling) ────────────────
 centrumalarmowe.gbcom.pl {
   encode zstd gzip
-  reverse_proxy centrum-alarmowe-web:8080
-}
-
-api.centrumalarmowe.gbcom.pl {
-  encode zstd gzip
-  reverse_proxy centrum-alarmowe-api:8080
+  @api path /api/* /health* /hubs/* /swagger*
+  handle @api {
+    reverse_proxy centrum-alarmowe-api:8080
+  }
+  handle {
+    reverse_proxy centrum-alarmowe-web:8080
+  }
 }

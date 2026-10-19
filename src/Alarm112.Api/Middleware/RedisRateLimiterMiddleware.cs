@@ -27,6 +27,25 @@ public sealed class RedisRateLimiterMiddleware(RequestDelegate next)
             return;
         }
 
+        // The scenario catalog has its own endpoint limiter. Keeping it out of
+        // the shared session fan-out budget prevents a dashboard refresh from
+        // turning an otherwise independent read-only probe into a false 429.
+        if (path.Equals("/api/admin/content/scenarios", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/content/operations", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/telemetry/runtime", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/sessions", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/content/scenarios/workflow", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/content/scenarios/drafts", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/telemetry/events", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/telemetry/dashboard", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/admin/liveops/feedback", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/api/admin/sessions/", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/api/admin/content/scenarios/workflow/", StringComparison.OrdinalIgnoreCase))
+        {
+            await next(context);
+            return;
+        }
+
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         var key = $"ratelimit:ip:{ip}";
 

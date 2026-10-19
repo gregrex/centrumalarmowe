@@ -145,6 +145,17 @@
 - [ ] CORS hardening (ograniczyć AllowAnyMethod)
 - [ ] ContentValidationService — naprawić bare catch (line ~34)
 
+### Sesja bieżąca — domknięcie webowego realtime ✅
+
+- Dodano `client-stride/Alarm112.Web/SessionHubClient.cs` z `JoinSession`, `ClaimRole`,
+  automatycznym reconnectem i ponownym handshake po reconnect.
+- Webowy dashboard odświeża autorytatywny snapshot po `session.envelope`; polling 15 s
+  pozostaje fallbackiem, a HUD pokazuje stan `NA ŻYWO` / `PONOWIENIE POŁĄCZENIA`.
+- `AlarmApiClient` używa jawnej obsługi statusów HTTP zamiast kontynuacji `Task` i nie
+  przerywa sesji przez błędy telemetrii.
+- Zweryfikowano `dotnet build Alarm112.sln --no-restore -p:UseSharedCompilation=false`:
+  0 błędów, 0 ostrzeżeń.
+
 ---
 
 ## Sesja 3 (Security Hardening Round 3 + Features) ✅
@@ -498,17 +509,17 @@
 
 ### Wynik testów
 
-**123/123 ✅** (było 117 po sesji 5)
+**124/124 ✅** (było 123 po sesji 6)
 
 ---
 
-| Metryka | Przed audytem | Po sesji 1 | Po sesji 2 | Po sesji 3 | Po sesji 4 | Po sesji 5 | **Po sesji 6** |
-|---------|--------------|------------|------------|------------|------------|------------|----------------|
-| Testy (.NET) | ~24 | 59 ✅ | 77 ✅ | 98 ✅ | 106 ✅ | 117 ✅ | **123 ✅** |
-| Session snapshot 404 | Brak | Brak | Brak | Brak | Brak | Brak | **Załatwione ✅** |
-| Session negative tests | 0 | 0 | 0 | 0 | 0 | 0 | **6 ✅** |
-| Structured JSON logging | Brak | Brak | Brak | Brak | Brak | Brak | **Serilog ✅** |
-| Security score | ~20% | ~65% | ~75% | ~85% | ~92% | ~93% | **~94%** |
+| Metryka | Przed audytem | Po sesji 1 | Po sesji 2 | Po sesji 3 | Po sesji 4 | Po sesji 5 | Po sesji 6 | **Po sesji 7** |
+|---------|--------------|------------|------------|------------|------------|------------|------------|----------------|
+| Testy (.NET) | ~24 | 59 ✅ | 77 ✅ | 98 ✅ | 106 ✅ | 117 ✅ | 123 ✅ | **124 ✅** |
+| Session snapshot 404 | Brak | Brak | Brak | Brak | Brak | Brak | **Załatwione ✅** | **Bez regresji ✅** |
+| Session negative tests | 0 | 0 | 0 | 0 | 0 | 0 | **6 ✅** | **6 ✅** |
+| Structured JSON logging | Brak | Brak | Brak | Brak | Brak | Brak | **Serilog ✅** | **Serilog ✅** |
+| Security score | ~20% | ~65% | ~75% | ~85% | ~92% | ~93% | **~94%** | **~94%** |
 
 ### Co pozostało do zrobienia
 
@@ -732,6 +743,23 @@
 | Production-ready | Nie | Nie | TAK ✅ | TAK ✅ | **TAK ✅ (v29)** |
 
 ### Status końcowy: PROJECT COMPLETE / PRODUCTION READY (v29)
+
+## Sesja 30 — stabilizacja artefaktu WebAssembly i smoke E2E ✅
+
+- Uzupełniono pakowanie klienta WASM o moduł Hot Reload z `obj` do `_framework`; po wyczyszczeniu artefaktów manifest SRI i pliki WASM są zgodne także w `AdminWeb:/game`.
+- Naprawiono zakres helpera czyszczenia listy sesji w panelu admina (`loadAdminSessions`), aby odświeżanie dashboardu nie kończyło się błędem JavaScript.
+- Weryfikacja końcowa: Playwright E2E `125/125`.
+- `Alarm112.sln`: build Debug bez ostrzeżeń i błędów; `Alarm112.Stride.sln`: build zakończony bez błędów, z ostrzeżeniami platformowymi CA1416 oraz XA0141/XA4301 dotyczącymi SDK i bibliotek natywnych Stride.
+- CSP dla `/game` dopuszcza transport `ws://localhost:5080`, więc handshake SignalR działa w lokalnym stacku; smoke browser potwierdził badge `NA ŻYWO` i 0 błędów konsoli.
+
+## Sesja 31 — przygotowanie dossier Google Play i kontrola Android RC ✅
+
+- Dodano katalog `play/` z opisami sklepu PL/EN, App content/Data safety, instrukcją recenzenta, planem testów, checklistą release, procesem podpisywania AAB, release notes i manifestem materiałów.
+- Ustawiono dokumentacyjnie aktualny target API 36, package ID `pl.centrumalarmowe.alarm112`, wersję `0.1.0` / `versionCode 1` oraz wymagany format AAB.
+- Usunięto podwójną definicję launchera z `client-stride/Alarm112.Android/Properties/AndroidManifest.xml`. Po przebudowie APK ma dokładnie jeden launcher i uruchamia się na AVD `emulator-5554` bez `FATAL EXCEPTION`.
+- Zweryfikowano: AAB/APK `minSdk 26`, `targetSdk 36`, ABI `arm64-v8a` i `x86_64`, instalacja oraz start przez `monkey`.
+- Audyt zmergowanego manifestu ujawnił transitive permissions z bibliotek Stride/Google Mobile Ads oraz ostrzeżenia `XA0141` o natywnych bibliotekach bez potwierdzonej zgodności z 16 KB. To pozostaje punktem przedprodukcyjnym opisanym w `play/APP_CONTENT.md`.
+- Wniosek: release jest technicznym RC, ale nie jest gotowy do produkcyjnego uploadu bez upload key, finalnych assetów, finalnych dokumentów prawnych, deklaracji Play Console i potwierdzenia 16 KB.
 
 
 

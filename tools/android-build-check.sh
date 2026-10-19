@@ -1,85 +1,96 @@
 #!/usr/bin/env bash
-# android-build-check.sh — pre-build validation for Android production build
+# android-build-check.sh — pre-build validation for the .NET/Stride Android client.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PASS=0; FAIL=0; WARN=0
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ANDROID="$ROOT/client-stride/Alarm112.Android"
+GAME="$ROOT/client-stride/Alarm112.Game"
+PROD_API="https://api.centrumalarmowe.gbcom.pl"
+PASS=0
+FAIL=0
+WARN=0
 
-ok()   { echo "  [OK]   $1"; ((PASS++)); }
-fail() { echo "  [FAIL] $1"; ((FAIL++)); }
-warn() { echo "  [WARN] $1"; ((WARN++)); }
+ok()   { echo "  [OK]   $1"; PASS=$((PASS + 1)); }
+fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
+warn() { echo "  [WARN] $1"; WARN=$((WARN + 1)); }
 
 echo "=== Android Build Pre-check: 112 Centrum Alarmowe ==="
-echo ""
+echo "--- project and contract wiring ---"
 
-PROD_HOST="centrumalarmowe.51-254-140-87.sslip.io"
+[[ -f "$ANDROID/Alarm112.Android.csproj" ]] && ok "Android project exists" || fail "Android project missing"
+[[ -f "$ANDROID/MainActivity.cs" ]] && ok "MainActivity exists" || fail "MainActivity missing"
+[[ -f "$ANDROID/Ads/RewardedAdCoordinator.cs" ]] && ok "Rewarded Ads coordinator exists" || fail "Rewarded Ads coordinator missing"
+[[ -f "$ANDROID/Properties/AndroidManifest.xml" ]] && ok "Android manifest exists" || fail "Android manifest missing"
+[[ -f "$GAME/Alarm112.Game.csproj" ]] && ok "Stride game project exists" || fail "Stride game project missing"
+[[ -f "$GAME/Scripts/Telemetry/ClientTelemetryClient.cs" ]] && ok "consent-gated client telemetry exists" || fail "client telemetry missing"
 
-# 1. API URL in source
-echo "--- API URL ---"
-if [ -f "$LOBBY" ]; then
-  if grep -q "$PROD_HOST" "$LOBBY"; then
-    ok "LobbyController._apiBaseUrl points to production"
-  else
-    fail "LobbyController._apiBaseUrl NOT set to production URL ($PROD_HOST)"
-  fi
+if grep -q 'Alarm112.Contracts.csproj' "$GAME/Alarm112.Game.csproj"; then
+  ok "Game client references shared backend contracts"
 else
-  warn "LobbyController.cs not found at expected path"
+  fail "Game client does not reference Alarm112.Contracts"
 fi
 
-# 2. ShowcaseController URL
-if [ -f "$SHOWCASE" ]; then
-  if grep -q "$PROD_HOST" "$SHOWCASE"; then
-    ok "ShowcaseController uses production URL ($PROD_HOST)"
-  else
-    fail "ShowcaseController NOT using production URL ($PROD_HOST)"
-  fi
-fi
-
-# 3. Android Manifest
-echo ""
-echo "--- Android Manifest ---"
-if [ -f "$MANIFEST" ]; then
-  grep -q "INTERNET" "$MANIFEST" && ok "INTERNET permission present" || fail "INTERNET permission missing"
-  grep -q "usesCleartextTraffic" "$MANIFEST" \
-    && grep -q "usesCleartextTraffic=\"false\"" "$MANIFEST" \
-    && ok "cleartext traffic disabled" \
-    || warn "usesCleartextTraffic not explicitly set to false"
+if grep -q 'Xamarin.Google.UserMessagingPlatform' "$ANDROID/Alarm112.Android.csproj"; then
+  ok "Android UMP package is declared"
 else
-  warn "AndroidManifest.xml not found — using Stride defaults"
+  fail "Android UMP package is missing"
 fi
 
-# 4. Contracts / DTO
-echo ""
-echo "--- Backend Contracts ---"
-[ -f "$ROOT/src/Alarm112.Contracts/DispatchActionDto.cs" ]       && ok "DispatchActionDto.cs"       || fail "DispatchActionDto.cs MISSING"
-[ -f "$ROOT/src/Alarm112.Contracts/DispatchActionResultDto.cs" ] && ok "DispatchActionResultDto.cs" || fail "DispatchActionResultDto.cs MISSING"
-
-# 5. HUD controllers
-echo ""
-echo "--- HUD Controllers ---"
-[ -f "$OP" ] && grep -q "OperatorHudState" "$OP" && ok "OperatorHudController has state machine" || fail "OperatorHudController incomplete"
-[ -f "$DI" ] && grep -q "AssignUnit"       "$DI" && ok "DispatcherHudController has dispatch methods" || fail "DispatcherHudController incomplete"
-
-# 6. Production Docker Compose
-echo ""
-echo "--- Deployment ---"
-[ -f "$ROOT/infra/docker-compose.prod.yml" ] && ok "docker-compose.prod.yml present" || fail "docker-compose.prod.yml MISSING"
-[ -f "$ROOT/deploy/caddy-alarm112.conf" ]    && ok "caddy-alarm112.conf present"     || warn "caddy-alarm112.conf missing (optional if already deployed)"
-
-# 7. .env file check
-echo ""
-echo "--- Environment ---"
-ENV_PROD="$ROOT/infra/.env.production"
-if [ -f "$ENV_PROD" ]; then
-  if grep -q "CHANGE_ME" "$ENV_PROD"; then
-    fail ".env.production still has CHANGE_ME placeholders!"
-  else
-    ok ".env.production configured (no CHANGE_ME)"
-  fi
+if grep -q 'Xamarin.GooglePlayServices.Ads' "$ANDROID/Alarm112.Android.csproj"; then
+  ok "Google Mobile Ads package is declared"
 else
-  warn ".env.production not found (use .env.production.template to create it)"
+  fail "Google Mobile Ads package is missing"
 fi
+
+if grep -q 'CanRequestAds' "$ANDROID/Ads/RewardedAdCoordinator.cs" 2>/dev/null ||
+   grep -q 'CanRequestAds' "$ANDROID/MainActivity.cs"; then
+  ok "Rewarded flow is consent-gated"
+else
+  fail "Rewarded flow has no consent gate"
+fi
+
+if grep -q 'TelemetryUrl\|SetTelemetryConsent' "$GAME/Scripts/Network/SessionNetworkClient.cs"; then
+  ok "client telemetry is wired to the SignalR session client"
+else
+  fail "client telemetry is not wired to the session client"
+fi
+
+if grep -q 'android.permission.INTERNET' "$ANDROID/Properties/AndroidManifest.xml"; then
+  ok "INTERNET permission present"
+else
+  fail "INTERNET permission missing"
+fi
+
+echo "--- production networking defaults ---"
+if grep -q "$PROD_API/hubs/session" "$GAME/Scripts/Network/SessionNetworkClient.cs"; then
+  ok "SignalR default points to production API"
+else
+  fail "SignalR default does not point to $PROD_API"
+fi
+
+if grep -R -q --exclude-dir=bin --exclude-dir=obj '51-254-140-87\|localhost:5080' "$ANDROID" "$GAME"; then
+  warn "development/legacy API host remains in Android/Game sources; verify it is an inspector override"
+else
+  ok "no legacy API host in Android/Game sources"
+fi
+
+echo "--- release artifacts ---"
+APK_DIR="$ANDROID/bin/Release"
+if find "$APK_DIR" -type f -name '*.apk' -print -quit 2>/dev/null | grep -q .; then
+  ok "APK artifact exists"
+else
+  warn "APK not found; run dotnet publish first"
+fi
+if find "$APK_DIR" -type f -name '*.aab' -print -quit 2>/dev/null | grep -q .; then
+  ok "AAB artifact exists"
+else
+  warn "AAB not found; run dotnet publish -p:AndroidPackageFormat=aab"
+fi
+
+echo "--- deployment prerequisites ---"
+[[ -f "$ROOT/deploy/ovh/compose.production.yml" ]] && ok "production Compose exists" || fail "production Compose missing"
+[[ -f "$ROOT/deploy/ovh/Caddyfile.project.caddy" ]] && ok "project Caddy fragment exists" || fail "project Caddy fragment missing"
 
 echo ""
 echo "=== Results: $PASS OK, $WARN warnings, $FAIL failures ==="
-[ "$FAIL" -eq 0 ] || exit 1
+[[ "$FAIL" -eq 0 ]]

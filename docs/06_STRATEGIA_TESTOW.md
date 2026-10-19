@@ -1,6 +1,6 @@
 # 06 — Strategia Testów: 112 Centrum Alarmowe
 
-> Kompletna strategia testowania backendu i infrastruktury.
+> Strategia testowania backendu, klienta webowego i infrastruktury. Stan pomiaru: 2026-08-31.
 
 ---
 
@@ -9,7 +9,7 @@
 ```
         /\
        /E2E\         Playwright (tests/e2e/)
-      /──────\        ~20 scenariuszy
+       /──────\        117 testów API + AdminWeb
      /  Integ \      WebApplicationFactory (Alarm112.Api.Tests/)
     /──────────\      ~50 testów
    /  Unit     \     xUnit pure (nowe pliki)
@@ -68,7 +68,7 @@
 - `HealthEndpointTests` — 4 testy ✅
 - `SessionEndpointTests` — 5 testów ✅
 - `LobbyEndpointTests` — 3 testy ✅
-- `ContentEndpointTests` — 12 testów ✅
+- `ContentEndpointTests` — 13 testów ✅
 
 ### Brakujące testy integracyjne
 
@@ -104,7 +104,7 @@
 
 ---
 
-## C. Testy E2E (Playwright) — do implementacji
+## C. Testy E2E (Playwright) — zaimplementowane
 
 ### Lokalizacja
 `tests/e2e/`
@@ -114,7 +114,7 @@
 // package.json
 {
   "scripts": {
-    "test:e2e": "playwright test"
+    "test": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.44.0"
@@ -201,14 +201,16 @@ public static string GenerateTestToken(string role = "Dispatcher")
 
 ---
 
-## Metryki pokrycia — cele
+## Metryki pokrycia — stan bieżący i cele
 
 | Typ | Obecne | Cel |
 |-----|--------|-----|
-| Unit tests | 0 | ~80% kluczowych metod |
-| Integration tests | ~24 testy (happy path) | ~60 testów (+neg/security) |
-| E2E tests | 0 | ~20 scenariuszy |
-| Security tests | 0 | ~15 przypadków |
+| Unit/integration tests | 274/274 PASS | utrzymywać pełny gate |
+| E2E tests | 124/124 PASS | rozszerzać wraz z klientem gry |
+| Security tests | pokryte w pakiecie API/E2E | dodać testy per środowisko auth |
+
+Appium dla natywnych klientów mobilnych pozostaje poza zakresem bieżącego vertical slice;
+wymaga urządzeń/emulatorów oraz osobnego pipeline'u.
 
 ---
 

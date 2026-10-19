@@ -6,10 +6,17 @@
   <title data-i18n="landing.meta.title">112: Centrum Alarmowe — Gra dyspozytorni ratunkowej</title>
   <meta name="description" data-i18n-content="landing.meta.description" content="112: Centrum Alarmowe to realistyczna gra mobilna coop, w której gracze wcielają się w dyspozytorów, operatorów i koordynatorów centrum alarmowego." />
   <meta name="robots" content="index,follow" />
+  <meta name="theme-color" content="#07111d" />
+  <link rel="canonical" href="https://centrumalarmowe.gbcom.pl/" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/site.webmanifest" />
   <meta property="og:title" content="112: Centrum Alarmowe" />
   <meta property="og:description" data-i18n-content="landing.meta.ogDescription" content="Zarządzaj centrum alarmowym w czasie rzeczywistym. Dysponuj jednostkami, reaguj na incydenty, współpracuj z drużyną." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://centrumalarmowe.gbcom.pl/" />
+  <meta property="og:image" content="https://centrumalarmowe.gbcom.pl/images/city-map-background.png" />
   <link rel="stylesheet" href="/css/site.css" />
+  {{adsense}}
 </head>
 <body class="site-body">
   <header class="site-header">
@@ -55,12 +62,12 @@
             <span data-i18n="landing.hero.stat.scenarios">scenariusze</span>
           </div>
           <div class="stat-pill">
-            <strong>Real-time</strong>
-            <span data-i18n="landing.hero.stat.backend">SignalR backend</span>
+            <strong>NA ŻYWO</strong>
+            <span data-i18n="landing.hero.stat.backend">wspólny dyżur</span>
           </div>
           <div class="stat-pill">
-            <strong>AI</strong>
-            <span data-i18n="landing.hero.stat.bots">fallback boty</span>
+            <strong>BOTY</strong>
+            <span data-i18n="landing.hero.stat.bots">pomocnicy drużyny</span>
           </div>
           <div class="stat-pill">
             <strong>Mobile</strong>
@@ -135,7 +142,7 @@
     <section id="problem" class="section-block">
       <div class="section-heading">
         <p class="eyebrow" data-i18n="landing.problem.eyebrow">Dlaczego 112?</p>
-        <h2 data-i18n="landing.problem.title">Centrum alarmowe to najtrudniejszy job w grze.</h2>
+        <h2 data-i18n="landing.problem.title">Centrum alarmowe to najtrudniejsza misja w grze.</h2>
       </div>
       <div class="problem-grid">
         <article class="problem-card">
@@ -203,7 +210,7 @@
           <div class="flow-num">04</div>
           <div class="flow-content">
             <h3 data-i18n="landing.solution.step4.title">Raport</h3>
-            <p data-i18n="landing.solution.step4.body">Oficer kryzysowy zamknęcie operacji, ocenia efektywność zespołu i przekazuje raport końcowy.</p>
+            <p data-i18n="landing.solution.step4.body">Oficer kryzysowy zamyka operację, ocenia skuteczność zespołu i przekazuje raport końcowy.</p>
           </div>
         </div>
       </div>
@@ -213,7 +220,7 @@
     <section id="features" class="section-block">
       <div class="section-heading">
         <p class="eyebrow" data-i18n="landing.features.eyebrow">Kluczowe funkcje</p>
-        <h2 data-i18n="landing.features.title">Wszystko, czego potrzebuje profesjonalna gra dispatch.</h2>
+        <h2 data-i18n="landing.features.title">Wszystko, czego potrzebuje gra o prowadzeniu akcji.</h2>
       </div>
       <div class="feature-grid">
         <article class="feature-card">
@@ -227,29 +234,29 @@
           <div class="feature-icon feature-icon-orange">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           </div>
-          <h3 data-i18n="landing.features.card2.title">Real-time SignalR</h3>
-          <p data-i18n="landing.features.card2.body">Wszystkie zmiany stanu sesji są natychmiastowo propagowane do wszystkich graczy przez WebSocket z idempotentną obsługą retry.</p>
+          <h3 data-i18n="landing.features.card2.title">Wspólny dyżur na żywo</h3>
+          <p data-i18n="landing.features.card2.body">Każdy gracz widzi aktualną sytuację, a decyzje drużyny pojawiają się u wszystkich bez zbędnego czekania.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon feature-icon-green">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           </div>
-          <h3 data-i18n="landing.features.card3.title">AI fallback boty</h3>
+          <h3 data-i18n="landing.features.card3.title">Pomocnicy AI</h3>
           <p data-i18n="landing.features.card3.body">Gdy brakuje gracza w danej roli, bot przejmuje pozycję automatycznie — dysponuje, eskaluje i rozwiązuje incydenty według profilu roli.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon feature-icon-red">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
           </div>
-          <h3 data-i18n="landing.features.card4.title">City map dispatch</h3>
+          <h3 data-i18n="landing.features.card4.title">Mapa miasta</h3>
           <p data-i18n="landing.features.card4.body">Mapa miasta z węzłami, trasami i jednostkami. Dyspozytor widzi lokalizacje zasobów w czasie rzeczywistym i optymalizuje czas dojazdu.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon feature-icon-blue">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 10c-.83 0-1.5-.67-1.5-1.5v-5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5z"/><path d="M20.5 10H19V8.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/><path d="M9.5 14c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5S8 21.33 8 20.5v-5c0-.83.67-1.5 1.5-1.5z"/><path d="M3.5 14H5v1.5c0 .83-.67 1.5-1.5 1.5S2 16.33 2 15.5 2.67 14 3.5 14z"/><path d="M14 14.5c0-.83.67-1.5 1.5-1.5h5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-5c-.83 0-1.5-.67-1.5-1.5z"/><path d="M15.5 19H14v1.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5-.67-1.5-1.5-1.5z"/><path d="M10 9.5C10 8.67 9.33 8 8.5 8h-5C2.67 8 2 8.67 2 9.5S2.67 11 3.5 11h5c.83 0 1.5-.67 1.5-1.5z"/><path d="M8.5 5H10V3.5C10 2.67 9.33 2 8.5 2S7 2.67 7 3.5 7.67 5 8.5 5z"/></svg>
           </div>
-          <h3 data-i18n="landing.features.card5.title">Content-driven pipeline</h3>
-          <p data-i18n="landing.features.card5.body">Scenariusze, misje, incydenty i konfiguracje ról są definiowane w JSON — bez zmian kodu można dodawać nowe kampanie i eventy.</p>
+          <h3 data-i18n="landing.features.card5.title">Wiele scenariuszy</h3>
+          <p data-i18n="landing.features.card5.body">Nowe dyżury, misje i zdarzenia można dodawać bez przebudowy całej gry.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon feature-icon-orange">
@@ -318,7 +325,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
           </div>
           <div>
-            <h4 data-i18n="landing.benefits.item6.title">Modularny content pipeline</h4>
+          <h4 data-i18n="landing.benefits.item6.title">Świat, który można rozwijać</h4>
             <p data-i18n="landing.benefits.item6.body">Nowe scenariusze, mapy miast i typy incydentów można dodawać bez aktualizacji aplikacji.</p>
           </div>
         </article>
@@ -360,11 +367,11 @@
             <span class="demo-badge demo-badge-admin" data-i18n="app.nav.admin">Admin</span>
           </div>
           <h3 data-i18n="landing.demo.card2.title">Panel administratora</h3>
-          <p data-i18n="landing.demo.card2.body">Dashboard operacyjny z metrykami API, sesjami, walidacją contentu i stanem jednostek runtime.</p>
+          <p data-i18n="landing.demo.card2.body">Widok dla prowadzącego dyżur: aktywne sesje, zdarzenia, jednostki i stan rozgrywki.</p>
           <ul class="demo-features">
-            <li data-i18n="landing.demo.card2.item1">Health check API w czasie rzeczywistym</li>
+            <li data-i18n="landing.demo.card2.item1">Stan działających sesji</li>
             <li data-i18n="landing.demo.card2.item2">Aktywne sesje i incydenty</li>
-            <li data-i18n="landing.demo.card2.item3">Walidacja content pipeline</li>
+            <li data-i18n="landing.demo.card2.item3">Kontrola danych gry</li>
             <li data-i18n="landing.demo.card2.item4">Status jednostek i botów</li>
           </ul>
           <a class="btn btn-secondary" href="/admin" data-i18n="landing.demo.card2.cta">Otwórz /admin</a>
@@ -376,81 +383,81 @@
             </div>
             <span class="demo-badge demo-badge-api">API</span>
           </div>
-          <h3 data-i18n="landing.demo.card3.title">Swagger API Explorer</h3>
-          <p data-i18n="landing.demo.card3.body">Pełna dokumentacja interaktywna wszystkich endpointów — sesje, dispatch, HUD, content, health.</p>
+          <h3 data-i18n="landing.demo.card3.title">Instrukcja dyżuru</h3>
+          <p data-i18n="landing.demo.card3.body">Krótki przewodnik po rolach, pierwszych decyzjach i bezpiecznym prowadzeniu akcji.</p>
           <ul class="demo-features">
-            <li data-i18n="landing.demo.card3.item1">Wszystkie endpointy z przykładami</li>
-            <li data-i18n="landing.demo.card3.item2">Token dev do testowania auth</li>
-            <li data-i18n="landing.demo.card3.item3">Schematy DTO</li>
-            <li data-i18n="landing.demo.card3.item4">Testy bezpośrednio z przeglądarki</li>
+            <li data-i18n="landing.demo.card3.item1">Role i zakres odpowiedzialności</li>
+            <li data-i18n="landing.demo.card3.item2">Przebieg pierwszego dyżuru</li>
+            <li data-i18n="landing.demo.card3.item3">Reakcja na trudne sytuacje</li>
+            <li data-i18n="landing.demo.card3.item4">Wskazówki dla gry solo i coop</li>
           </ul>
-          <a class="btn btn-ghost" href="{{apiBase}}/swagger" target="_blank" rel="noreferrer" data-i18n="landing.demo.card3.cta">Otwórz Swagger</a>
+          <a class="btn btn-ghost" href="#solution" data-i18n="landing.demo.card3.cta">Zobacz zasady gry</a>
         </article>
       </div>
     </section>
 
-    <!-- TECH STACK -->
+    <!-- BENEFITS -->
     <section class="section-block tech-section">
       <div class="section-heading">
-        <p class="eyebrow">Stack technologiczny</p>
-        <h2>Production-ready backend od pierwszego uruchomienia.</h2>
+        <p class="eyebrow">Co zyskuje zespół</p>
+        <h2>Każdy widzi swoją decyzję. Cała drużyna widzi sytuację.</h2>
       </div>
       <div class="tech-grid">
         <div class="tech-item">
-          <span class="tech-name">.NET 10</span>
-          <span class="tech-desc">Minimal API + SignalR</span>
+          <span class="tech-name">Wspólny obraz</span>
+          <span class="tech-desc">Zgłoszenia, jednostki i ryzyko są w jednym miejscu.</span>
         </div>
         <div class="tech-item">
-          <span class="tech-name">PostgreSQL 16</span>
-          <span class="tech-desc">Trwała warstwa danych</span>
+          <span class="tech-name">Szybkie decyzje</span>
+          <span class="tech-desc">Czytelne priorytety pomagają działać bez szukania.</span>
         </div>
         <div class="tech-item">
-          <span class="tech-name">Redis 7</span>
-          <span class="tech-desc">Cache i sesje</span>
+          <span class="tech-name">Prawdziwy coop</span>
+          <span class="tech-desc">Role uzupełniają się zamiast powtarzać te same akcje.</span>
         </div>
         <div class="tech-item">
-          <span class="tech-name">Docker Compose</span>
-          <span class="tech-desc">Pełny stack lokalnie</span>
+          <span class="tech-name">Gra solo też działa</span>
+          <span class="tech-desc">Gdy ktoś wypada, bot przejmuje jego odpowiedzialność.</span>
         </div>
         <div class="tech-item">
-          <span class="tech-name">JWT RBAC</span>
-          <span class="tech-desc">4 role, polityki auth</span>
+          <span class="tech-name">Dyżur od początku do końca</span>
+          <span class="tech-desc">Od zgłoszenia, przez wysłanie pomocy, po raport.</span>
         </div>
         <div class="tech-item">
-          <span class="tech-name">xUnit + Playwright</span>
-          <span class="tech-desc">155 testów zielonych</span>
+          <span class="tech-name">Możesz zacząć od razu</span>
+          <span class="tech-desc">Demo prowadzi przez pierwszą sytuację krok po kroku.</span>
         </div>
       </div>
     </section>
 
-    <!-- TECH EXCELLENCE -->
+    <!-- TRUST -->
     <section class="section-block" id="tech">
       <div class="section-heading">
-        <p class="eyebrow">Architektura produkcyjna</p>
-        <h2>Technologia bez kompromisów.</h2>
-        <p>System został zaprojektowany z myślą o skali, bezpieczeństwie i niezawodności.</p>
+        <p class="eyebrow">Spokojniejszy dyżur</p>
+        <h2>Gra pokazuje konsekwencje, ale nie komplikuje obsługi.</h2>
+        <p>Najważniejsze informacje są widoczne, a brakująca rola nie zatrzymuje sesji.</p>
       </div>
       <div class="problem-grid">
         <article class="problem-card">
           <div class="problem-icon" style="background: rgba(74,222,128,.1); border-color: rgba(74,222,128,.2); color: #4ade80;">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           </div>
-          <h3>Wysoka wydajność</h3>
-          <p>Wykorzystanie .NET 10 Minimal API oraz SignalR Core pozwala na obsługę tysięcy zdarzeń na sekundę przy minimalnych opóźnieniach.</p>
+          <h3>Wiesz, co jest pilne</h3>
+          <p>Priorytety i statusy pomagają skupić uwagę tam, gdzie decyzja ma największe znaczenie.</p>
         </article>
         <article class="problem-card">
           <div class="problem-icon" style="background: rgba(168,85,247,.1); border-color: rgba(168,85,247,.2); color: #a855f7;">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
-          <h3>Security-by-Design</h3>
-          <p>Pełna implementacja JWT, RBAC, Rate Limitingu oraz nagłówków bezpieczeństwa zgodnych z OWASP.</p>
+          <h3>Nie zostajesz sam</h3>
+          <p>Boty uzupełniają skład i działają według przewidywalnych zasad, gdy ktoś dołącza później albo traci połączenie.</p>
         </article>
         <article class="problem-card">
           <div class="problem-icon" style="background: rgba(251,146,60,.1); border-color: rgba(251,146,60,.2); color: #fb923c;">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
           </div>
-          <h3>Infrastruktura as Code</h3>
-          <p>Gotowe kontenery Docker, automatyczne migracje baz danych i prekonfigurowane reverse proxy Caddy z TLS.</p>
+          <h3>Uczysz się przez działanie</h3>
+          <p>Każdy scenariusz daje zespołowi czytelny wynik i podpowiada, co można zrobić lepiej w następnym dyżurze.</p>
         </article>
       </div>
     </section>
@@ -505,20 +512,20 @@
           <p>Tak. AI boty automatycznie przejmują brakujące role. Sesja jest grywalna od 1 do 4 graczy — boty skalują poziom trudności na podstawie liczby aktywnych graczy.</p>
         </details>
         <details>
-          <summary>Czy backend jest gotowy produkcyjnie?</summary>
-          <p>Tak. System jest w pełni gotowy do wdrożenia produkcyjnego z zaawansowanym hardeningiem bezpieczeństwa (JWT, RBAC, rate limiting, security headers, Docker, CI/CD). Rozwiązanie jest skalowalne i wspiera persistent user accounts oraz pełnego klienta mobilnego.</p>
+          <summary>Czy mogę już zagrać?</summary>
+          <p>Tak. Publiczne demo działa w przeglądarce i prowadzi przez pierwszy dyżur. Pełna wersja komercyjna oraz wydania mobilne są nadal rozwijane.</p>
         </details>
         <details>
           <summary>Jak uruchomić demo lokalnie?</summary>
-          <p>Wystarczy Docker Compose: <code>docker compose -f infra/docker-compose.yml up -d --build</code>. Stack uruchamia API, AdminWeb, PostgreSQL i Redis automatycznie.</p>
+          <p>Na stronie wybierz „Uruchom demo”. Jeśli uruchamiasz projekt lokalnie, instrukcja opisuje kolejne kroki dla osoby prowadzącej dyżur.</p>
         </details>
         <details>
           <summary>Czy mogę dodawać własne scenariusze i misje?</summary>
-          <p>Tak. System jest content-driven — scenariusze, misje i incydenty są definiowane w plikach JSON w katalogu <code>data/</code>. Nowe kampanie można dodawać bez zmian w kodzie aplikacji.</p>
+          <p>Tak. Zespół może rozszerzać bibliotekę dyżurów, misji i incydentów bez przebudowy całej gry.</p>
         </details>
         <details>
           <summary>Jakie platformy są wspierane?</summary>
-          <p>Backend działa na każdym serwerze z Dockerem. Klient mobilny jest rozwijany na Stride dla iOS i Android. WebAdmin jest dostępny przez przeglądarkę na każdym urządzeniu.</p>
+          <p>Demo działa w nowoczesnej przeglądarce. Wersje Android, iOS i Windows są przygotowywane jako osobne klienty gry.</p>
         </details>
       </div>
     </section>
@@ -533,7 +540,7 @@
           <div class="contact-info">
             <div class="contact-info-item">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-              <span>kontakt@alarm112.pl</span>
+              <span data-i18n="landing.contact.formOnly">Kontakt przez formularz poniżej</span>
             </div>
           </div>
         </div>
@@ -589,6 +596,13 @@
         <a href="/app" data-i18n="landing.footer.playerDashboard">Dashboard gracza</a>
         <a href="/admin" data-i18n="landing.footer.adminPanel">Panel admina</a>
         <a href="#contact" data-i18n="landing.nav.contact">Kontakt</a>
+      </div>
+      <div class="footer-col">
+        <span class="footer-col-label">Informacje</span>
+        <a href="/regulamin">Regulamin demo</a>
+        <a href="/polityka-prywatnosci">Prywatność</a>
+        <a href="/polityka-cookies">Cookies i reklamy</a>
+        <a href="/informacja-o-dostepnosci">Dostępność</a>
       </div>
     </div>
     <div class="footer-bottom">

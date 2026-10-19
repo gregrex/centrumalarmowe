@@ -28,6 +28,9 @@ dotnet build Alarm112.sln --no-restore
 
 Oczekiwany wynik: `Build succeeded. 0 Warning(s). 0 Error(s).`
 
+Pełny lokalny gate `tools/verify.ps1` obejmuje restore, build, testy, walidację contentu
+i smoke testy; aktualny wynik: `274/274`, `RESULT: ALL GATES PASS`.
+
 ### Build pojedynczego projektu
 
 ```powershell
@@ -44,12 +47,38 @@ dotnet build src/Alarm112.Api/Alarm112.Api.csproj
 dotnet test tests/Alarm112.Api.Tests/Alarm112.Api.Tests.csproj --logger "console;verbosity=normal"
 ```
 
-Oczekiwany wynik: `Passed: 24 | Failed: 0 | Skipped: 0`
+Oczekiwany wynik dla aktualnego solution: `Passed: 272 | Failed: 0 | Skipped: 0`.
+Liczba może wzrosnąć wraz z kolejnymi testami; przebieg `tools/verify.ps1` musi zakończyć się
+komunikatem `RESULT: ALL GATES PASS`.
+
+### Build klienta Stride
+
+```powershell
+dotnet build client-stride/Alarm112.Stride.sln --no-restore -c Release
+```
+
+Build wszystkich targetów (Windows, Android, iOS i Web) przechodzi z 0 błędów. Android nadal
+raportuje ostrzeżenia XA0141/XA4301 dotyczące bibliotek Stride/Silk i stron pamięci 16 KB;
+nie są one powodowane przez kod telemetrii.
 
 ### Wszystkie testy w solution
 
 ```powershell
 dotnet test Alarm112.sln
+```
+
+### Pełny smoke Docker
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\docker-verify.ps1
+```
+
+Gate sprawdza build/up, zdrowie API/AdminWeb, sesję z dispatch, trwałą telemetrię,
+kolejkę LiveOps i chroniony panel. Zatrzymuje kontenery po teście, ale nie usuwa
+wolumenów PostgreSQL (`down`, bez `-v`). Aby pozostawić środowisko uruchomione:
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.yml up -d
 ```
 
 ---

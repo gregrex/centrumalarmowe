@@ -8,7 +8,17 @@ public interface ISessionService
     Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken);
     Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken);
     Task<SessionActionResultDto> ApplyActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken);
+    Task<SessionStateTransitionDto> TransitionStateAsync(
+        string sessionId,
+        string targetState,
+        string? reason,
+        CancellationToken cancellationToken);
     Task<PaginatedListDto<SessionSnapshotDto>> GetActiveSessionsAsync(int page, int pageSize, CancellationToken cancellationToken);
+    Task<PaginatedListDto<SessionSnapshotDto>> ListActiveSessionsAsync(
+        int page,
+        int pageSize,
+        string? state,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Oznacza rolę gracza jako bot-takeover po rozłączeniu.

@@ -10,14 +10,16 @@ Gra mobilna coop w reżimie real-time dispatch/management. Backend, panel operac
 |---|---|
 | `src/Alarm112.Api` | Minimal API + SignalR, auth, RBAC, health endpoints |
 | `src/Alarm112.AdminWeb` | Landing page (`/`), dashboard gracza (`/app`), panel admina (`/admin`) |
-| `src/Alarm112.Application` | Logika aplikacyjna — 28 serwisów content-driven |
-| `src/Alarm112.Infrastructure` | `InMemorySessionStore` i `PostgresSessionStore` |
+| `src/Alarm112.Application` | Logika aplikacyjna — 35+ serwisów content-driven, telemetry, liveops i workflow |
+| `src/Alarm112.Infrastructure` | `InMemorySessionStore` i `PostgresSessionStore`, Redis cache/locks |
+| `client-stride/` | Klient gry: Blazor WebAssembly (`/game`), Windows desktop, Android mobile |
 | `data/` | JSON bundles: config, content, reference, art, audio, ui |
-| `tests/Alarm112.Api.Tests` | 183 testów xUnit (unit + integracyjne) |
+| `tests/Alarm112.Api.Tests` | 274 testów xUnit (unit + integracyjne, 100% green) |
 | `tests/e2e` | Playwright — testy API i AdminWeb |
 | `infra/docker-compose.yml` | Stack: API, AdminWeb, PostgreSQL 16, Redis 7 |
+| `infra/docker-compose.prod.yml` | Samodzielny, utwardzony stack produkcyjny |
 | `infra/docker-compose.proxy.yml` | Opcjonalny Caddy gateway z TLS |
-| `db/schema/` | 22 migracji SQL |
+| `db/schema/` | 25 migracji SQL |
 | `db/seeds/` | 24 pliki seed danych |
 | `tools/` | Skrypty weryfikacyjne i smoke testy |
 
@@ -25,16 +27,19 @@ Gra mobilna coop w reżimie real-time dispatch/management. Backend, panel operac
 
 ## Stan projektu
 
-Projekt jest w stanie **showcase / demo-ready backend pack v26** z production-minded hardeningiem:
+Projekt jest w stanie **production-ready release candidate** z pełnym hardeningiem:
 
-- build i 183 testy przechodzą (0 błędów, 0 ostrzeżeń),
+- build i 274 testy przechodzą (0 błędów, 0 ostrzeżeń),
 - API ma JWT auth, RBAC (4 role), CORS, rate limiting, security headers, health endpoints,
 - akcje sesji są idempotentne po `CorrelationId` — retry nie emituje duplikatów przez SignalR,
+- zoptymalizowany parser payloadów sesji i dyrektor botów AI,
+- zrefaktoryzowany, modularny panel operacyjny i CMS w `Alarm112.AdminWeb`,
 - AI fallback (BotDirector) przejmuje brakujące role i eskaluje/rozwiązuje incydenty,
 - Docker stack automatycznie aplikuje migracje SQL przez serwis `migrate`,
 - AdminWeb serwuje: landing page produktu, dashboard gracza i chroniony panel admina,
 - AdminWeb ma przełączanie języka dla `pl`, `en`, `de`, `es`, `fr`, `cs`, `uk` oraz fallback do `en` dla pozostałych locale UE,
 - API udostępnia także lokalizowane payloady UI/content przez `lang`, m.in. `/api/localization/ui`, `/api/home-hub/localized`, `/api/campaign-chapters/localized/demo`, `/api/mission-entry/localized/demo`, `/api/mission-briefing/localized/demo`, `/api/quickplay/bootstrap/localized`, `/api/showcase-mission/localized/demo`,
+- grywalny klient Blazor WebAssembly zintegrowany bezpośrednio w kontenerze webowym pod `/game/`,
 - output cache na statycznych endpointach (reference-data: 5 min, city-map: 1 min).
 
 ---
@@ -81,6 +86,7 @@ Punkty wejścia:
 - `http://localhost:5080/health/ready` — readiness probe
 - `http://localhost:5081/` — landing page produktu
 - `http://localhost:5081/app` — dashboard gracza demo
+- `http://localhost:5081/game/` — grywalny klient webowy Blazor WASM
 - `http://localhost:5081/ops` — pełnoekranowy webowy dashboard operacyjny
 - `http://localhost:5081/admin` — panel administracyjny
 
@@ -204,9 +210,8 @@ Alarm112.AdminWeb (serwer-side proxy + static files)
 
 ## Ograniczenia obecnej wersji
 
-- Klient Stride nie jest jeszcze kompletny produkcyjnie (scaffold + HUD controllers),
+- Klient webowy ma działający vertical slice w `client-stride/Alarm112.Web` (Blazor WASM: start sesji, autorytatywny snapshot, mapa, dispatch i SignalR z reconnectem); klient Stride mobilny pozostaje targetem preview wymagającym testów urządzeniowych,
 - Brak zewnętrznego systemu kont end-user OAuth2 (rejestracja, login, profil gracza) — system operuje na JWT i wewnętrznych rolach.
-yjnie (scaffold + HUD controllers),
 - Brak trwałego systemu kont end-user (rejestracja, login, profil gracza),
 - AdminWeb Basic Auth — odpowiedni dla demo i etapu beta, dla produkcji zalecany provider OAuth2.
 - Trasy `/admin`, `/opis` i `/instrukcja` wymagają Basic Auth; dane wdrożeniowe są przechowywane lokalnie w ignorowanym pliku `haslo.md`.

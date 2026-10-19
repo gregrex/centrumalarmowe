@@ -31,6 +31,42 @@ Zwraca:
 - bot status,
 - KPI.
 
+Zmiana cyklu życia odbywa się przez `POST /api/sessions/{sessionId}/state`:
+
+```json
+{
+  "targetState": "Recovery",
+  "reason": "gracz utracił połączenie"
+}
+```
+
+Serwer odrzuca przejścia spoza domenowej allow-listy i emituje envelope
+`session.state.changed` po zaakceptowaniu zmiany.
+
+## Admin content catalog
+
+Chronione endpointy read-only dla AdminWeb:
+
+- `GET /api/admin/content/scenarios` — walidowany katalog rozdziałów i misji,
+  z revision oraz stanem lifecycle;
+- `GET /api/admin/content/operations` — walidowane typy zdarzeń, akcje,
+  role i profile botów;
+- `GET /api/admin/sessions?page=1&pageSize=20&state=Active` — chroniona,
+  stronicowana lista aktywnych snapshotów sesji z opcjonalnym filtrem stanu;
+- `POST /api/admin/sessions/{sessionId}/end` — kontrolowane zakończenie sesji
+  przejściem do `Summary` i broadcastem `session.state.changed`;
+- `POST /api/admin/sessions/{sessionId}/disconnect?role=...` — kontrolowany
+  bot takeover roli, przejście sesji do `Recovery` i zapis markera takeoveru.
+- `GET /api/admin/telemetry/runtime` — ograniczone agregaty bieżących snapshotów
+  sesji: stany, role human/bot, incydenty i dostępne jednostki.
+- `GET /api/admin/telemetry/dashboard` — trwałe agregaty zdarzeń z ograniczonego okna
+  czasowego (domyślnie 24 h), najczęstsze eventy, ekrany, ostatnie wpisy i feedback.
+- `GET/POST /api/admin/liveops/feedback` oraz `PUT /api/admin/liveops/feedback/{id}` —
+  kolejka feedbacku z buildów z priorytetem, właścicielem, rekomendowaną akcją i statusem.
+
+Endpointy katalogów nie zapisują plików i nie udają workflow publikacji. Edycja,
+review i rollback bundle wymagają osobnego modułu CMS.
+
 ## TelemetryEvent
 Przyjmuje:
 - eventName,
@@ -40,3 +76,9 @@ Przyjmuje:
 - actionContext,
 - success/failure,
 - durationMs.
+
+Zapis trwały odbywa się przez `POST /api/telemetry/events`. Pole `consentGranted` jest
+wymagane i musi być `true`; przy braku zgody endpoint zwraca `202` z `accepted=false` i
+nie zapisuje zdarzenia. Payload JSON jest ograniczony do 8 KB. Gameplay serwera rejestruje
+utworzenie sesji, akcje i przejścia state machine przez ten sam serwis, bez uzależniania
+działania rozgrywki od dostępności telemetrii.
