@@ -78,6 +78,12 @@ public sealed class SessionHub : Hub
             await SendErrorAsync("role_not_authorized", "The authenticated account cannot claim this role.");
             return false;
         }
+        var occupantId = Context.UserIdentifier;
+        if (Context.User?.Identity?.IsAuthenticated == true && string.IsNullOrWhiteSpace(occupantId))
+        {
+            await SendErrorAsync("identity_not_authorized", "A stable authenticated subject is required to claim a session role.");
+            return false;
+        }
         if (_registry.TryGet(Context.ConnectionId, out var existingSession, out var existingRole) &&
             (existingSession != sessionId || existingRole != role))
         {
@@ -91,7 +97,7 @@ public sealed class SessionHub : Hub
             return false;
         }
 
-        var occupantId = Context.UserIdentifier ?? Context.ConnectionId;
+        occupantId ??= Context.ConnectionId;
         _registry.Register(Context.ConnectionId, sessionId, role);
         await Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
 

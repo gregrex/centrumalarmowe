@@ -18,16 +18,19 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 
-    private static string GenerateToken(string role = "Dispatcher", bool expired = false)
+    private static string GenerateToken(string role = "Dispatcher", bool expired = false, string? subject = "test-user")
     {
         const string key = "test-key-exactly-32-chars-minimum!!";
         var secKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key));
         var creds = new SigningCredentials(secKey, SecurityAlgorithms.HmacSha256);
         var expiry = expired ? DateTime.UtcNow.AddHours(-1) : DateTime.UtcNow.AddHours(1);
+        var claims = new List<Claim> { new(ClaimTypes.Role, role) };
+        if (subject is not null)
+            claims.Add(new Claim(JwtRegisteredClaimNames.Sub, subject));
         var token = new JwtSecurityToken(
             issuer: "Alarm112.Api",
             audience: "Alarm112.Client",
-            claims: new[] { new Claim(ClaimTypes.Role, role) },
+            claims: claims,
             expires: expiry,
             signingCredentials: creds);
         return new JwtSecurityTokenHandler().WriteToken(token);
@@ -360,6 +363,30 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
         Assert.False(await connection.InvokeAsync<bool>("ClaimRole", "missing-security-session", "Dispatcher"));
 
         Assert.Equal("session_not_found", await error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        await connection.StopAsync();
+        await connection.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task SessionHub_ClaimRole_RequiresStableSubjectForAuthenticatedConnection()
+    {
+        var server = factory.Server;
+        var error = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+            {
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(GenerateToken(subject: null));
+            })
+            .Build();
+        connection.On<JsonElement>("session.error", payload =>
+            error.TrySetResult(payload.GetProperty("code").GetString() ?? string.Empty));
+
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", "session-without-subject");
+        Assert.False(await connection.InvokeAsync<bool>("ClaimRole", "session-without-subject", "Dispatcher"));
+
+        Assert.Equal("identity_not_authorized", await error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         await connection.StopAsync();
         await connection.DisposeAsync();
     }
