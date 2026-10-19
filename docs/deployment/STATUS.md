@@ -38,3 +38,9 @@
   `https://centrumalarmowe.gbcom.pl/health` returns 200 (`Alarm112.AdminWeb` v26). The API
   response does not expose the deployed source SHA; this probe does not verify backup,
   restore, rollback, or the locally current source revision.
+- Read-only SSH audit of `gbcom2` on 2026-10-19 found the API, web, and PostgreSQL containers
+  healthy and up for seven weeks. The latest visible backup directory is
+  `20260831T095948Z`; its 15 MB `source.tar.gz` passes `gzip -t` (2,578 archive entries).
+  The API image was created 2026-08-31 and has no `org.opencontainers.image.revision` label.
+  Backup age and absent image provenance leave current-source deployment and restore readiness
+  unverified.

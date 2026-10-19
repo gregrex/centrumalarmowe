@@ -5,6 +5,7 @@
 - HTTPS GET `https://api.centrumalarmowe.gbcom.pl/health` and `/health/ready` returned 200. API health reported `Alarm112.Api` v26, `status=ready`, `PostgresSessionStore`, and `ok` for content roots, content directories, seed bundles, and database connectivity.
 - HTTPS GET `https://centrumalarmowe.gbcom.pl/health` returned 200 with `Alarm112.AdminWeb` v26. Temporary `sslip.io` API health returned 200 with the same API readiness checks.
 - The public API response does not expose a source revision. This is an availability check only; no deployment, backup, restore, or rollback operation was performed.
+- Read-only SSH to the documented `gbcom2` host found API/web/PostgreSQL healthy and up seven weeks; the API image creation time is 2026-08-31 and `org.opencontainers.image.revision` is absent. The latest backup directory is `20260831T095948Z`; `source.tar.gz` passes `gzip -t` and contains 2,578 entries. No dump contents or `.env` values were read. Restore and rollback remain untested.
 
 ## 2026-08-03 UTC
 
