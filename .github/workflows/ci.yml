@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [ main, dev ]
+    branches: [ main, dev, master ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, dev, master ]
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -12,10 +15,10 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: '10.0.x'
         dotnet-quality: 'preview'
@@ -53,14 +56,14 @@ jobs:
       shell: pwsh
 
     - name: Upload test results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
       with:
         name: test-results
         path: '**/test-results.trx'
 
     - name: Upload coverage
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
       with:
         name: coverage
@@ -69,16 +72,19 @@ jobs:
   docker-build:
     runs-on: ubuntu-latest
     needs: build-and-test
+    permissions:
+      actions: write
+      contents: read
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
     - name: Build API image
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
       with:
         context: .
         file: src/Alarm112.Api/Dockerfile
@@ -88,7 +94,7 @@ jobs:
         cache-to: type=gha,mode=max
 
     - name: Build AdminWeb image
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
       with:
         context: .
         file: src/Alarm112.AdminWeb/Dockerfile
@@ -96,6 +102,54 @@ jobs:
         tags: alarm112-adminweb:ci
         cache-from: type=gha
         cache-to: type=gha,mode=max
+
+  stride-windows:
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Restore Windows client
+      run: dotnet restore client-stride/Alarm112.Windows/Alarm112.Windows.csproj
+
+    - name: Build Windows client
+      run: dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj --no-restore -c Release
+
+  stride-android:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Setup Java
+      uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+      with:
+        distribution: temurin
+        java-version: '17'
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+    - name: Install .NET Android workload
+      run: dotnet workload install android
+
+    - name: Restore Android client
+      run: dotnet restore client-stride/Alarm112.Android/Alarm112.Android.csproj
+
+    - name: Build unsigned Android validation APK
+      run: dotnet build client-stride/Alarm112.Android/Alarm112.Android.csproj --no-restore -c Release -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk
 
   e2e-api:
     runs-on: ubuntu-latest
@@ -107,16 +161,16 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: '10.0.x'
         dotnet-quality: 'preview'
 
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: '20'
 
@@ -142,7 +196,7 @@ jobs:
         API_BASE: "http://localhost:5080"
 
     - name: Upload E2E results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
       with:
         name: e2e-api-results
@@ -157,16 +211,16 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
       with:
         dotnet-version: '10.0.x'
         dotnet-quality: 'preview'
 
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: '20'
 
@@ -194,7 +248,7 @@ jobs:
         ADMIN_PASSWORD: "ci-admin-test-pass-secure"
 
     - name: Upload Admin E2E results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
       with:
         name: e2e-admin-results

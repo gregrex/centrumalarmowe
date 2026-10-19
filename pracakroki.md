@@ -176,10 +176,10 @@ Dowody: bieżące środowisko Windows; build/archive NOT RUN.
 
 ### TASK-009 — Zintegrować CI dla wszystkich release boundaries
 Status: IN_PROGRESS.  
-Implementacja: dodano do `.github/workflows/ci.yml` skan podatności NuGet (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, weryfikację osadzonego bundla `/game/` oraz `tools/client-contract-check.ps1`. Do dodania pozostają dedykowane joby runnerów dla Windows/Android/iOS packaging, pin action refs oraz SBOM/artifact checksums.  
+Implementacja: dodano do `.github/workflows/ci.yml` skan podatności NuGet (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, weryfikację osadzonego bundla `/game/`, `tools/client-contract-check.ps1`, triggery `master`, osobne unsigned validation buildy Windows/Android oraz pinning wszystkich 22 action refs do pełnych SHA. Do dodania pozostają iOS job, SBOM/artifact checksums oraz świeży CI run exact SHA.
 Testy: pull request workflow i fresh main run na dokładnym SHA; Docker + API/Admin E2E + native client build/package tests.  
 Akceptacja: każda platforma ma green/skip-with-reason wynik, test report, artifact provenance; rollback jest powtarzalny.  
-Dowody: `.github/workflows/ci.yml` rozszerzony o NuGet audit, Web Release bundle check i client contract check; lokalne bramki PASS.
+Dowody: `.github/workflows/ci.yml` rozszerzony o NuGet audit, Web Release bundle check, client contract check, Windows/Android build jobs i triggery `master`; workflow YAML parse PASS. Lokalne Windows Release build 0/0; Android Release APK build 0 błędów i 26 ostrzeżeń (XA0141 16 KB oraz XA4301 duplikaty `.so`). Brak GitHub-hosted CI run.
 
 ### TASK-010 — Zamknąć telemetry, CMP, ads i privacy behavior
 Status: TODO.  
@@ -247,6 +247,9 @@ Dodano fail-fast dla produkcji, jeśli `Security:RequireAuth` nie jest włączon
 
 ### TASK-003 — SignalR role/session binding (2026-10-19)
 `SessionHub` nie dodaje do broadcast group po samym `JoinSession`; dopiero prawidłowy `ClaimRole` daje członkostwo. Uwierzytelniony claim musi odpowiadać roli, a akcje i heartbeat są związane z rolą/sesją z `IConnectionRegistry`. JWT SignalR przez query `access_token` jest odczytywany wyłącznie pod `/hubs/*`. Testy rozwiązania Release: 279/279 PASS; API build: 0 ostrzeżeń i błędów. Własność sesji między kontami nadal nie jest reprezentowana w modelu danych i wymaga decyzji architektonicznej; TASK-003 pozostaje IN_PROGRESS.
+
+### TASK-009 — gałąź master i natywne build gates (2026-10-19)
+Workflow CI uruchamia się teraz dla push/PR do `master`, zawiera Windows Release build i Android validation APK build oraz przypina wszystkie 22 action refs do pełnych SHA. Workflow YAML został sparsowany lokalnie; Windows Release build: 0 warnings/0 errors; Android Release APK: 0 errors/26 warnings. Androidowy job nie podpisuje ani nie publikuje pakietu; XA0141/XA4301 nadal oznaczają HOLD dla TASK-007. Brak GitHub-hosted CI run; iOS, SBOM/checksum i exact-SHA run pozostają otwarte.
 
 ## 12. BLOKERY I DECYZJE
 
