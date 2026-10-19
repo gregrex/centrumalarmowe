@@ -55,6 +55,21 @@ jobs:
         pwsh tools/client-contract-check.ps1
       shell: pwsh
 
+    - name: Restore pinned SBOM generator
+      run: dotnet tool restore
+
+    - name: Generate backend solution SBOM and checksum
+      run: |
+        dotnet tool run dotnet-CycloneDX -- Alarm112.sln -o artifacts/ci/backend-sbom -fn alarm112-backend.cdx.json -F Json
+        cd artifacts/ci/backend-sbom
+        sha256sum alarm112-backend.cdx.json > SHA256SUMS.txt
+
+    - name: Upload backend SBOM
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: backend-cyclonedx-sbom
+        path: artifacts/ci/backend-sbom/
+
     - name: Upload test results
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
@@ -121,6 +136,32 @@ jobs:
     - name: Build Windows client
       run: dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj --no-restore -c Release
 
+    - name: Restore pinned SBOM generator
+      run: dotnet tool restore
+
+    - name: Generate Windows client SBOM
+      run: dotnet tool run dotnet-CycloneDX -- client-stride/Alarm112.Windows/Alarm112.Windows.csproj -o artifacts/ci/windows/sbom -fn alarm112-windows.cdx.json -F Json -ipr
+
+    - name: Package Windows validation output and checksum
+      run: |
+        $artifactDirectory = "artifacts/ci/windows"
+        New-Item -ItemType Directory -Path $artifactDirectory -Force | Out-Null
+        Compress-Archive -Path "client-stride/Alarm112.Windows/bin/Release/net10.0-windows7.0/*" -DestinationPath "$artifactDirectory/Alarm112.Windows-validation.zip"
+        $root = (Resolve-Path $artifactDirectory).Path
+        $files = Get-ChildItem $root -File -Recurse | Where-Object Name -ne "SHA256SUMS.txt"
+        $checksums = foreach ($file in $files) {
+          $relativePath = [System.IO.Path]::GetRelativePath($root, $file.FullName).Replace([char]92, [char]47)
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $relativePath"
+        }
+        $checksums | Set-Content "$artifactDirectory/SHA256SUMS.txt"
+
+    - name: Upload Windows validation artifact
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: windows-validation-unsigned
+        path: artifacts/ci/windows/
+
   stride-android:
     runs-on: ubuntu-latest
 
@@ -150,6 +191,63 @@ jobs:
 
     - name: Build unsigned Android validation APK
       run: dotnet build client-stride/Alarm112.Android/Alarm112.Android.csproj --no-restore -c Release -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk
+
+    - name: Restore pinned SBOM generator
+      run: dotnet tool restore
+
+    - name: Generate Android client SBOM
+      run: dotnet tool run dotnet-CycloneDX -- client-stride/Alarm112.Android/Alarm112.Android.csproj -o artifacts/ci/android/sbom -fn alarm112-android.cdx.json -F Json -ipr
+
+    - name: Package Android validation APK and checksum
+      run: |
+        apk="client-stride/Alarm112.Android/bin/Release/net10.0-android36.1/pl.centrumalarmowe.alarm112.apk"
+        test -f "$apk"
+        mkdir -p artifacts/ci/android
+        cp "$apk" artifacts/ci/android/Alarm112-unsigned-validation.apk
+        cd artifacts/ci/android
+        find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+
+    - name: Upload Android validation artifact
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: android-validation-unsigned
+        path: artifacts/ci/android/
+
+  stride-ios-simulator:
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Install .NET iOS workload
+      run: dotnet workload install ios
+
+    - name: Restore iOS client
+      run: dotnet restore client-stride/Alarm112.iOS/Alarm112.iOS.csproj
+
+    - name: Build iOS simulator validation target
+      run: dotnet build client-stride/Alarm112.iOS/Alarm112.iOS.csproj --no-restore -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false
+
+    - name: Restore pinned SBOM generator
+      run: dotnet tool restore
+
+    - name: Generate iOS client SBOM and checksum
+      run: |
+        dotnet tool run dotnet-CycloneDX -- client-stride/Alarm112.iOS/Alarm112.iOS.csproj -o artifacts/ci/ios -fn alarm112-ios.cdx.json -F Json -ipr
+        cd artifacts/ci/ios
+        shasum -a 256 alarm112-ios.cdx.json > SHA256SUMS.txt
+
+    - name: Upload iOS simulator SBOM
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ios-simulator-cyclonedx-sbom
+        path: artifacts/ci/ios/
 
   e2e-api:
     runs-on: ubuntu-latest
