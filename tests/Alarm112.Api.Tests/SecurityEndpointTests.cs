@@ -36,6 +36,16 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
+    [Theory]
+    [InlineData("/api/rewarded-administration")]
+    [InlineData("/api/rewarded-adshack")]
+    public async Task PublicPathExceptions_DoNotMatchLongerPathPrefixes(string path)
+    {
+        using var response = await factory.CreateClient().GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     [Fact]
     public async Task PostActions_WithoutToken_Returns401()
     {

@@ -258,12 +258,12 @@ if (requireAuth)
 
         // Keep health and docs public; enforce auth for API and SignalR traffic.
         var isPublicPath =
-            path.StartsWith("/health", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase) ||
+            IsPathOrChild(path, "/health") ||
+            IsPathOrChild(path, "/swagger") ||
+            IsPathOrChild(path, "/auth") ||
             (allowAnonymousDemoSessions && path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase)) ||
             path.Equals("/api/admob/ssv/reward", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/api/rewarded-ads", StringComparison.OrdinalIgnoreCase) ||
+            IsPathOrChild(path, "/api/rewarded-ads") ||
             (allowAnonymousDemoSessions && IsAnonymousDemoSessionPath(context.Request));
 
         var requiresAuthPath =
@@ -342,6 +342,12 @@ static bool IsAnonymousDemoSessionPath(HttpRequest request)
         || (segments.Length == 4 &&
             segments[3].Equals("dispatch-action", StringComparison.OrdinalIgnoreCase) &&
             request.Method.Equals(HttpMethods.Post, StringComparison.OrdinalIgnoreCase));
+}
+
+static bool IsPathOrChild(string path, string pathPrefix)
+{
+    return path.Equals(pathPrefix, StringComparison.OrdinalIgnoreCase) ||
+           path.StartsWith(pathPrefix + "/", StringComparison.OrdinalIgnoreCase);
 }
 
 // Endpoint groups — each group in its own file under Endpoints/

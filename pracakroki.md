@@ -208,6 +208,10 @@ Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker
 
 Na clean source SHA `9824a9317d80140471571d615a4ab234d730ea88`: `tools/client-contract-check.ps1` PASS (5/5), `tools/content-verify.ps1` PASS (46/46), Web Release build PASS (0 warnings/errors), Windows Release build PASS (0 warnings/errors). To potwierdza compile/content gates lokalnie; nie dowodzi instalacji Windows, E2E na wdrożonym artefakcie ani hosted CI/provenance. TASK-005 pozostaje DONE; TASK-006 i TASK-009 nadal wymagają dystrybucyjnych/hostowanych dowodów.
 
+### TASK-003 — granice publicznych wyjątków ścieżek auth (2026-10-19)
+
+Auth middleware dopasowuje publiczne wyjątki `/health`, `/swagger`, `/auth` i `/api/rewarded-ads` do całego segmentu ścieżki; nazwy z dłuższym prefiksem nie dziedziczą wyjątku. Testy dla `/api/rewarded-administration` i `/api/rewarded-adshack` potwierdzają 401 bez tokena. Pełny `dotnet test Alarm112.sln -c Release --no-restore`: 303/303 PASS. To wzmacnia ochronę nowych tras, ale nie zastępuje durable session membership/invite store ani audytu deployed environment; TASK-003 pozostaje IN_PROGRESS.
+
 ### TASK-001 / TASK-009 — świeży test i manifest exact-SHA (2026-10-19)
 
 Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --no-restore`: **287/287 PASS**, 0 failures/skips. `tools/create-release-manifest.ps1` wygenerował `artifacts/ci/release-manifest.json` z `worktreeClean=true` i SHA `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`. Manifest jest lokalnym, ignorowanym artefaktem; będzie wygenerowany ponownie dla commita zawierającego tę aktualizację. To nie jest hosted CI run ani signed provenance; TASK-009 pozostaje IN_PROGRESS, a TASK-001 wymaga zatwierdzonego release worktree/tag.
