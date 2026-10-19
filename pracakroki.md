@@ -155,6 +155,10 @@ Po dodaniu PostgreSQL integration project ponowiono `dotnet list ... package --v
 
 Na lokalnym HEAD `65dec5c5eda4bb38c7fc1262e5d84e4e6a024656` wykonano Android Release APK build: 0 errors, 19 ostrzeżeń XA0141/XA4301. Finalny `-Signed.apk` przechodzi `zipalign -c -P 16 -v 4`, ale `llvm-readelf -l` zbadał 284 natywne biblioteki i znalazł 14 LOAD segmentów z `p_align < 0x4000`: ARM64 `libmain.so`, `libSDL2.so`; x86_64 `libfreetype.so`, `libmain.so`, `libSDL2.so`, `libstrideaudio.so`, `libstridevr.so`. ZIP alignment nie naprawia ELF alignment; według [Android 16 KB page-size guide](https://developer.android.com/guide/practices/page-sizes) prebuilt shared libraries również muszą być skompilowane z właściwym alignmentem. TASK-007 pozostaje HOLD.
 
+### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows gates (2026-10-19)
+
+Na tym samym źródle `4bcb88d545fe09ba011cfe884efa2c1a4f8e54d3`: `Alarm112.Web` Release build PASS (0/0), `Alarm112.Windows` Release build PASS (0/0), `tools/client-contract-check.ps1` PASS (5/5), `tools/content-verify.ps1` PASS (46/46). Self-contained `win-x64` publish z czystego katalogu zawiera 636 plików, w tym `Alarm112.Windows.exe`, `coreclr.dll` i `hostfxr.dll`; ZIP walidacyjny SHA-256 `41d27d58dd6bf8a6e3b12d7922d5b1deaab2df1e6e0a1b22804da7abee39f6b2`. Artefakt nie jest podpisany; clean install/update/uninstall i decyzja o kanale dystrybucji pozostają otwarte.
+
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
 Status: IN_PROGRESS — dodano wspólny rejestr Redis, lease heartbeat i reaper wywołujący bot takeover po utracie lease; osobny projekt i job CI dla PostgreSQL integration są dodane, hosted run nie został jeszcze wykonany.
 Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
