@@ -195,6 +195,9 @@ var jwtKeyAtRuntime = app.Configuration["Security:Jwt:SigningKey"];
 if (isProduction && !requireAuth)
     throw new InvalidOperationException(
         "Security:RequireAuth must be true in production. Set Security__RequireAuth=true.");
+if (isProduction && allowAnonymousDemoSessions)
+    throw new InvalidOperationException(
+        "Security:AllowAnonymousDemoSessions must be false in production until session ownership is enforced.");
 if (isProduction && app.Configuration.GetValue<bool>("Security:EnableDevTokenEndpoint"))
     throw new InvalidOperationException(
         "Security:EnableDevTokenEndpoint must be false in production.");
