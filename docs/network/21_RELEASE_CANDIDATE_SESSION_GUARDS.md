@@ -9,7 +9,7 @@
 
 ## Production access boundary
 
-Anonymous runtime access is limited to explicitly enabled `demo-*` sessions in non-production environments. Production startup fails if `Security:AllowAnonymousDemoSessions=true`. Authenticated SignalR role claims require a stable JWT subject; the connection ID fallback applies only to anonymous dev/test connections. Authenticated session reads and actions are tied to the claimed role occupant in the durable session snapshot. A first-party private-lobby invitation flow, revocable member records and deployed-environment audit remain open. The public session creation endpoint does not make subsequent reads or role actions public by itself.
+Anonymous runtime access is limited to explicitly enabled `demo-*` sessions in non-production environments. Production startup fails if `Security:AllowAnonymousDemoSessions=true`; when the flag is disabled, anonymous requests cannot create demo sessions either. Authenticated SignalR role claims require a stable JWT subject; the connection ID fallback applies only to anonymous dev/test connections. Authenticated session reads and actions are tied to the claimed role occupant in the durable session snapshot. A first-party private-lobby invitation flow, revocable member records and deployed-environment audit remain open.
 
 The legacy `GET /api/sessions` route returns the active session ID list and is restricted to `AdminOnly`; player clients must use a created or explicitly shared session instead of enumerating all sessions.
 

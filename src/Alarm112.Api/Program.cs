@@ -261,7 +261,7 @@ if (requireAuth)
             path.StartsWith("/health", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase) ||
+            (allowAnonymousDemoSessions && path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase)) ||
             path.Equals("/api/admob/ssv/reward", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/api/rewarded-ads", StringComparison.OrdinalIgnoreCase) ||
             (allowAnonymousDemoSessions && IsAnonymousDemoSessionPath(context.Request));

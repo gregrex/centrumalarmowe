@@ -174,6 +174,18 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task DemoSessionCreation_RequiresAuthenticationWhenAnonymousDemoIsDisabled()
+    {
+        using var restrictedFactory = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("Security:AllowAnonymousDemoSessions", "false"));
+        using var anonymous = restrictedFactory.CreateClient();
+
+        var response = await anonymous.PostAsync("/api/sessions/demo", content: null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task AnonymousDemoAccess_DoesNotExtendToShowcaseSessions()
     {
         using var authenticated = factory.CreateClient();
