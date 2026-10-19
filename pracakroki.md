@@ -395,4 +395,3 @@ Kod `Alarm112.Game` nie używał `Stride.Physics` ani `Stride.Video`; usunięto 
 ### TASK-001 / TASK-002 / TASK-007 — świeża weryfikacja exact-SHA (2026-10-19)
 
 Na clean `master` SHA `08be9989da30de8bfd0e913b5748347a21c3b371` pełne `dotnet test Alarm112.sln -c Release --no-restore` zakończyło się 301/301 PASS (0 failed, 0 skipped). Oba transitive NuGet audity (`Alarm112.sln` i `client-stride/Alarm112.Stride.sln`) wykazały 0 znanych podatności. Android unsigned Release APK build na kodzie SHA `241b17335b1e9917a90100d22e6593b132b30da1` (bez późniejszych zmian kodu, wyłącznie aktualizacja dokumentacji): 0 errors, 19 warnings XA0141/XA4301. `tools/create-release-manifest.ps1` potwierdził `worktreeClean=true` i ten sam source revision. To lokalny dowód, nie hosted CI/provenance; TASK-001 i TASK-009 pozostają IN_PROGRESS, a TASK-007 HOLD.
-
