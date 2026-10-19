@@ -204,6 +204,10 @@ Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; 2026-10-19 lo
 
 Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker-desktop` jest Running, a `docker desktop start` zgłasza już uruchomiony Docker Desktop. Mimo tego `docker info`, `docker desktop status` i `docker desktop engine ls` nie zwracają wyniku po 15 sekundach; `docker desktop logs -p 2 --since '30 minutes ago'` nie wykazał błędów. Nie restartowano Desktop, bo nie udało się odczytać listy kontenerów i nie można wykluczyć przerwania aktywnych usług. PostgreSQL integration, compose verification i lokalny deployment/restore pozostają niewykonane.
 
+### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows release gates (2026-10-19)
+
+Na clean source SHA `9824a9317d80140471571d615a4ab234d730ea88`: `tools/client-contract-check.ps1` PASS (5/5), `tools/content-verify.ps1` PASS (46/46), Web Release build PASS (0 warnings/errors), Windows Release build PASS (0 warnings/errors). To potwierdza compile/content gates lokalnie; nie dowodzi instalacji Windows, E2E na wdrożonym artefakcie ani hosted CI/provenance. TASK-005 pozostaje DONE; TASK-006 i TASK-009 nadal wymagają dystrybucyjnych/hostowanych dowodów.
+
 ### TASK-001 / TASK-009 — świeży test i manifest exact-SHA (2026-10-19)
 
 Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --no-restore`: **287/287 PASS**, 0 failures/skips. `tools/create-release-manifest.ps1` wygenerował `artifacts/ci/release-manifest.json` z `worktreeClean=true` i SHA `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`. Manifest jest lokalnym, ignorowanym artefaktem; będzie wygenerowany ponownie dla commita zawierającego tę aktualizację. To nie jest hosted CI run ani signed provenance; TASK-009 pozostaje IN_PROGRESS, a TASK-001 wymaga zatwierdzonego release worktree/tag.
