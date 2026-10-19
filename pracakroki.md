@@ -266,6 +266,9 @@ Przegląd `SessionHub`, `SessionService` i DTO potwierdził, że `OccupantId` je
 ### TASK-003 — zgodność roli JWT w mutacjach REST (2026-10-19)
 `/api/sessions/{sessionId}/actions`, `dispatch`, `shared-actions` i `dispatch-action` odrzucają teraz uwierzytelnionego użytkownika z HTTP 403, jeśli rola w żądaniu nie zgadza się z rolą JWT. Anonimowy demo flow zachowuje dotychczasową, jawnie ograniczoną ścieżkę. Dodano dwa testy regresyjne dla podrobienia roli w session action i dispatch action. Weryfikacja: security tests 14/14 PASS; pełne `dotnet test Alarm112.sln -c Release --no-build --no-restore`: 281/281 PASS; `git diff --check` PASS. To nie zastępuje członkostwa/własności sesji, autoryzacji obiektowej read/REST ani pentestu; TASK-003 pozostaje IN_PROGRESS.
 
+### TASK-007 — świeża diagnostyka natywnych bibliotek Android (2026-10-19)
+Powtórzono Release APK build po aktualnym HEAD: 0 błędów, nadal 26 ostrzeżeń. Pełny log wskazuje `XA0141` dla natywnych plików Stride 4.3.0.2507 (`Stride.Audio/libstrideaudio.so`, `Stride.Graphics/libfreetype.so`, `Stride.Physics/libbulletc.so`, `Stride.VirtualReality/libstridevr.so`) i Silk.NET.Windowing.Sdl 2.22.0 (`libmain.so`, `libSDL2.so`). `XA4301` wynika z kolizji tych samych nazw w runtime `.so` i AAR-ach: Silk SDL AAR oraz Stride.Games AAR; pliki są pomijane jako duplikaty. Samo wykluczenie któregokolwiek źródła nie zostało wykazane jako bezpieczne, a poprzednie próby wersji Stride/Silk nie dały 16 KB zgodności (szczegóły niżej w sekcji prób TASK-007). Nie zmieniono pakietowania ani nie ukryto ostrzeżeń. TASK-007 pozostaje IN_PROGRESS / HOLD i wymaga upstreamowych bibliotek 16 KB oraz testu signed AAB/urządzenia.
+
 ## 12. BLOKERY I DECYZJE
 
 1. ~~**High NuGet advisories:**~~ **RESOLVED (2026-10-18):** Zaktualizowano łańcuch `SignalR.Common` / `AspNetCore` do `10.0.13`, `MessagePack` (przechodni) do `2.5.303` oraz `IdentityModel` do `8.19.2`; skan wszystkich targetów obu solucji wykazuje 0 podatności.
