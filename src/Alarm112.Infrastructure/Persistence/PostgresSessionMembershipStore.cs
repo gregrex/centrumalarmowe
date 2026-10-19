@@ -68,6 +68,14 @@ public sealed class PostgresSessionMembershipStore(string connectionString) : IS
             expire.Parameters.AddWithValue("session", sessionId);
             expire.ExecuteNonQuery();
         }
+        using (var roleLock = connection.CreateCommand())
+        {
+            roleLock.Transaction = transaction;
+            roleLock.CommandText = "SELECT pg_advisory_xact_lock(hashtextextended(@session || ':' || lower(@role), 0))";
+            roleLock.Parameters.AddWithValue("session", sessionId);
+            roleLock.Parameters.AddWithValue("role", role);
+            roleLock.ExecuteNonQuery();
+        }
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =

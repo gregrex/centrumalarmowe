@@ -23,9 +23,12 @@ public sealed class PostgresSessionMembershipStoreIntegrationTests
         try
         {
             Assert.True(store.RegisterOwner(sessionId, "owner", "CallOperator"));
-            var invite = store.CreateInvite(sessionId, "owner", "Dispatcher", tokenHash, now.AddHours(24));
+            var inviteResults = await Task.WhenAll(
+                Task.Run(() => store.CreateInvite(sessionId, "owner", "Dispatcher", tokenHash, now.AddHours(24))),
+                Task.Run(() => store.CreateInvite(sessionId, "owner", "dispatcher", tokenHash + "x", now.AddHours(24))));
+            Assert.Single(inviteResults, result => result is not null);
+            var invite = inviteResults.Single(result => result is not null);
             Assert.NotNull(invite);
-            Assert.Null(store.CreateInvite(sessionId, "owner", "dispatcher", tokenHash + "x", now.AddHours(24)));
 
             var results = await Task.WhenAll(
                 Task.Run(() => store.AcceptInvite(sessionId, tokenHash, "member-a", "Dispatcher", DateTimeOffset.UtcNow)),
