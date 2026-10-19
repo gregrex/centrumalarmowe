@@ -120,7 +120,7 @@ Zakres: pliki źródłowe i konfiguracyjne, manifesty i package audit. Ignorowan
 
 ### TASK-001 — Zamrozić immutable baseline i uporządkować granice
 Status: IN_PROGRESS — lokalny baseline jest czysty; commit SHA zapisany.
-Implementacja: `server/`, `admin-panel/` i `game/` oznaczono jako legacy/scaffolds w audycie i planie; śledzone `.runtime/*.pid` usunięto z Git, lokalne PID-y pozostają na dysku i są ignorowane przez `*.pid`. Nadal wymagane: release-input manifest i osobny zatwierdzony release worktree/tag.
+Implementacja: `server/`, `admin-panel/` i `game/` oznaczono jako legacy/scaffolds w audycie i planie; śledzone `.runtime/*.pid` usunięto z Git, lokalne PID-y pozostają na dysku i są ignorowane przez `*.pid`. Dodano `docs/deployment/release-inputs.json` i skrypt CI tworzący manifest z dokładnym `HEAD`; nadal wymagane: osobny zatwierdzony release worktree/tag.
 Testy: `git status --porcelain` pusty dla HEAD `2b3b453`; `dotnet build Alarm112.sln -c Release --no-restore` PASS (0 warnings/errors); `dotnet test Alarm112.sln -c Release --no-build --no-restore` PASS (279/279).
 Akceptacja: brak niejawnych plików roboczych w release; jeden source of truth i tag/SHA.  
 Dowody: baseline HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8` był dirty; HEAD `2b3b453` ma clean worktree i test/build PASS. `.runtime/admin.pid` (7740) i `.runtime/api.pid` (36128) były stale; oba dopasowuje `.gitignore:*.pid`, pliki lokalne są zachowane i nieśledzone.
@@ -176,10 +176,10 @@ Dowody: bieżące środowisko Windows; build/archive NOT RUN.
 
 ### TASK-009 — Zintegrować CI dla wszystkich release boundaries
 Status: IN_PROGRESS.  
-Implementacja: dodano do `.github/workflows/ci.yml` skan podatności NuGet (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, weryfikację osadzonego bundla `/game/`, `tools/client-contract-check.ps1`, triggery `master`, unsigned validation buildy Windows/Android, simulator compile gate iOS, CycloneDX SBOM oraz SHA-256 sidecary dla serwerowego SBOM i natywnych walidacyjnych artefaktów, a także pinning wszystkich 28 action refs do pełnych SHA. Do dodania pozostają podpisane build provenance/SBOM dopasowane do release bundle i świeży CI run exact SHA.
+Implementacja: dodano do `.github/workflows/ci.yml` skan podatności NuGet (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, weryfikację osadzonego bundla `/game/`, `tools/client-contract-check.ps1`, triggery `master`, exact-SHA release-input manifest, unsigned validation buildy Windows/Android, simulator compile gate iOS, CycloneDX SBOM oraz SHA-256 sidecary dla serwerowego SBOM i natywnych walidacyjnych artefaktów, a także pinning wszystkich 29 action refs do pełnych SHA. Do dodania pozostają podpisane build provenance/SBOM dopasowane do release bundle i świeży CI run exact SHA.
 Testy: pull request workflow i fresh main run na dokładnym SHA; Docker + API/Admin E2E + native client build/package tests.  
 Akceptacja: każda platforma ma green/skip-with-reason wynik, test report, artifact provenance; rollback jest powtarzalny.  
-Dowody: `.github/workflows/ci.yml` zawiera NuGet audit, Web Release bundle check, client contract check, Windows/Android/iOS-simulator build jobs, CycloneDX BOM i checksum sidecary oraz triggery `master`; workflow YAML parse i pełne SHA sprawdzone lokalnie. CycloneDX 6.3.1 wygenerował i zwalidowano JSON BOM dla `Alarm112.sln` (102 komponenty), Windows (75) i Android (158). Lokalne Windows Release build 0/0; Android Release APK build 0 błędów i 26 ostrzeżeń (XA0141 16 KB oraz XA4301 duplikaty `.so`). Brak GitHub-hosted CI run, signed provenance i iOS-hosted result.
+Dowody: `.github/workflows/ci.yml` zawiera exact-SHA release-input manifest, NuGet audit, Web Release bundle check, client contract check, Windows/Android/iOS-simulator build jobs, CycloneDX BOM i checksum sidecary oraz triggery `master`; workflow YAML parse i pełne SHA sprawdzone lokalnie. CycloneDX 6.3.1 wygenerował i zwalidowano JSON BOM dla `Alarm112.sln` (102 komponenty), Windows (75) i Android (158). Lokalne Windows Release build 0/0; Android Release APK build 0 błędów i 26 ostrzeżeń (XA0141 16 KB oraz XA4301 duplikaty `.so`). Brak GitHub-hosted CI run, signed provenance i iOS-hosted result.
 
 ### TASK-010 — Zamknąć telemetry, CMP, ads i privacy behavior
 Status: TODO.  
@@ -255,7 +255,7 @@ Workflow CI uruchamia się teraz dla push/PR do `master`, zawiera Windows/Androi
 Dodano job `stride-ios-simulator` na macOS z workloadem iOS oraz buildem `iossimulator-arm64` bez codesign. Przypięto CycloneDX .NET tool 6.3.1 w `.config/dotnet-tools.json`; workflow generuje CycloneDX JSON wraz z checksumami dla backendu i trzech platform natywnych. Windows i Android jobs pakują swoje walidacyjne outputy jako artefakty CI z SHA-256 sidecar. Artefakty są build evidence, nie store-ready; Androidowy APK jest unsigned validation output. YAML przechodzi parser lokalny, a CycloneDX lokalnie wygenerował BOM-y backendu, Windows i Android. Hostowane macOS build, podpisane provenance i upload/download artefaktów wymagają run workflow.
 
 ### TASK-001 — wyłączenie lokalnych PID-ów z indeksu (2026-10-19)
-`.runtime/admin.pid` i `.runtime/api.pid` zawierały nieaktywne PID-y (7740, 36128) oraz były już ignorowane przez `*.pid`; zostaną odłączone od Git przez `git rm --cached`, bez usuwania lokalnych plików. To usuwa runtime state z repo, ale TASK-001 pozostaje otwarty do czasu release manifestu i czystego, exact-SHA release worktree.
+`.runtime/admin.pid` i `.runtime/api.pid` zawierały nieaktywne PID-y (7740, 36128) i były ignorowane przez `*.pid`; usunięto je z indeksu bez utraty lokalnych plików. TASK-001 pozostaje otwarty do czasu osobnego, zatwierdzonego release worktree/tag.
 
 ## 12. BLOKERY I DECYZJE
 
