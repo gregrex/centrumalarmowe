@@ -226,6 +226,8 @@ Read-only recheck 2026-10-19: production HTTPS API `/health` and `/health/ready`
 
 Read-only SSH audit 2026-10-19: API, web and PostgreSQL containers are healthy but have been up seven weeks; API image created 2026-08-31 and carries no source-revision OCI label. Latest visible backup is `20260831T095948Z`; source archive passes `gzip -t` with 2,578 entries. No database restore, rollback, dashboard or alert drill was performed. Current-source deployment and recovery readiness remain unverified.
 
+Runbook static check: Git Bash `bash -n` passes for `deploy/ovh/backup.sh`, `rollback.sh` and `deploy-update.sh`. This checks syntax only; scripts were not executed against production data or containers.
+
 Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker-desktop` jest Running, a `docker desktop start` zgłasza już uruchomiony Docker Desktop. Mimo tego `docker info`, `docker desktop status` i `docker desktop engine ls` nie zwracają wyniku po 15 sekundach; `docker desktop logs -p 2 --since '30 minutes ago'` nie wykazał błędów. Nie restartowano Desktop, bo nie udało się odczytać listy kontenerów i nie można wykluczyć przerwania aktywnych usług. PostgreSQL integration, compose verification i lokalny deployment/restore pozostają niewykonane.
 
 ### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows release gates (2026-10-19)
