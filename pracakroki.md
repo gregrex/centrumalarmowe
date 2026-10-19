@@ -119,11 +119,11 @@ Zakres: pliki źródłowe i konfiguracyjne, manifesty i package audit. Ignorowan
 ## 8. SZCZEGÓŁOWE ZADANIA
 
 ### TASK-001 — Zamrozić immutable baseline i uporządkować granice
-Status: IN_PROGRESS — commit SHA zapisany; lokalne drzewo zawierało 203 istniejące zmiany.  
-Implementacja: osobny czysty worktree/branch dla release; przenieść wybrane zmiany przez review. Potwierdzić status Node `server/`, admin-panel i game scaffolds.  
-Testy: status czystego tree, manifest release inputs, build na jednym pinned SHA.  
+Status: IN_PROGRESS — roboczy zakres zapisany w commitach, working tree będzie czysty po odłączeniu lokalnych PID-ów od indeksu.
+Implementacja: `server/`, `admin-panel/` i `game/` oznaczono jako legacy/scaffolds w audycie i planie; `*.pid` jest ignorowane, a śledzone lokalne `.runtime/*.pid` zostaną usunięte wyłącznie z indeksu. Nadal wymagane: release-input manifest oraz osobny czysty worktree/SHA dla zatwierdzonego release.
+Testy: status clean tree, manifest release inputs, build na jednym pinned SHA.
 Akceptacja: brak niejawnych plików roboczych w release; jeden source of truth i tag/SHA.  
-Dowody: `git rev-parse HEAD` → `5fa7f8d3621662d0aecf0fa23040a3541d9071c8`; baseline lokalny dirty.
+Dowody: baseline HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8` był dirty; późniejsze zmiany zapisano w commitach na `master`. `.runtime/admin.pid` (7740) i `.runtime/api.pid` (36128) są stale; oba dopasowuje `.gitignore:*.pid`. Lokalne pliki pozostają na dysku.
 
 ### TASK-002 — Usunąć podatne NuGet dependencies
 Status: DONE.  
@@ -253,6 +253,9 @@ Workflow CI uruchamia się teraz dla push/PR do `master`, zawiera Windows/Androi
 
 ### TASK-009 — artefakty z hashami oraz iOS simulator gate (2026-10-19)
 Dodano job `stride-ios-simulator` na macOS z workloadem iOS oraz buildem `iossimulator-arm64` bez codesign. Przypięto CycloneDX .NET tool 6.3.1 w `.config/dotnet-tools.json`; workflow generuje CycloneDX JSON wraz z checksumami dla backendu i trzech platform natywnych. Windows i Android jobs pakują swoje walidacyjne outputy jako artefakty CI z SHA-256 sidecar. Artefakty są build evidence, nie store-ready; Androidowy APK jest unsigned validation output. YAML przechodzi parser lokalny, a CycloneDX lokalnie wygenerował BOM-y backendu, Windows i Android. Hostowane macOS build, podpisane provenance i upload/download artefaktów wymagają run workflow.
+
+### TASK-001 — wyłączenie lokalnych PID-ów z indeksu (2026-10-19)
+`.runtime/admin.pid` i `.runtime/api.pid` zawierały nieaktywne PID-y (7740, 36128) oraz były już ignorowane przez `*.pid`; zostaną odłączone od Git przez `git rm --cached`, bez usuwania lokalnych plików. To usuwa runtime state z repo, ale TASK-001 pozostaje otwarty do czasu release manifestu i czystego, exact-SHA release worktree.
 
 ## 12. BLOKERY I DECYZJE
 
