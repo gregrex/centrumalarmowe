@@ -31,7 +31,7 @@ Kooperacyjna gra dyspozytorska 112 na wspólnym backendzie sesji. Backend zarzą
 - Android Stride: `dotnet build client-stride/Alarm112.Android/Alarm112.Android.csproj -c Release --no-restore -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk`: PASS, 0 errors, 26 warnings. Są XA0141 o zgodności natywnych bibliotek z 16 KB page size oraz XA4301 o duplikatach natywnych bibliotek; artefakt jest unsigned/debug APK, nie podpisany AAB dla Play.
 - iOS: brak builda na macOS/Xcode i brak podpisanego archiwum/TestFlight/device evidence w tym audycie.
 - Zależności: `dotnet list Alarm112.sln package --vulnerable --include-transitive` oraz `dotnet list client-stride/Alarm112.Stride.sln package --vulnerable --include-transitive`: **0 podatności (PASS)** we wszystkich projektach i targetach. Pakiety `Microsoft.AspNetCore.*` / `Microsoft.Extensions.*` zaktualizowano z `10.0.8` do `10.0.13` (co podniosło przechodni `MessagePack` z `2.5.187` do `2.5.303` oraz `Microsoft.AspNetCore.SignalR.Common` do `10.0.13`), a `Microsoft.IdentityModel.Tokens` / `System.IdentityModel.Tokens.Jwt` ujednolicono do `8.19.2`. W `Directory.Build.props` włączono `<NuGetAudit>true</NuGetAudit>`.
-- CI: `.github/workflows/ci.yml` deklaruje NuGet vulnerability audit (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, backend solution build/tests, weryfikację osadzonego bundla `/game/` w `AdminWeb`, content validation (`tools/content-verify.ps1`), client contract check (`tools/client-contract-check.ps1`), dwa Docker builds oraz API/Admin Playwright E2E. Nadal brakuje natywnych runnerów dla Android signed AAB, iOS archive oraz Windows installer packaging.
+- CI: `.github/workflows/ci.yml` deklaruje Gitleaks history scan, NuGet vulnerability audit (`Alarm112.sln`, `Alarm112.Web`, `Alarm112.Game`), jawny Release build `Alarm112.Web`, backend solution build/tests, weryfikację osadzonego bundla `/game/` w `AdminWeb`, content validation (`tools/content-verify.ps1`), client contract check (`tools/client-contract-check.ps1`), dwa Docker builds oraz API/Admin Playwright E2E. Wszystkie action refs są przypięte do pełnych SHA i zaktualizowane do wydań Node 24. Nadal brakuje natywnych runnerów dla Android signed AAB, iOS archive oraz Windows installer packaging.
 - Produkcja: `docs/deployment/STATUS.md` opisuje wdrożenie i smoke z 2026-08-31, ale jest to historyczny zapis. Brak read-only potwierdzenia aktualnego hosta/artefaktu w tej pracy. Bez publikacji/deploy.
 
 ## 4. MACIERZ FUNKCJONALNOŚCI
@@ -213,6 +213,10 @@ Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --
 ### TASK-009 — lokalny skan sekretów historii Git (2026-10-19)
 
 Gitleaks Git-history scan PASS po dodaniu `.gitleaksignore` z czterema exact fingerprints: jeden fałszywy alarm od testowego klucza JWT używanego do negatywnego testu oraz trzy od kluczy lokalizacji `obj.*`. Nie znaleziono innych trafień. Skan nie obejmował plików ignorowanych/nieśledzonych, w szczególności lokalnego `.env`; hosted CI gate nadal nie jest skonfigurowany ani uruchomiony, więc TASK-009 pozostaje IN_PROGRESS.
+
+### TASK-009 — hosted secret scan i aktualizacja runtime GitHub Actions (2026-10-19)
+
+`.github/workflows/ci.yml` ma teraz osobny Gitleaks v3 job z pełną historią oraz wyłączonymi PR comments i report upload. Wszystkie action pins zostały zaktualizowane do zweryfikowanych pełnych SHA wydań Node 24 (checkout v7.0.1, upload-artifact v7.0.2, setup-dotnet v6.0.0, setup-java v6.1.0, setup-node v7.1.0, Docker actions v4.4.1/v7.4.0; Android setup v4.0.4); E2E jobs używają Node 24. Lokalnie: YAML parse PASS, wszystkie 31 użyć akcji mają pełny 40-znakowy SHA, Gitleaks CLI historia i skan pliku workflow PASS. Nie ma jeszcze hostowanego run na nowym workflow; TASK-009 pozostaje IN_PROGRESS.
 
 ### TASK-004 — heartbeat klienta i role rejoin (2026-10-19)
 
