@@ -522,6 +522,8 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
 
         using var memberClient = factory.CreateClient();
         memberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("CrisisOfficer", subject: "invite-member"));
+        using var malformedInvite = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code = "bad", role = "CrisisOfficer" });
+        Assert.Equal(HttpStatusCode.BadRequest, malformedInvite.StatusCode);
         using var accepted = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });
         accepted.EnsureSuccessStatusCode();
         using var duplicateAccept = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });

@@ -40,7 +40,9 @@ public static class SessionEndpoints
         {
             var subject = GetStableSubject(context);
             var requestedRole = request.Role;
-            if (subject is null || !ValidMembershipRole(requestedRole) || !context.User.IsInRole(requestedRole)) return Results.Forbid();
+            if (!IsValidInviteCode(request.Code) || !ValidMembershipRole(requestedRole))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["invite"] = ["A valid invite code and role are required."] });
+            if (subject is null || !context.User.IsInRole(requestedRole)) return Results.Forbid();
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code))).ToLowerInvariant();
             var member = memberships.AcceptInvite(sessionId, hash, subject, requestedRole, DateTimeOffset.UtcNow);
             return member is null ? Results.Conflict(new { error = "invite_invalid_or_role_mismatch" }) : Results.Ok(member);
@@ -437,6 +439,10 @@ public static class SessionEndpoints
     private static bool ValidMembershipRole(string role) =>
         new[] { "CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer" }
             .Contains(role, StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsValidInviteCode(string code) =>
+        code is { Length: 43 } && code.All(character =>
+            character is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_');
 
     public sealed record CreateSessionInviteRequest(string Role);
     public sealed record AcceptSessionInviteRequest(string Code, string Role);
