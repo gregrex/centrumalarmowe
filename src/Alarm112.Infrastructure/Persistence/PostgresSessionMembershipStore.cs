@@ -60,6 +60,20 @@ public sealed class PostgresSessionMembershipStore(string connectionString) : IS
     {
         using var connection = _dataSource.OpenConnection();
         using var transaction = connection.BeginTransaction();
+        using (var ownerCheck = connection.CreateCommand())
+        {
+            ownerCheck.Transaction = transaction;
+            ownerCheck.CommandText =
+                "SELECT EXISTS (SELECT 1 FROM session_memberships WHERE session_id = @session " +
+                "AND subject_id = @owner AND is_owner AND revoked_at IS NULL)";
+            ownerCheck.Parameters.AddWithValue("session", sessionId);
+            ownerCheck.Parameters.AddWithValue("owner", ownerSubjectId);
+            if (ownerCheck.ExecuteScalar() is not true)
+            {
+                transaction.Rollback();
+                return null;
+            }
+        }
         using (var expire = connection.CreateCommand())
         {
             expire.Transaction = transaction;

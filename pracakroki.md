@@ -143,6 +143,8 @@ Dowody (2026-10-19): Production startup odrzuca `Security:RequireAuth=false`, `S
 
 `PostgresSessionMembershipStore.CreateInvite` bierze teraz transaction advisory lock dla pary session/role, aby jednoczesne zaproszenia tej samej roli kończyły się jednym utworzonym invite zamiast wyjątkiem unikalnego indeksu. Test PostgreSQL ściga równoległe zaproszenia dla tej samej roli oraz jednorazową akceptację. Integration project build: 0 warnings/errors; pełna backendowa solucja: 318/318 PASS. Sam test musi jeszcze przejść na PostgreSQL przez CI lub izolowaną bazę (`ALARM112_TEST_POSTGRES`).
 
+`CreateInvite` w PostgreSQL sprawdza teraz aktywnego właściciela przed czyszczeniem wygasłych rekordów, aby nie-właściciel nie mógł wywołać nawet housekeeping mutacji. Pełna solucja: 318/318 PASS; integration project build: 0 warnings/errors. PostgreSQL runtime assertion nadal czeka na hosted/izolowaną bazę.
+
 ### TASK-001 / TASK-009 — ponowny exact-SHA i hosted CI check (2026-10-19)
 
 Na czystym lokalnym `master` SHA `86149a56ea9f60c7b2603f5a3686d2c3745691b7` generator `tools/create-release-manifest.ps1` wygenerował ignorowany artefakt z tym samym `sourceRevision` i `worktreeClean=true`. `gh run list --workflow ci.yml --limit 5` widzi tylko run na zdalnym `master` SHA `2ba68b071b13aacec7c1a97c76c5b7fc49c5e100`, zakończony `failure` 2026-04-03; bieżący lokalny SHA nie ma hosted evidence i nie jest wypchnięty. Po commicie tego wpisu manifest zostanie ponownie wygenerowany dla nowego czystego SHA. Hosted CI/provenance oraz zatwierdzony release tag/worktree pozostają otwarte.
