@@ -119,11 +119,11 @@ Zakres: pliki źródłowe i konfiguracyjne, manifesty i package audit. Ignorowan
 ## 8. SZCZEGÓŁOWE ZADANIA
 
 ### TASK-001 — Zamrozić immutable baseline i uporządkować granice
-Status: IN_PROGRESS — lokalny baseline jest czysty; commit SHA zapisany.
+Status: IN_PROGRESS — clean exact-SHA baseline i manifest zweryfikowane lokalnie; zatwierdzony release tag/worktree nadal brak.
 Implementacja: `server/`, `admin-panel/` i `game/` oznaczono jako legacy/scaffolds w audycie i planie; śledzone `.runtime/*.pid` usunięto z Git, lokalne PID-y pozostają na dysku i są ignorowane przez `*.pid`. Dodano `docs/deployment/release-inputs.json` i skrypt CI tworzący manifest z dokładnym `HEAD`; nadal wymagane: osobny zatwierdzony release worktree/tag.
-Testy: `git status --porcelain` pusty dla HEAD `2b3b453`; `dotnet build Alarm112.sln -c Release --no-restore` PASS (0 warnings/errors); `dotnet test Alarm112.sln -c Release --no-build --no-restore` PASS (279/279).
-Akceptacja: brak niejawnych plików roboczych w release; jeden source of truth i tag/SHA.  
-Dowody: baseline HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8` był dirty; HEAD `2b3b453` ma clean worktree i test/build PASS. `.runtime/admin.pid` (7740) i `.runtime/api.pid` (36128) były stale; oba dopasowuje `.gitignore:*.pid`, pliki lokalne są zachowane i nieśledzone.
+Testy: `git status --porcelain` pusty dla HEAD `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`; `dotnet test Alarm112.sln -c Release --no-restore` PASS (287/287). `tools/create-release-manifest.ps1` wygenerował manifest dla tego SHA z `worktreeClean=true`.
+Akceptacja: brak niejawnych plików roboczych w release; jeden source of truth i zatwierdzony tag/SHA.
+Dowody: wcześniejsze baseline'y: dirty HEAD `5fa7f8d3621662d0aecf0fa23040a3541d9071c8`, później clean `2b3b453`. Aktualny clean HEAD to `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`, testy 287/287 PASS, manifest exact-SHA wygenerowany lokalnie. Nadal brak zatwierdzonego release worktree/tag; status pozostaje IN_PROGRESS.
 
 ### TASK-002 — Usunąć podatne NuGet dependencies
 Status: DONE.  
@@ -201,6 +201,10 @@ Implementacja: staging slot, immutable package, database migration strategy, bac
 Testy: restore drill z integrity check, failover, rollback, dashboard/alert exercise, post-deploy smoke i perf test.  
 Akceptacja: RPO/RTO/SLO osiągnięte, kontenery/DB/Redis/API/Web recoverable, release/rollback zaakceptowane.  
 Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; 2026-10-19 lokalny `docker compose version` działa (v5.5.1), ale `docker info` nie zwrócił wyniku w limicie 10 s i został przerwany; `docker ps` również nie dostarczył stanu kontenerów. `tools/docker-verify.ps1` nie uruchomiono, bo wykonuje `compose up/down` oraz zapisuje dane testowe. Bieżący host/staging, backup restore, monitoring/alert exercise i rollback NOT RUN.
+
+### TASK-001 / TASK-009 — świeży test i manifest exact-SHA (2026-10-19)
+
+Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --no-restore`: **287/287 PASS**, 0 failures/skips. `tools/create-release-manifest.ps1` wygenerował `artifacts/ci/release-manifest.json` z `worktreeClean=true` i SHA `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`. Manifest jest lokalnym, ignorowanym artefaktem; będzie wygenerowany ponownie dla commita zawierającego tę aktualizację. To nie jest hosted CI run ani signed provenance; TASK-009 pozostaje IN_PROGRESS, a TASK-001 wymaga zatwierdzonego release worktree/tag.
 
 ## 9. PLAN PUBLIKACJI
 
