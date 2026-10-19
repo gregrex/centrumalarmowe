@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Alarm112.Application.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -64,6 +66,41 @@ public sealed class SignalRHubTests(Alarm112ApiFactory factory)
 
         Assert.Equal(sessionId, acknowledgement.GetProperty("sessionId").GetString());
         Assert.Equal("Dispatcher", acknowledgement.GetProperty("role").GetString());
+    }
+
+    [Fact]
+    public async Task SessionHub_HeartbeatReclaimsExpiredLeaseOnlyForPreviouslyClaimedConnection()
+    {
+        var server = factory.Server;
+        using var client = factory.CreateClient();
+        var created = await client.PostAsJsonAsync("/api/sessions/demo", new { });
+        created.EnsureSuccessStatusCode();
+        var snapshot = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = snapshot.GetProperty("sessionId").GetString()!;
+        var ack = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", opts =>
+                opts.HttpMessageHandlerFactory = _ => server.CreateHandler())
+            .Build();
+        connection.On<JsonElement>("session.heartbeat.ack", payload => ack.TrySetResult(payload));
+
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", sessionId);
+        Assert.True(await connection.InvokeAsync<bool>("ClaimRole", sessionId, "Dispatcher"));
+
+        var registry = factory.Services.GetRequiredService<IConnectionRegistry>();
+        Assert.True(registry.Unregister(connection.ConnectionId!, out var unregisteredSession, out var unregisteredRole));
+        Assert.Equal(sessionId, unregisteredSession);
+        Assert.Equal("Dispatcher", unregisteredRole);
+
+        await connection.InvokeAsync("Heartbeat", sessionId, "Dispatcher");
+        var acknowledgement = await ack.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(sessionId, acknowledgement.GetProperty("sessionId").GetString());
+        Assert.True(registry.TryGet(connection.ConnectionId!, out var reclaimedSession, out var reclaimedRole));
+        Assert.Equal(sessionId, reclaimedSession);
+        Assert.Equal("Dispatcher", reclaimedRole);
+
+        await connection.StopAsync();
     }
 
     [Fact]

@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.SignalR;
 public sealed class SessionHub : Hub
 {
     private const string JoinedSessionItem = "Alarm112.JoinedSession";
+    private const string ClaimedRoleItem = "Alarm112.ClaimedRole";
     private static readonly HashSet<string> ValidRoles =
         ["CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer"];
     private static readonly System.Text.RegularExpressions.Regex SessionIdRegex =
@@ -95,6 +96,7 @@ public sealed class SessionHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
 
         await _sessionService.HandlePlayerReconnectAsync(sessionId, role, occupantId, Context.ConnectionAborted);
+        Context.Items[ClaimedRoleItem] = (sessionId, role);
 
         await Clients.Caller.SendAsync("session.role.claimed", new { sessionId, role, occupantId });
         await Clients.Group(sessionId).SendAsync("session.envelope",
@@ -125,6 +127,8 @@ public sealed class SessionHub : Hub
         }
         if (HasJoinedSession(sessionId))
             Context.Items.Remove(JoinedSessionItem);
+        if (WasClaimedRole(sessionId, role))
+            Context.Items.Remove(ClaimedRoleItem);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, sessionId);
         await Clients.Caller.SendAsync("session.left", sessionId);
     }
@@ -133,8 +137,16 @@ public sealed class SessionHub : Hub
     {
         if (!HasClaimedRole(sessionId, role) || !_registry.Refresh(Context.ConnectionId, sessionId, role))
         {
-            await SendErrorAsync("role_not_claimed", "Claim this session role before sending a heartbeat or reconnect to reclaim the expired role.");
-            return;
+            // The connection-local proof is set only after ClaimRole succeeds. It
+            // allows a still-open SignalR connection to reclaim its lease after a
+            // Redis outage/expiry, without making Heartbeat an alternate claim API.
+            if (!WasClaimedRole(sessionId, role) || !HasJoinedSession(sessionId))
+            {
+                await SendErrorAsync("role_not_claimed", "Claim this session role before sending a heartbeat.");
+                return;
+            }
+            if (!await ClaimRole(sessionId, role))
+                return;
         }
         await Clients.Caller.SendAsync("session.heartbeat.ack", new { sessionId, role, utc = DateTimeOffset.UtcNow });
     }
@@ -239,6 +251,11 @@ public sealed class SessionHub : Hub
     private bool HasJoinedSession(string sessionId) =>
         Context.Items.TryGetValue(JoinedSessionItem, out var joinedSession) &&
         joinedSession is string joined && joined == sessionId;
+
+    private bool WasClaimedRole(string sessionId, string role) =>
+        Context.Items.TryGetValue(ClaimedRoleItem, out var value) &&
+        value is ValueTuple<string, string> claimed &&
+        claimed.Item1 == sessionId && claimed.Item2 == role;
 
     private Task SendErrorAsync(string code, string message) =>
         Clients.Caller.SendAsync("session.error", new { code, message });
