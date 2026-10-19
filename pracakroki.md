@@ -154,11 +154,11 @@ Akceptacja: same SHA dla web package i hosting; nie ma mixed-cache/contract mism
 Dowody: Web Release compile PASS (0 błędów, 0 ostrzeżeń), AdminWeb `/game/` bundle zweryfikowany, `client-contract-check.ps1` PASS (5/5 checks), `content-verify.ps1` PASS.
 
 ### TASK-006 — Dokończyć Windows Stride release lane
-Status: TODO.  
-Implementacja: określić product experience, podpis/installer/store, version and update policy.  
+Status: IN_PROGRESS — CI buduje unsigned self-contained ZIP dla `win-x64`; decyzja o instalatorze, wydawcy/podpisie i kanale dystrybucji nadal otwarta.
+Implementacja: określić product experience, podpis/installer/store, version and update policy. CI publikuje walidacyjny output Windows bez zależności od zainstalowanego .NET Desktop Runtime, ale nie przedstawia go jako release.
 Testy: Windows Release build, clean install/update/uninstall, screen scale/input/offline/reconnect.  
 Akceptacja: dystrybuowalny artefakt podpisany przez właściwego wydawcę i przetestowany na czystym systemie.  
-Dowody: Windows Release compile PASS, nie jest to installer evidence.
+Dowody: lokalny `dotnet publish` self-contained `win-x64` PASS; workflow pakuje publikację do unsigned ZIP z checksumą. To nie jest installer, podpis ani clean-install evidence.
 
 ### TASK-007 — Zamknąć Android release lane
 Status: IN_PROGRESS / HOLD.  
@@ -344,3 +344,7 @@ Przed tym wpisem lokalny `master` miał clean HEAD `424437b2d6abbbcbcd953b1bb79c
 ### TASK-004 — odzyskiwanie wygasłego lease w aktywnym połączeniu SignalR (2026-10-19)
 
 Jeśli Redis lease wygaśnie, a transport SignalR pozostanie otwarty, heartbeat może ponownie claimować rolę wyłącznie wtedy, gdy to samo połączenie wcześniej skutecznie claimowało tę samą rolę i nadal jest dołączone do sesji. Samo `JoinSession` nie daje prawa do przejęcia roli przez heartbeat. `LeaveSession` czyści zapamiętany claim. Dodano test regresyjny symulujący utratę wpisu presence i potwierdzający odzyskanie roli przez heartbeat. Testy SignalR/security: 25/25 PASS; pełna solucja Release: 292/292 PASS. `git diff --check` PASS. Brak lokalnego Redis pozostawia rzeczywisty TTL/reconnect do weryfikacji w CI/staging; TASK-004 pozostaje IN_PROGRESS.
+
+### TASK-006 — Windows self-contained validation package (2026-10-19)
+
+Workflow Windows przywraca zależności dla `win-x64`, kompiluje i publikuje aplikację jako self-contained output, a następnie archiwizuje output wraz z checksumą SHA-256. Lokalny `dotnet publish ... -r win-x64 --self-contained true` zakończył się sukcesem. Dokumentacja i release inputs oznaczają paczkę jako unsigned validation ZIP; nie ma jeszcze podpisanego instalatora, polityki aktualizacji ani clean-system install testu. TASK-006 pozostaje IN_PROGRESS.

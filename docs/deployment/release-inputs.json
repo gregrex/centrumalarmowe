@@ -39,7 +39,7 @@
       "projects": [
         "client-stride/Alarm112.Windows/Alarm112.Windows.csproj"
       ],
-      "signingAndPackaging": "NOT_VERIFIED"
+      "signingAndPackaging": "UNSIGNED_SELF_CONTAINED_VALIDATION_ZIP_ONLY"
     },
     {
       "id": "android",

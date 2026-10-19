@@ -36,4 +36,8 @@ Dashboard uruchamia się w trybie pełnoekranowym z mapą centralną, kolejką z
 
 Przepływ Windows jest funkcjonalnym demo UI. Produkcyjny vertical slice nadal wymaga scen `Boot`/`Lobby`, prawdziwej synchronizacji z `SessionNetworkClient`, obsługi akcji incydentu oraz wejścia dotykowego Android/iOS.
 
+## Walidacyjny pakiet Windows
+
+CI publikuje dla `win-x64` self-contained output .NET i pakuje go jako unsigned ZIP `Alarm112.Windows-win-x64-self-contained-validation.zip` z SHA-256 sidecarem. Pakiet nie wymaga osobno zainstalowanego .NET Desktop Runtime, ale nadal jest artefaktem walidacyjnym: nie ma podpisu wydawcy, instalatora, kanału aktualizacji ani testu instalacji na czystym systemie. Nie należy dystrybuować go użytkownikom jako zatwierdzonego release.
+
 Aktualne widoki referencyjne: `docs/implementation/screenshots/windows-home.png`, `docs/implementation/screenshots/windows-active-shift.png` oraz `docs/implementation/screenshots/windows-dashboard-settings.png`.
