@@ -61,7 +61,7 @@ Zakres: pliki źródłowe i konfiguracyjne, manifesty i package audit. Ignorowan
 - `server/index.js` to nieautoryzowany in-memory WebSocket scaffold z komunikatami o pokojach i synchronizacją stanu bez walidacji ról. Nie wystawiać go jako produkcyjnego API obok autorytatywnego .NET backendu; właściciel powinien potwierdzić status legacy i usunąć go w oddzielnej, zatwierdzonej zmianie albo wyraźnie odizolować.
 - Android Release build daje ostrzeżenia o bibliotekach Stride/Silk SDL nieobsługujących 16 KB page size i duplikatach .so. Nie publikować AAB przed naprawą/wyjaśnieniem i urządzeniowym testem.
 - Reklamy/rewarded ads i CMP wymagają weryfikacji: konfiguracja produkcyjna, podpisy SSV, zgoda, zachowanie fail-closed, test ad units, deklaracje Play/Apple oraz privacy policy. Nie włączono produkcyjnych flag ani nie sprawdzano konsol.
-- Sprawdzenia secret scanning, obrazu kontenerów, SBOM/provenance, dynamicznego skanu web i pentestu: NOT RUN. HTTPS/server config nie są potwierdzone w bieżącym środowisku.
+- Gitleaks: skan historii Git PASS po dodaniu 4 exact fingerprints dla fałszywych trafień (testowy błędny klucz JWT i klucze tłumaczeń `obj.*`); skan nie obejmuje ignorowanego `.env` ani zewnętrznych sekretów. Skan obrazu kontenera, SBOM/provenance podpisanego przez hosted CI, dynamiczny skan web i pentest: NOT RUN. HTTPS/server config nie są potwierdzone w bieżącym środowisku.
 
 ## 6. AUDYT TECHNICZNY
 
@@ -209,6 +209,10 @@ Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --
 ### TASK-003 — odrzucenie claimu do nieistniejącej sesji (2026-10-19)
 
 `SessionHub.ClaimRole` sprawdza teraz, czy sesja istnieje, zanim zapisze connection registry lub doda połączenie do grupy SignalR; dla brakującej sesji wysyła `session_not_found`. Security testy `SessionHub_ClaimRole*`: 2/2 PASS; pełny Release suite: 288/288 PASS. Nie rozwiązuje to trwałego członkostwa ani własności istniejącej sesji między kontami. Przegląd DI ujawnił też, że `InMemoryConnectionRegistry` pozostaje lokalny dla procesu mimo opcjonalnego Redis backplane, dlatego TASK-004 wraca do IN_PROGRESS do czasu rozproszonego presence/reconnect testu.
+
+### TASK-009 — lokalny skan sekretów historii Git (2026-10-19)
+
+Gitleaks Git-history scan PASS po dodaniu `.gitleaksignore` z czterema exact fingerprints: jeden fałszywy alarm od testowego klucza JWT używanego do negatywnego testu oraz trzy od kluczy lokalizacji `obj.*`. Nie znaleziono innych trafień. Skan nie obejmował plików ignorowanych/nieśledzonych, w szczególności lokalnego `.env`; hosted CI gate nadal nie jest skonfigurowany ani uruchomiony, więc TASK-009 pozostaje IN_PROGRESS.
 
 ## 9. PLAN PUBLIKACJI
 
