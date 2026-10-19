@@ -16,6 +16,7 @@ Dać bardzo prosty, stabilny i łatwy do zbudowania model wejścia do sesji mobi
 - szybkie utworzenie sesji demo,
 - domyślnie 1 gracz + boty,
 - idealne do testów i vertical slice.
+- `POST /api/quickplay/start` zapisuje snapshot w aktywnym `ISessionStore` przed zwróceniem sesji, więc kolejne odczyty, claim SignalR i akcje korzystają z tej samej sesji (PostgreSQL w produkcji).
 
 ### Private Lobby
 - kod pokoju,
