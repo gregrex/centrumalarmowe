@@ -137,7 +137,7 @@ Status: IN_PROGRESS.
 Implementacja: sprawdzić session ownership, role/action authorization, hub join/claim, admin scope, CORS/TLS/JWT/secret rotation oraz anonimowe/demo ścieżki.  
 Testy: negatywne integration tests (obcy sessionId, zła rola, wygasły token, brak auth, rate-limit, hub reconnect).  
 Akceptacja: żaden obiekt lub privilegium nie jest dostępne wyłącznie po odgadnięciu ID; prod deny-by-default udokumentowane.  
-Dowody: API ma auth testy negatywne; dodano fail-fast dla Production, który odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`, oraz regresyjne testy startowe dla obu konfiguracji. Nadal brakuje pełnego object-level/session ownership dla wszystkich tras i metod huba, pentestu oraz audytu działającego środowiska; zadanie pozostaje otwarte.
+Dowody: Production startup odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`. SignalR nie dodaje połączenia do grupy przed claimem; rola z JWT musi pasować do claimu, a `PlayerAction`/`Heartbeat` sprawdzają zarejestrowaną sesję i rolę połączenia. Dodano negatywne testy konfiguracji produkcyjnej i hubu. Nadal brakuje modelu własności sesji między kontami dla REST/SignalR, pełnego scope admina, pentestu i audytu działającego środowiska; zadanie pozostaje otwarte.
 
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
 Status: DONE.  
@@ -244,6 +244,9 @@ Aktualna bramka: **HOLD**. Bezpośrednie blokery: TASK-003, TASK-007 (TASK-002 r
 
 ### TASK-003 — Production auth startup guard (2026-10-19)
 Dodano fail-fast dla produkcji, jeśli `Security:RequireAuth` nie jest włączone albo endpoint dev-token jest włączony. Dodano dwa testy regresyjne weryfikujące oba przypadki. Nie domyka to pełnej autoryzacji obiektowej/rolowej SignalR ani pentestu; TASK-003 pozostaje IN_PROGRESS.
+
+### TASK-003 — SignalR role/session binding (2026-10-19)
+`SessionHub` nie dodaje do broadcast group po samym `JoinSession`; dopiero prawidłowy `ClaimRole` daje członkostwo. Uwierzytelniony claim musi odpowiadać roli, a akcje i heartbeat są związane z rolą/sesją z `IConnectionRegistry`. JWT SignalR przez query `access_token` jest odczytywany wyłącznie pod `/hubs/*`. Testy rozwiązania Release: 279/279 PASS; API build: 0 ostrzeżeń i błędów. Własność sesji między kontami nadal nie jest reprezentowana w modelu danych i wymaga decyzji architektonicznej; TASK-003 pozostaje IN_PROGRESS.
 
 ## 12. BLOKERY I DECYZJE
 

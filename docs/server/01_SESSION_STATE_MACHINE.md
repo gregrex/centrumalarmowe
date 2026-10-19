@@ -33,3 +33,11 @@
   w cache; reconnect usuwa marker, przywraca rolę i wraca do `Active`, gdy nie ma innych
   aktywnych takeoverów.
 - Stan `Archived` jest terminalny. Ponowne żądanie tego samego stanu jest bezpiecznym no-opem.
+
+## SignalR authorization
+
+- `JoinSession` records the pending session on the connection but does not add it to the broadcast group.
+- `ClaimRole` requires a preceding join, one of the four supported roles, and—when the caller is authenticated—a matching JWT role claim. Only then is the connection added to the session group and registered for bot takeover/reconnect handling.
+- `PlayerAction` and `Heartbeat` require the connection registry to match the requested session and role. Joining without claiming a role cannot receive session broadcasts or submit actions.
+- SignalR bearer tokens are read from `access_token` only on `/hubs/*`; normal API requests continue to use the Authorization header.
+- Production startup rejects disabled authentication and enabled dev-token issuance. Session ownership across accounts is not yet modeled; any authenticated player with a valid role may still join a known session ID. This remains a release blocker for TASK-003 and requires an explicit membership/authorization model.

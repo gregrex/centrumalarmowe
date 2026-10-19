@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Alarm112.Api.Tests;
 
@@ -202,5 +203,60 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
             correlationId = "corr-002"
         });
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SessionHub_ClaimRole_RequiresMatchingJwtRole()
+    {
+        var server = factory.Server;
+        var error = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+            {
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(GenerateToken("Dispatcher"));
+            })
+            .Build();
+        connection.On<JsonElement>("session.error", payload =>
+            error.TrySetResult(payload.GetProperty("code").GetString() ?? string.Empty));
+
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", "security-session-1");
+        await connection.InvokeAsync("ClaimRole", "security-session-1", "CrisisOfficer");
+
+        Assert.Equal("role_not_authorized", await error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        await connection.StopAsync();
+        await connection.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task SessionHub_PlayerAction_RequiresClaimedSessionRole()
+    {
+        var server = factory.Server;
+        var rejected = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+            {
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(GenerateToken("Dispatcher"));
+            })
+            .Build();
+        connection.On<JsonElement>("session.action.rejected", payload =>
+            rejected.TrySetResult(payload.GetProperty("resultCode").GetString() ?? string.Empty));
+
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", "security-session-2");
+        await connection.InvokeAsync("PlayerAction", new Alarm112.Contracts.SessionActionDto
+        {
+            SessionId = "security-session-2",
+            ActorId = "test-user",
+            Role = "Dispatcher",
+            ActionType = "dispatch",
+            CorrelationId = Guid.NewGuid().ToString("N")
+        });
+
+        Assert.Equal("role_not_claimed", await rejected.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        await connection.StopAsync();
+        await connection.DisposeAsync();
     }
 }

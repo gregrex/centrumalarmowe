@@ -13,6 +13,9 @@ using Microsoft.AspNetCore.SignalR;
 [Authorize]
 public sealed class SessionHub : Hub
 {
+    private const string JoinedSessionItem = "Alarm112.JoinedSession";
+    private static readonly HashSet<string> ValidRoles =
+        ["CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer"];
     private static readonly System.Text.RegularExpressions.Regex SessionIdRegex =
         new(@"^[a-zA-Z0-9\-_]{1,128}$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
@@ -33,7 +36,15 @@ public sealed class SessionHub : Hub
                 new { code = "invalid_session_id", message = "SessionId contains invalid characters." });
             return;
         }
-        await Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
+        if (_registry.TryGet(Context.ConnectionId, out var claimedSession, out _) && claimedSession != sessionId)
+        {
+            await SendErrorAsync("session_already_claimed", "Leave the current session before joining another one.");
+            return;
+        }
+
+        // Joining alone does not subscribe the connection to session broadcasts.
+        // The caller must successfully claim an authorized role first.
+        Context.Items[JoinedSessionItem] = sessionId;
         await Clients.Caller.SendAsync("session.joined", sessionId);
     }
 
@@ -51,8 +62,31 @@ public sealed class SessionHub : Hub
             return;
         }
 
+        if (!ValidRoles.Contains(role))
+        {
+            await SendErrorAsync("invalid_role", "The requested role is not valid.");
+            return;
+        }
+        if (!HasJoinedSession(sessionId))
+        {
+            await SendErrorAsync("session_not_joined", "Join the session before claiming a role.");
+            return;
+        }
+        if (Context.User?.Identity?.IsAuthenticated == true && !Context.User.IsInRole(role))
+        {
+            await SendErrorAsync("role_not_authorized", "The authenticated account cannot claim this role.");
+            return;
+        }
+        if (_registry.TryGet(Context.ConnectionId, out var existingSession, out var existingRole) &&
+            (existingSession != sessionId || existingRole != role))
+        {
+            await SendErrorAsync("role_already_claimed", "This connection already holds a different session role.");
+            return;
+        }
+
         var occupantId = Context.UserIdentifier ?? Context.ConnectionId;
         _registry.Register(Context.ConnectionId, sessionId, role);
+        await Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
 
         await _sessionService.HandlePlayerReconnectAsync(sessionId, role, occupantId, Context.ConnectionAborted);
 
@@ -71,13 +105,31 @@ public sealed class SessionHub : Hub
 
     public async Task LeaveSession(string sessionId)
     {
+        if (_registry.TryGet(Context.ConnectionId, out var claimedSession, out var role) && claimedSession == sessionId)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, sessionId);
+            if (_registry.Unregister(Context.ConnectionId, out _, out _) &&
+                _registry.GetConnectionsForRole(sessionId, role).Count == 0)
+                await _sessionService.HandlePlayerDisconnectAsync(sessionId, role, Context.ConnectionAborted);
+        }
+        else if (HasJoinedSession(sessionId))
+        {
+            Context.Items.Remove(JoinedSessionItem);
+        }
+        if (HasJoinedSession(sessionId))
+            Context.Items.Remove(JoinedSessionItem);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, sessionId);
         await Clients.Caller.SendAsync("session.left", sessionId);
     }
 
-    public Task Heartbeat(string sessionId, string role)
+    public async Task Heartbeat(string sessionId, string role)
     {
-        return Clients.Caller.SendAsync("session.heartbeat.ack", new { sessionId, role, utc = DateTimeOffset.UtcNow });
+        if (!HasClaimedRole(sessionId, role))
+        {
+            await SendErrorAsync("role_not_claimed", "Claim this session role before sending a heartbeat.");
+            return;
+        }
+        await Clients.Caller.SendAsync("session.heartbeat.ack", new { sessionId, role, utc = DateTimeOffset.UtcNow });
     }
 
     /// <summary>
@@ -87,10 +139,22 @@ public sealed class SessionHub : Hub
     /// </summary>
     public async Task PlayerAction(SessionActionDto action)
     {
+        if (action is null)
+        {
+            await SendErrorAsync("invalid_action", "An action payload is required.");
+            return;
+        }
         if (!IsValidSessionId(action.SessionId))
         {
             await Clients.Caller.SendAsync("session.error",
                 new { code = "invalid_session_id", message = "SessionId contains invalid characters." });
+            return;
+        }
+
+        if (!HasClaimedRole(action.SessionId, action.Role))
+        {
+            await Clients.Caller.SendAsync("session.action.rejected",
+                new { action.CorrelationId, resultCode = "role_not_claimed", message = "Claim this session role before sending actions." });
             return;
         }
 
@@ -158,4 +222,17 @@ public sealed class SessionHub : Hub
 
     private static bool IsValidSessionId(string? id) =>
         !string.IsNullOrWhiteSpace(id) && SessionIdRegex.IsMatch(id);
+
+    private bool HasClaimedRole(string sessionId, string role) =>
+        ValidRoles.Contains(role) &&
+        _registry.TryGet(Context.ConnectionId, out var claimedSession, out var claimedRole) &&
+        claimedSession == sessionId && claimedRole == role &&
+        (Context.User?.Identity?.IsAuthenticated != true || Context.User.IsInRole(role));
+
+    private bool HasJoinedSession(string sessionId) =>
+        Context.Items.TryGetValue(JoinedSessionItem, out var joinedSession) &&
+        joinedSession is string joined && joined == sessionId;
+
+    private Task SendErrorAsync(string code, string message) =>
+        Clients.Caller.SendAsync("session.error", new { code, message });
 }
