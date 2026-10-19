@@ -518,17 +518,17 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
         using var otherClient = factory.CreateClient();
         otherClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher", subject: "invite-member"));
         Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/sessions/{snapshot.SessionId}/members")).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await otherClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await otherClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "Dispatcher" })).StatusCode);
 
         using var memberClient = factory.CreateClient();
         memberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("CrisisOfficer", subject: "invite-member"));
-        using var accepted = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code });
+        using var accepted = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });
         accepted.EnsureSuccessStatusCode();
-        using var duplicateAccept = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code });
+        using var duplicateAccept = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });
         Assert.Equal(HttpStatusCode.OK, duplicateAccept.StatusCode); // safe retry by the already accepted subject
         using var secondMemberClient = factory.CreateClient();
         secondMemberClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("CrisisOfficer", subject: "invite-member-2"));
-        using var secondAccept = await secondMemberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code });
+        using var secondAccept = await secondMemberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });
         Assert.Equal(HttpStatusCode.Conflict, secondAccept.StatusCode);
         using var roster = await ownerClient.GetAsync($"/api/sessions/{snapshot.SessionId}/members");
         roster.EnsureSuccessStatusCode();

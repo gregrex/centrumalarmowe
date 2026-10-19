@@ -39,8 +39,8 @@ public static class SessionEndpoints
         app.MapPost("/api/sessions/{sessionId}/invites/accept", (HttpContext context, string sessionId, AcceptSessionInviteRequest request, ISessionMembershipStore memberships) =>
         {
             var subject = GetStableSubject(context);
-            var requestedRole = context.User.FindFirst("role")?.Value ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
-            if (subject is null || requestedRole is null || !ValidMembershipRole(requestedRole)) return Results.Forbid();
+            var requestedRole = request.Role;
+            if (subject is null || !ValidMembershipRole(requestedRole) || !context.User.IsInRole(requestedRole)) return Results.Forbid();
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code))).ToLowerInvariant();
             var member = memberships.AcceptInvite(sessionId, hash, subject, requestedRole, DateTimeOffset.UtcNow);
             return member is null ? Results.Conflict(new { error = "invite_invalid_or_role_mismatch" }) : Results.Ok(member);
@@ -439,5 +439,5 @@ public static class SessionEndpoints
             .Contains(role, StringComparer.OrdinalIgnoreCase);
 
     public sealed record CreateSessionInviteRequest(string Role);
-    public sealed record AcceptSessionInviteRequest(string Code);
+    public sealed record AcceptSessionInviteRequest(string Code, string Role);
 }
