@@ -48,7 +48,7 @@ public sealed class BotDirector : IBotDirector
         var botRoles = snapshot.Roles.Where(r => !r.HasHuman && r.HasBot).ToList();
         if (botRoles.Count == 0) return;
 
-        var profile = profiles[Math.Abs(sessionId.GetHashCode()) % profiles.Length];
+        var profile = profiles[StableBotProfileSelector.GetIndex(sessionId, profiles.Length)];
 
         foreach (var role in botRoles)
         {
