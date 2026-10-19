@@ -54,16 +54,28 @@ public static class RewardedAdEndpoints
             .RequireRateLimiting("fixed");
 
         app.MapGet("/api/rewarded-ads/attempts/{attemptId}/status",
-            async (string attemptId, IRewardedAdAccessService service, CancellationToken cancellationToken) =>
+            async (HttpContext context, string attemptId, IRewardedAdAccessService service, CancellationToken cancellationToken) =>
             {
                 var attempt = await service.GetAttemptAsync(attemptId, cancellationToken);
-                return attempt is null ? Results.NotFound() : Results.Ok(attempt);
+                if (attempt is null || !OwnsAttempt(context, attempt))
+                    return Results.NotFound();
+                return Results.Ok(new
+                {
+                    attemptId = attempt.Id,
+                    contentKey = attempt.ContentKey,
+                    status = attempt.Status.ToString(),
+                    expiresAtUtc = attempt.ExpiresAtUtc,
+                    completedAtUtc = attempt.CompletedAtUtc
+                });
             })
             .RequireRateLimiting("fixed");
 
         app.MapPost("/api/rewarded-ads/attempts/{attemptId}/client-reward",
-            async (string attemptId, IRewardedAdAccessService service, CancellationToken cancellationToken) =>
+            async (HttpContext context, string attemptId, IRewardedAdAccessService service, CancellationToken cancellationToken) =>
             {
+                var existing = await service.GetAttemptAsync(attemptId, cancellationToken);
+                if (existing is null || !OwnsAttempt(context, existing))
+                    return Results.NotFound();
                 var attempt = await service.MarkClientRewardReportedAsync(attemptId, cancellationToken);
                 return attempt is null ? Results.NotFound() : Results.Ok(new
                 {
@@ -75,10 +87,15 @@ public static class RewardedAdEndpoints
             .RequireRateLimiting("fixed");
 
         app.MapPost("/api/rewarded-ads/attempts/{attemptId}/cancel",
-            async (string attemptId, IRewardedAdAccessService service, CancellationToken cancellationToken) =>
+            async (HttpContext context, string attemptId, IRewardedAdAccessService service, CancellationToken cancellationToken) =>
             {
+                var existing = await service.GetAttemptAsync(attemptId, cancellationToken);
+                if (existing is null || !OwnsAttempt(context, existing))
+                    return Results.NotFound();
                 var attempt = await service.CancelAttemptAsync(attemptId, cancellationToken);
-                return attempt is null ? Results.NotFound() : Results.Ok(attempt);
+                return attempt is null
+                    ? Results.NotFound()
+                    : Results.Ok(new { attemptId = attempt.Id, status = attempt.Status.ToString() });
             })
             .RequireRateLimiting("fixed");
 
@@ -117,6 +134,20 @@ public static class RewardedAdEndpoints
             anonymousInstallationId,
             !string.IsNullOrWhiteSpace(userId),
             Roles: roles);
+    }
+
+    private static bool OwnsAttempt(HttpContext context, AdRewardAttempt attempt)
+    {
+        var viewer = BuildViewer(
+            context,
+            context.Request.Headers["X-Anonymous-Installation-Id"].FirstOrDefault());
+        if (viewer.IsAuthenticated)
+            return !string.IsNullOrWhiteSpace(attempt.UserId) &&
+                   string.Equals(viewer.UserId, attempt.UserId, StringComparison.Ordinal);
+
+        return string.IsNullOrWhiteSpace(attempt.UserId) &&
+               !string.IsNullOrWhiteSpace(viewer.AnonymousInstallationId) &&
+               string.Equals(viewer.AnonymousInstallationId, attempt.AnonymousInstallationId, StringComparison.Ordinal);
     }
 
     private static string? Query(HttpRequest request, string key) =>

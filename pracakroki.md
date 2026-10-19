@@ -137,7 +137,7 @@ Status: IN_PROGRESS.
 Implementacja: sprawdzić session ownership, role/action authorization, hub join/claim, admin scope, CORS/TLS/JWT/secret rotation oraz anonimowe/demo ścieżki.  
 Testy: negatywne integration tests (obcy sessionId, zła rola, wygasły token, brak auth, rate-limit, hub reconnect).  
 Akceptacja: żaden obiekt lub privilegium nie jest dostępne wyłącznie po odgadnięciu ID; prod deny-by-default udokumentowane.  
-Dowody: Production startup odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`. SignalR nie dodaje połączenia do grupy przed claimem; rola z JWT musi pasować do claimu, a `PlayerAction`/`Heartbeat` sprawdzają zarejestrowaną sesję i rolę połączenia. Dodano negatywne testy konfiguracji produkcyjnej i hubu. Nadal brakuje modelu własności sesji między kontami dla REST/SignalR, pełnego scope admina, pentestu i audytu działającego środowiska; zadanie pozostaje otwarte.
+Dowody: Production startup odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`. SignalR nie dodaje połączenia do grupy przed claimem; rola z JWT musi pasować do claimu, a `PlayerAction`/`Heartbeat` sprawdzają zarejestrowaną sesję i rolę połączenia. Mutacje REST sprawdzają zgodność body-role z JWT; reward-attempt status/cancel/client-reward wiążą konto lub installation ID z właścicielem i zwracają ograniczony status. Negatywne testy pokrywają role i obcą instalację. Nadal brakuje modelu członkostwa/własności sesji między kontami, pełnego scope admina, pentestu i audytu działającego środowiska; zadanie pozostaje otwarte.
 
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
 Status: DONE.  
@@ -186,7 +186,7 @@ Status: IN_PROGRESS.
 Implementacja: określić consent lifecycle, age/audience, retention, erasure, telemetry schema i fail-closed SSV.  
 Testy: anon/consent denied, network failure, duplicate callback, invalid signature, real test-unit device flows, store data-safety review.  
 Akceptacja: brak telemetry/ad request przed wymaganą zgodą; uzgodnione opt-out/retention i sklepowe deklaracje.  
-Dowody: backendowa bramka fail-closed i testy SSV istnieją; Android raportuje teraz dokładny, ograniczony status UMP bez wnioskowania personalizacji z `Obtained`, blokuje reklamę po błędach consent flow i jawnie wysyła AdMob `npa=1`. Android Release compile PASS (0 errors, 26 XA0141/XA4301 warnings), testy rozwiązania 283/283 PASS. Device/CMP/console validation i deklaracje store NOT RUN.
+Dowody: backendowa bramka fail-closed i testy SSV istnieją; Android raportuje teraz dokładny, ograniczony status UMP bez wnioskowania personalizacji z `Obtained`, blokuje reklamę po błędach consent flow i jawnie wysyła AdMob `npa=1`. Status/cancel/client-reward prób jest ograniczony do właściciela i zwraca bezpieczny DTO. Android Release compile PASS (0 errors, 26 XA0141/XA4301 warnings), testy rozwiązania 285/285 PASS. Device/CMP/console validation i deklaracje store NOT RUN.
 
 ### TASK-011 — Zatwierdzić prawo, support i release governance
 Status: TODO / OWNER DECISION REQUIRED.  
@@ -271,6 +271,9 @@ Powtórzono Release APK build po aktualnym HEAD: 0 błędów, nadal 26 ostrzeże
 
 ### TASK-010 — korekta stanu zgody UMP i żądania NPA (2026-10-19)
 `AdvertisingConsentStatus` odwzorowuje `NotRequired` i `Obtained` z UMP zamiast błędnie raportować każdy dostępny request jako `GrantedNonPersonalized`; status UMP `Obtained` nie określa personalizacji. Android nie otwiera flow po błędzie aktualizacji informacji/formularza i dodaje `npa=1` do AdMob `AdRequest`. Źródła i ograniczenia zapisano w `docs/monetization/PLAN_ADS_AND_CONSENT.md`. Weryfikacja po zmianie: Android Release APK build PASS (0 błędów, 26 ostrzeżeń XA0141/XA4301); pełny Release test `Alarm112.sln` 283/283 PASS. Rzeczywisty UMP/AdMob flow, test unit, urządzenie, zgody regionalne i store declarations pozostają NOT RUN; TASK-010 pozostaje IN_PROGRESS.
+
+### TASK-003 / TASK-010 — prywatność i własność reward-attempt (2026-10-19)
+Publiczne trasy statusu, anulowania i client-reward teraz weryfikują właściciela próby: subject JWT dla konta lub `X-Anonymous-Installation-Id` dla anonimowej instalacji; niedopasowanie zwraca `404`. Status i anulowanie zwracają ograniczone pola klienta, nie pełny rekord próby. Android dołącza installation ID do kolejnych żądań. Testy RewardedAdEndpoint: 4/4 PASS (w tym obca instalacja nie może czytać/zmieniać próby i właściciel dostaje status bez pól wewnętrznych); pełny Release test `Alarm112.sln`: 285/285 PASS; Android Release APK build: 0 błędów, nadal 26 XA0141/XA4301. To nie zastępuje urządzeniowej weryfikacji, ani trwałej i odpornej na spoofing tożsamości anonimowej instalacji; TASK-003 i TASK-010 pozostają IN_PROGRESS.
 
 ## 12. BLOKERY I DECYZJE
 

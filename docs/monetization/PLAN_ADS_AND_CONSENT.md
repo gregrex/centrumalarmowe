@@ -21,7 +21,8 @@
 - Payload zgody odzwierciedla udostępniany przez UMP status: `Unknown`, `NotRequired`, `Required`, `Obtained` lub lokalny `Error`. Nie wywodzi wyboru reklam spersonalizowanych z `Obtained`, bo API UMP nie rozróżnia tego w `ConsentStatus`.
 - Nieprzetworzone żądanie reklam nie przechodzi przy błędzie aktualizacji informacji ani błędzie formularza UMP. Klient nadal wymaga `CanRequestAds`; backend nadal ma flagi reklam i SSV wyłączone domyślnie.
 - Żądanie AdMob jawnie ustawia `npa=1` jako parametr AdMob; nie polega wyłącznie na deklaracji w payloadzie zgody.
-- Weryfikacja lokalna: Android Release APK build PASS (0 błędów, 26 ostrzeżeń XA0141/XA4301); `dotnet test Alarm112.sln -c Release --no-restore` PASS (283/283). To nie potwierdza działania formularza UMP, rzeczywistego AdMob requestu, polityki regionalnej ani konfiguracji konsoli. Pozostają testowa jednostka reklamowa/urządzenie oraz store/legal review.
+- Status/cancel/client-reward dla próby wymagają właściciela: subject JWT dla użytkownika albo `X-Anonymous-Installation-Id` dla anonimowego urządzenia. Obcy właściciel otrzymuje `404`, a status próby zwraca tylko pola potrzebne klientowi.
+- Weryfikacja lokalna: Android Release APK build PASS (0 błędów, 26 ostrzeżeń XA0141/XA4301); `dotnet test Alarm112.sln -c Release --no-restore` PASS (285/285), w tym testy własności próby. To nie potwierdza działania formularza UMP, rzeczywistego AdMob requestu, polityki regionalnej ani konfiguracji konsoli. Pozostają testowa jednostka reklamowa/urządzenie oraz store/legal review.
 
 Źródła API: [UMP ConsentInformation](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentInformation), [UMP ConsentStatus](https://developers.google.com/admob/android/reference/privacy/com/google/android/ump/ConsentInformation.ConsentStatus), [AdMob non-personalized request extras](https://developers.google.com/admob/android/next-gen/migration/migrate-ad-requests).
 

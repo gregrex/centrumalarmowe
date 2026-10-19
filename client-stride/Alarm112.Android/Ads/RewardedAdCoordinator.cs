@@ -41,6 +41,8 @@ public sealed class RewardedAdCoordinator(Activity activity, string apiBaseUrl) 
 
         try
         {
+            _http.DefaultRequestHeaders.Remove("X-Anonymous-Installation-Id");
+            _http.DefaultRequestHeaders.TryAddWithoutValidation("X-Anonymous-Installation-Id", anonymousInstallationId);
             var attempt = await CreateAttemptAsync(contentKey, anonymousInstallationId, consent, cancellationToken);
             if (attempt is null)
                 return RewardedAdResult.Disabled("server_rejected_attempt");
