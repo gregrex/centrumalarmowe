@@ -196,11 +196,11 @@ Akceptacja: pisemne zatwierdzenie niezależne dla web/API, Play, Apple i Windows
 Dowody: lokalne dokumenty historyczne; brak akceptacji prawnej/owner evidence.
 
 ### TASK-012 — Udowodnić deployment, monitoring, backup i rollback
-Status: TODO.  
+Status: TODO / HOLD — brak dostępnego lokalnego Docker daemon i dostępu do stagingu.
 Implementacja: staging slot, immutable package, database migration strategy, backup encryption/retention, metrics/logging/alerts, runbooks.  
 Testy: restore drill z integrity check, failover, rollback, dashboard/alert exercise, post-deploy smoke i perf test.  
 Akceptacja: RPO/RTO/SLO osiągnięte, kontenery/DB/Redis/API/Web recoverable, release/rollback zaakceptowane.  
-Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; weryfikacja bieżącego hosta, backup restore i alertów NOT RUN.
+Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; 2026-10-19 lokalny `docker compose version` działa (v5.5.1), ale `docker info` nie zwrócił wyniku w limicie 10 s i został przerwany; `docker ps` również nie dostarczył stanu kontenerów. `tools/docker-verify.ps1` nie uruchomiono, bo wykonuje `compose up/down` oraz zapisuje dane testowe. Bieżący host/staging, backup restore, monitoring/alert exercise i rollback NOT RUN.
 
 ## 9. PLAN PUBLIKACJI
 
