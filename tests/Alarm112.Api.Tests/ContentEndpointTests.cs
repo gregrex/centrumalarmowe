@@ -138,6 +138,29 @@ public sealed class ContentEndpointTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
+    public async Task QuickPlayStart_PersistsSessionForFollowupRequests()
+    {
+        using var created = await _client.PostAsJsonAsync("/api/quickplay/start", new
+        {
+            scenarioId = "scenario.verticalslice.quickplay",
+            difficulty = "normal",
+            preferredRole = "OperationsCoordinator",
+            autoFillBots = true
+        });
+        created.EnsureSuccessStatusCode();
+        var createdSnapshot = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = createdSnapshot.GetProperty("sessionId").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(sessionId));
+
+        using var read = await _client.GetAsync($"/api/sessions/{sessionId}");
+
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var storedSnapshot = await read.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(sessionId, storedSnapshot.GetProperty("sessionId").GetString());
+        Assert.Equal("Active", storedSnapshot.GetProperty("state").GetString());
+    }
+
+    [Fact]
     public async Task ThemePack_Returns200()
     {
         var response = await _client.GetAsync("/api/theme-pack");

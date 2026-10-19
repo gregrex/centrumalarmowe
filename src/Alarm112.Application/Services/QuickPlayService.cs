@@ -11,6 +11,13 @@ namespace Alarm112.Application.Services;
 /// </summary>
 public sealed class QuickPlayService : IQuickPlayService
 {
+    private readonly ISessionStore _sessionStore;
+
+    public QuickPlayService(ISessionStore sessionStore)
+    {
+        _sessionStore = sessionStore;
+    }
+
     /// <summary>Zwraca dane bootstrap dla trybu QuickPlay (scenariusze, role, konfiguracja).</summary>
     /// <param name="cancellationToken">Token anulowania operacji.</param>
     /// <returns>DTO z danymi potrzebnymi do wyświetlenia ekranu wyboru w QuickPlay.</returns>
@@ -26,7 +33,9 @@ public sealed class QuickPlayService : IQuickPlayService
     public Task<SessionSnapshotDto> StartAsync(QuickPlayStartRequestDto request, CancellationToken cancellationToken)
     {
         var sessionId = Guid.NewGuid().ToString("N");
-        return Task.FromResult(VerticalSliceFactory.CreateSession(sessionId, request.PreferredRole));
+        var snapshot = VerticalSliceFactory.CreateSession(sessionId, request.PreferredRole);
+        _sessionStore.Save(snapshot);
+        return Task.FromResult(snapshot);
     }
 
     /// <summary>Pobiera raport po zakończeniu rundy dla podanej sesji.</summary>
