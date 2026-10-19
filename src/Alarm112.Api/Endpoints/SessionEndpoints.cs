@@ -92,7 +92,7 @@ public static class SessionEndpoints
             }).RequireAuthorization();
 
         app.MapPost("/api/sessions/{sessionId}/actions",
-            async (string sessionId, SessionActionDto? action, [FromServices] ISessionService sessionService,
+            async (HttpContext context, string sessionId, SessionActionDto? action, [FromServices] ISessionService sessionService,
                    [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (action is null)
@@ -121,6 +121,9 @@ public static class SessionEndpoints
                     });
                 }
 
+                if (RoleAuthorizationFailure(context, action.Role) is { } roleFailure)
+                    return roleFailure;
+
                 var result = await sessionService.ApplyActionAsync(sessionId, action, cancellationToken);
 
                 if (!result.Success)
@@ -146,11 +149,14 @@ public static class SessionEndpoints
             });
 
         app.MapPost("/api/sessions/{sessionId}/dispatch",
-            async (string sessionId, DispatchCommandDto command, [FromServices] ICityMapService cityMapService,
+            async (HttpContext context, string sessionId, DispatchCommandDto command, [FromServices] ICityMapService cityMapService,
                    [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (!IsValidSessionId(sessionId))
                     return InvalidSessionIdResult();
+
+                if (RoleAuthorizationFailure(context, command.ActorRole) is { } roleFailure)
+                    return roleFailure;
 
                 var payload = await cityMapService.DispatchAsync(sessionId, command, cancellationToken);
                 var envelope = new RealtimeEnvelopeDto(
@@ -177,9 +183,12 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapPost("/api/sessions/{sessionId}/shared-actions",
-            async (string sessionId, SharedActionDto action, [FromServices] IOperationsBoardService ops,
+            async (HttpContext context, string sessionId, SharedActionDto action, [FromServices] IOperationsBoardService ops,
                    [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
+                if (RoleAuthorizationFailure(context, action.RequestedByRole) is { } roleFailure)
+                    return roleFailure;
+
                 var payload = await ops.ResolveSharedActionAsync(sessionId, action, cancellationToken);
                 var envelope = new RealtimeEnvelopeDto(
                     Guid.NewGuid().ToString("N"), sessionId, "session.shared-action.resolved",
@@ -212,7 +221,7 @@ public static class SessionEndpoints
 
         // ── V26: Operator + Dispatcher action flow ────────────────────────────
         app.MapPost("/api/sessions/{sessionId}/dispatch-action",
-            async (string sessionId, DispatchActionDto? action, [FromServices] IDispatchActionService dispatchSvc,
+            async (HttpContext context, string sessionId, DispatchActionDto? action, [FromServices] IDispatchActionService dispatchSvc,
                    [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (action is null)
@@ -243,6 +252,9 @@ public static class SessionEndpoints
                         },
                         statusCode: StatusCodes.Status422UnprocessableEntity);
                 }
+
+                if (RoleAuthorizationFailure(context, action.ActorRole) is { } roleFailure)
+                    return roleFailure;
 
                 var result = await dispatchSvc.ExecuteAsync(sessionId, action, cancellationToken);
 
@@ -277,4 +289,9 @@ public static class SessionEndpoints
         {
             ["sessionId"] = ["SessionId contains invalid characters."]
         });
+
+    private static IResult? RoleAuthorizationFailure(HttpContext context, string requestedRole) =>
+        context.User.Identity?.IsAuthenticated == true && !context.User.IsInRole(requestedRole)
+            ? Results.Forbid()
+            : null;
 }

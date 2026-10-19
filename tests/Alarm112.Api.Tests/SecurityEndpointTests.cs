@@ -62,6 +62,47 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task SessionAction_WithRoleDifferentFromJwt_Returns403()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        var response = await client.PostAsJsonAsync("/api/sessions/security-role-check/actions", new
+        {
+            sessionId = "security-role-check",
+            actorId = "player-1",
+            role = "CrisisOfficer",
+            actionType = "dispatch",
+            payloadJson = "{}",
+            correlationId = Guid.NewGuid().ToString("N")
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DispatchAction_WithRoleDifferentFromJwt_Returns403()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        var response = await client.PostAsJsonAsync("/api/sessions/security-role-check/dispatch-action", new
+        {
+            sessionId = "security-role-check",
+            actorId = "player-1",
+            actorRole = "CrisisOfficer",
+            actionType = "hold",
+            unitId = "UNIT-01",
+            incidentId = (string?)null,
+            correlationId = Guid.NewGuid().ToString("N")
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task AnonymousDemoSession_AllowsRuntimeReadAndDispatchOnly()
     {
         using var client = factory.CreateClient();

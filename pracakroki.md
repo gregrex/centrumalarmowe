@@ -263,6 +263,9 @@ Na czystym `master` uruchomiono `tools/create-release-manifest.ps1`; wynik potwi
 ### Realizacja TASK-003 — granica obecnego modelu (2026-10-19)
 Przegląd `SessionHub`, `SessionService` i DTO potwierdził, że `OccupantId` jest tylko polem slotu; brak trwałego właściciela sesji i atomowej rezerwacji roli. Nie dodano kontroli zajętości wyłącznie w hubie, bo sprawdzenie snapshotu przed claimem byłoby podatne na wyścig i obecny Quick Play tworzy slot z `player.local`. Domknięcie wymaga rozszerzenia modelu sesji i uzgodnienia semantyki własności; TASK-003 pozostaje IN_PROGRESS.
 
+### TASK-003 — zgodność roli JWT w mutacjach REST (2026-10-19)
+`/api/sessions/{sessionId}/actions`, `dispatch`, `shared-actions` i `dispatch-action` odrzucają teraz uwierzytelnionego użytkownika z HTTP 403, jeśli rola w żądaniu nie zgadza się z rolą JWT. Anonimowy demo flow zachowuje dotychczasową, jawnie ograniczoną ścieżkę. Dodano dwa testy regresyjne dla podrobienia roli w session action i dispatch action. Weryfikacja: security tests 14/14 PASS; pełne `dotnet test Alarm112.sln -c Release --no-build --no-restore`: 281/281 PASS; `git diff --check` PASS. To nie zastępuje członkostwa/własności sesji, autoryzacji obiektowej read/REST ani pentestu; TASK-003 pozostaje IN_PROGRESS.
+
 ## 12. BLOKERY I DECYZJE
 
 1. ~~**High NuGet advisories:**~~ **RESOLVED (2026-10-18):** Zaktualizowano łańcuch `SignalR.Common` / `AspNetCore` do `10.0.13`, `MessagePack` (przechodni) do `2.5.303` oraz `IdentityModel` do `8.19.2`; skan wszystkich targetów obu solucji wykazuje 0 podatności.
