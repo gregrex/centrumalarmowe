@@ -222,6 +222,8 @@ Testy: restore drill z integrity check, failover, rollback, dashboard/alert exer
 Akceptacja: RPO/RTO/SLO osiągnięte, kontenery/DB/Redis/API/Web recoverable, release/rollback zaakceptowane.  
 Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; 2026-10-19 lokalny `docker compose version` działa (v5.5.1), ale `docker info` nie zwrócił wyniku w limicie 10 s i został przerwany; `docker ps` również nie dostarczył stanu kontenerów. `tools/docker-verify.ps1` nie uruchomiono, bo wykonuje `compose up/down` oraz zapisuje dane testowe. Bieżący host/staging, backup restore, monitoring/alert exercise i rollback NOT RUN.
 
+Read-only recheck 2026-10-19: production HTTPS API `/health` and `/health/ready` returned 200; readiness reported PostgreSQL store connectivity and content checks. Web `/health` returned 200. Public health does not expose deployed source SHA; this does not prove rollback, backup, restore or monitoring drill. No service was mutated.
+
 Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker-desktop` jest Running, a `docker desktop start` zgłasza już uruchomiony Docker Desktop. Mimo tego `docker info`, `docker desktop status` i `docker desktop engine ls` nie zwracają wyniku po 15 sekundach; `docker desktop logs -p 2 --since '30 minutes ago'` nie wykazał błędów. Nie restartowano Desktop, bo nie udało się odczytać listy kontenerów i nie można wykluczyć przerwania aktywnych usług. PostgreSQL integration, compose verification i lokalny deployment/restore pozostają niewykonane.
 
 ### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows release gates (2026-10-19)

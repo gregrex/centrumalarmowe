@@ -1,5 +1,11 @@
 # Dziennik wykonania wdrożenia
 
+## 2026-10-19 UTC — read-only health recheck
+
+- HTTPS GET `https://api.centrumalarmowe.gbcom.pl/health` and `/health/ready` returned 200. API health reported `Alarm112.Api` v26, `status=ready`, `PostgresSessionStore`, and `ok` for content roots, content directories, seed bundles, and database connectivity.
+- HTTPS GET `https://centrumalarmowe.gbcom.pl/health` returned 200 with `Alarm112.AdminWeb` v26. Temporary `sslip.io` API health returned 200 with the same API readiness checks.
+- The public API response does not expose a source revision. This is an availability check only; no deployment, backup, restore, or rollback operation was performed.
+
 ## 2026-08-03 UTC
 
 - Odczytano procedurę wdrożenia jednego z dwóch VPS-ów.

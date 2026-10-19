@@ -32,3 +32,9 @@
   pozostaje wyłącznie na VPS.
 - Pozostaje osobna kontrola gotowości prawnej, CMP/SSV, reklam i urządzeń mobilnych.
 - Data ostatniego wdrożenia i kontroli UTC: 2026-08-31 09:59
+- Read-only HTTPS recheck 2026-10-19: API `https://api.centrumalarmowe.gbcom.pl/health` and
+  `/health/ready` both return 200; health reports `Alarm112.Api` v26, `status=ready`,
+  `PostgresSessionStore`, and successful content/database checks. Web
+  `https://centrumalarmowe.gbcom.pl/health` returns 200 (`Alarm112.AdminWeb` v26). The API
+  response does not expose the deployed source SHA; this probe does not verify backup,
+  restore, rollback, or the locally current source revision.
