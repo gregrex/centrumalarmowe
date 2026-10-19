@@ -25,6 +25,24 @@ public sealed class TelemetryEndpointTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
+    public async Task DemoSessionCreation_DoesNotPersistGameplayTelemetryWithoutConsent()
+    {
+        var createdResponse = await _client.PostAsJsonAsync("/api/sessions/demo", new { });
+        createdResponse.EnsureSuccessStatusCode();
+        var session = await createdResponse.Content.ReadFromJsonAsync<Alarm112.Contracts.SessionSnapshotDto>();
+        Assert.NotNull(session);
+
+        var dashboardResponse = await _client.GetAsync("/api/admin/telemetry/dashboard?limit=5000");
+        dashboardResponse.EnsureSuccessStatusCode();
+        var dashboard = await dashboardResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var eventsForSession = dashboard.GetProperty("recentEvents").EnumerateArray()
+            .Where(item => item.TryGetProperty("sessionId", out var id) && id.GetString() == session!.SessionId)
+            .ToArray();
+
+        Assert.Empty(eventsForSession);
+    }
+
+    [Fact]
     public async Task TelemetryWithConsent_IsPersistedAndVisibleInDashboard()
     {
         var response = await _client.PostAsJsonAsync("/api/telemetry/events", new

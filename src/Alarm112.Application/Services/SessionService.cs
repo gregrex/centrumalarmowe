@@ -26,20 +26,17 @@ public sealed class SessionService : ISessionService
     private readonly IDistributedCacheService _cache;
     private readonly IDistributedLockService _lockService;
     private readonly ILogger<SessionService> _logger;
-    private readonly ITelemetryService? _telemetry;
 
     public SessionService(
         ISessionStore store,
         IDistributedCacheService cache,
         IDistributedLockService lockService,
-        ILogger<SessionService> logger,
-        ITelemetryService? telemetry = null)
+        ILogger<SessionService> logger)
     {
         _store = store;
         _cache = cache;
         _lockService = lockService;
         _logger = logger;
-        _telemetry = telemetry;
     }
 
     /// <summary>Zwraca snapshot sesji lub <c>null</c> gdy sesja nie istnieje.</summary>
@@ -50,30 +47,26 @@ public sealed class SessionService : ISessionService
     }
 
     /// <summary>Tworzy nową sesję demo na podstawie <see cref="DemoFactory"/> i zapisuje ją w store.</summary>
-    public async Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken)
+    public Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken)
     {
         // Reserve this prefix so the API's anonymous-demo gate can distinguish
         // public demo sessions from private/showcase sessions by opaque ID.
         var sessionId = $"demo-{Guid.NewGuid():N}";
         var snapshot = DemoFactory.Create(sessionId);
         _store.Save(snapshot);
-        await RecordTelemetryAsync(new TelemetryEventRequestDto(
-            "session.created", null, sessionId, null, "session", "demo", true, null, "server", null, true));
-        return snapshot;
+        return Task.FromResult(snapshot);
     }
 
     /// <summary>
     /// Tworzy sesję showcase z polską treścią (4 incydenty, 5 jednostek) do demonstracji HUD-a
     /// operatora i dyspozytora. Używana przez <c>POST /api/v26/showcase/start</c>.
     /// </summary>
-    public async Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken)
+    public Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken)
     {
         var sessionId = Guid.NewGuid().ToString("N");
         var snapshot = ShowcaseSessionFactory.Create(sessionId);
         _store.Save(snapshot);
-        await RecordTelemetryAsync(new TelemetryEventRequestDto(
-            "session.created", null, sessionId, null, "session", "showcase", true, null, "server", null, true));
-        return snapshot;
+        return Task.FromResult(snapshot);
     }
 
     /// <summary>Zwraca stronicowaną listę aktywnych sesji.</summary>
@@ -179,9 +172,6 @@ public sealed class SessionService : ISessionService
                 outcome.Message);
 
             await _cache.SetAsync(cacheKey, result, ActionIdempotencyTtl, cancellationToken);
-            await RecordTelemetryAsync(new TelemetryEventRequestDto(
-                "session.action", null, sessionId, action.Role, "session", action.ActionType,
-                outcome.Success, null, "server", null, true));
             return result;
         }
     }
@@ -247,24 +237,7 @@ public sealed class SessionService : ISessionService
             _logger.LogInformation("Session {SessionId} transitioned {FromState} -> {ToState}. Reason: {Reason}",
                 sessionId, current, target, reason ?? "n/a");
 
-            await RecordTelemetryAsync(new TelemetryEventRequestDto(
-                "session.state.changed", null, sessionId, null, "session", target.ToString(), true, null,
-                "server", null, true));
-
             return new SessionStateTransitionDto(true, sessionId, current.ToString(), target.ToString(), message);
-        }
-    }
-
-    private async Task RecordTelemetryAsync(TelemetryEventRequestDto request)
-    {
-        if (_telemetry is null) return;
-        try
-        {
-            await _telemetry.IngestAsync(request, CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "Gameplay telemetry failed for {EventName}.", request.EventName);
         }
     }
 

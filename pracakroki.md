@@ -186,7 +186,7 @@ Status: IN_PROGRESS.
 Implementacja: określić consent lifecycle, age/audience, retention, erasure, telemetry schema i fail-closed SSV.  
 Testy: anon/consent denied, network failure, duplicate callback, invalid signature, real test-unit device flows, store data-safety review.  
 Akceptacja: brak telemetry/ad request przed wymaganą zgodą; uzgodnione opt-out/retention i sklepowe deklaracje.  
-Dowody: backendowa bramka fail-closed i testy SSV istnieją; Android raportuje teraz dokładny, ograniczony status UMP bez wnioskowania personalizacji z `Obtained`, blokuje reklamę po błędach consent flow i jawnie wysyła AdMob `npa=1`. Status/cancel/client-reward prób jest ograniczony do właściciela i zwraca bezpieczny DTO. Android Release compile PASS (0 errors, 26 XA0141/XA4301 warnings), testy rozwiązania 287/287 PASS. Device/CMP/console validation i deklaracje store NOT RUN.
+Dowody: backendowa bramka fail-closed i testy SSV istnieją; Android raportuje teraz dokładny, ograniczony status UMP bez wnioskowania personalizacji z `Obtained`, blokuje reklamę po błędach consent flow i jawnie wysyła AdMob `npa=1`. Status/cancel/client-reward prób jest ograniczony do właściciela i zwraca bezpieczny DTO. Android Release compile PASS (0 errors, 26 XA0141/XA4301 warnings), pełna solucja Release 294/294 PASS. `SessionService` nie wysyła już automatycznych zdarzeń analytics z consent=true; telemetryka gameplayu pozostaje wyłącznie po jawnej zgodzie klienta, z regresją `DemoSessionCreation_DoesNotPersistGameplayTelemetryWithoutConsent`. Device/CMP/console validation i deklaracje store NOT RUN.
 
 ### TASK-011 — Zatwierdzić prawo, support i release governance
 Status: TODO / OWNER DECISION REQUIRED.  
@@ -358,3 +358,7 @@ Dodano fail-fast startup guard, który odrzuca `Security:AllowAnonymousDemoSessi
 ### TASK-002 / TASK-009 — świeży audyt podatności zależności (2026-10-19)
 
 Na clean `master` `b4cc87eac57a73271b6aa1a4cb78ae07bbb61125` uruchomiono `dotnet list Alarm112.sln package --vulnerable --include-transitive` i `dotnet list client-stride/Alarm112.Stride.sln package --vulnerable --include-transitive`. NuGet nie zgłosił znanych podatności dla żadnego projektu z backendowej ani Stride solucji. Ten sam SHA przeszedł pełny Release suite 293/293 PASS. Brak zmian zależności; TASK-002 pozostaje DONE, a hosted CI i PostgreSQL job nadal wymagają exact-SHA runu.
+
+### TASK-010 — telemetry consent nie jest omijany przez zdarzenia serwerowe (2026-10-19)
+
+Usunięto autonomiczne `session.created`, `session.action` i `session.state.changed` zapisywane przez `SessionService` z `ConsentGranted=true`. Serwis sesji nie ma wiarygodnego kontekstu UMP/telemetry consent, więc nie może sam przyznawać zgody; `POST /api/telemetry/events` pozostaje bramką dla zdarzeń klientów. Dodano regresję potwierdzającą, że utworzenie demo sesji nie zapisuje telemetrii. Telemetry/session service tests: 25/25 PASS; pełna solucja Release: 294/294 PASS. CMP/device validation i store declarations pozostają otwarte.
