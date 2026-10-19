@@ -234,6 +234,22 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task SessionLifecycleTransition_RequiresAdminRole()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        using var response = await client.PostAsJsonAsync("/api/sessions/security-state-check/state", new
+        {
+            targetState = "Summary",
+            reason = "test"
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task BugfixFreeze_LiveEndpoint_IsAvailableWithoutDevTools()
     {
         using var client = factory.CreateClient();

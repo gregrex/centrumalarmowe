@@ -89,7 +89,7 @@ public static class SessionEndpoints
                     cancellationToken);
 
                 return Results.Ok(result);
-            }).RequireAuthorization();
+            }).RequireAuthorization("AdminOnly");
 
         app.MapPost("/api/sessions/{sessionId}/actions",
             async (HttpContext context, string sessionId, SessionActionDto? action, [FromServices] ISessionService sessionService,
