@@ -526,6 +526,21 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
         Assert.Equal(HttpStatusCode.BadRequest, malformedInvite.StatusCode);
         using var accepted = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });
         accepted.EnsureSuccessStatusCode();
+
+        var revokedAction = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var memberConnection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+            {
+                options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(GenerateToken("CrisisOfficer", subject: "invite-member"));
+            })
+            .Build();
+        memberConnection.On<JsonElement>("session.action.rejected", payload =>
+            revokedAction.TrySetResult(payload.GetProperty("resultCode").GetString() ?? string.Empty));
+        await memberConnection.StartAsync();
+        await memberConnection.InvokeAsync("JoinSession", snapshot.SessionId);
+        Assert.True(await memberConnection.InvokeAsync<bool>("ClaimRole", snapshot.SessionId, "CrisisOfficer"));
+
         using var duplicateAccept = await memberClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" });
         Assert.Equal(HttpStatusCode.OK, duplicateAccept.StatusCode); // safe retry by the already accepted subject
         using var secondMemberClient = factory.CreateClient();
@@ -539,7 +554,18 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
         using var revoked = await ownerClient.DeleteAsync($"/api/sessions/{snapshot.SessionId}/members/invite-member");
         Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await memberClient.GetAsync($"/api/sessions/{snapshot.SessionId}")).StatusCode);
+        await memberConnection.InvokeAsync("PlayerAction", new Alarm112.Contracts.SessionActionDto
+        {
+            SessionId = snapshot.SessionId,
+            ActorId = "invite-member",
+            Role = "CrisisOfficer",
+            ActionType = "crisis_activate",
+            PayloadJson = "{}",
+            CorrelationId = Guid.NewGuid().ToString("N")
+        });
+        Assert.Equal("membership_revoked", await revokedAction.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.Equal(HttpStatusCode.Forbidden, (await ownerClient.DeleteAsync($"/api/sessions/{snapshot.SessionId}/invites/{inviteId}")).StatusCode);
+        await memberConnection.StopAsync();
     }
 
     [Fact]
