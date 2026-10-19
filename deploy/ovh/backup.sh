@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 # Package-based production backup for SERVER_2. This script is read-only with
 # respect to the running application and never deletes another project.
@@ -15,6 +16,7 @@ OUT_DIR="${BACKUP_ROOT}/${STAMP}"
 [[ -f "$ENV_FILE" ]] || { echo "Brak sekretnego pliku .env: $ENV_FILE" >&2; exit 1; }
 
 mkdir -p "$OUT_DIR"
+chmod 700 "$BACKUP_ROOT" "$OUT_DIR"
 tar --exclude='./.env' --exclude='./backups' -czf "$OUT_DIR/source.tar.gz" -C "$APP_DIR" .
 cp "$ENV_FILE" "$OUT_DIR/.env"
 docker compose --env-file "$ENV_FILE" -p centrum-alarmowe -f "$COMPOSE_FILE" ps > "$OUT_DIR/compose-ps.txt"
@@ -26,5 +28,5 @@ if [[ -f "$CADDY_FRAGMENT" ]]; then
   cp "$CADDY_FRAGMENT" "$OUT_DIR/centrum-alarmowe.caddy"
 fi
 
-chmod 600 "$OUT_DIR"/*
+chmod 600 "$OUT_DIR"/* "$OUT_DIR/.env"
 printf 'Backup zapisany: %s\n' "$OUT_DIR"

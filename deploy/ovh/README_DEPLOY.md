@@ -39,6 +39,8 @@ cd /opt/apps/centrum-alarmowe
 bash deploy/ovh/backup.sh
 ```
 
+Nowe kopie tworzą prywatny katalog `0700` i pliki `0600` (`umask 077`), w tym `.env`, dump bazy i archiwum źródeł. Ta zmiana dotyczy kolejnych uruchomień skryptu; istniejące katalogi kopii nie są automatycznie przepisywane.
+
 ### Cofnięcie Wdrożenia (Rollback)
 ```bash
 ssh ubuntu@vps-49d453fc.vps.ovh.net

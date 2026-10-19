@@ -228,6 +228,8 @@ Read-only SSH audit 2026-10-19: API, web and PostgreSQL containers are healthy b
 
 Runbook static check: Git Bash `bash -n` passes for `deploy/ovh/backup.sh`, `rollback.sh` and `deploy-update.sh`. This checks syntax only; scripts were not executed against production data or containers.
 
+Zabezpieczono przyszłe outputy `backup.sh`: `umask 077`, katalog backup root i snapshot `0700`, pliki (w tym `.env`) `0600`. `bash -n` dla zmienionego skryptu PASS. Kod nie został wdrożony; istniejący root/snapshot w produkcji ma nadal `0775`, co potwierdza SSH stat. Nie zmieniono uprawnień ani danych na serwerze.
+
 Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker-desktop` jest Running, a `docker desktop start` zgłasza już uruchomiony Docker Desktop. Mimo tego `docker info`, `docker desktop status` i `docker desktop engine ls` nie zwracają wyniku po 15 sekundach; `docker desktop logs -p 2 --since '30 minutes ago'` nie wykazał błędów. Nie restartowano Desktop, bo nie udało się odczytać listy kontenerów i nie można wykluczyć przerwania aktywnych usług. PostgreSQL integration, compose verification i lokalny deployment/restore pozostają niewykonane.
 
 ### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows release gates (2026-10-19)

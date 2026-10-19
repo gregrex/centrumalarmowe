@@ -44,3 +44,6 @@
   The API image was created 2026-08-31 and has no `org.opencontainers.image.revision` label.
   Backup age and absent image provenance leave current-source deployment and restore readiness
   unverified.
+- `deploy/ovh/backup.sh` now creates subsequent backup roots/snapshots with mode `0700` and
+  files with mode `0600` (`umask 077`). This code has not been deployed; the inspected existing
+  backup directories remain mode `0775` until a separately reviewed permission change.
