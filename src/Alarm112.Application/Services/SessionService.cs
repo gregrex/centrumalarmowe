@@ -575,7 +575,10 @@ public sealed class SessionService : ISessionService
                 string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase));
             if (roleSlot is null ||
                 (roleSlot.HasHuman && !string.Equals(roleSlot.OccupantId, occupantId, StringComparison.Ordinal) &&
-                 roleSlot.OccupantId is not ("operator-1" or "coord-1" or "player.local")))
+                 roleSlot.OccupantId is not ("operator-1" or "coord-1" or "player.local")) ||
+                snapshot.Roles.Any(r =>
+                    !string.Equals(r.Role, role, StringComparison.OrdinalIgnoreCase) &&
+                    r.HasHuman && string.Equals(r.OccupantId, occupantId, StringComparison.Ordinal)))
             {
                 _logger.LogInformation(
                     "Rejecting role claim for occupant {OccupantId} in session {SessionId} role {Role}; slot is owned by {CurrentOccupantId}",

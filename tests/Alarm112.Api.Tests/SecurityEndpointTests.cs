@@ -412,6 +412,70 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task SessionReadAndRestDispatch_RequireTheClaimedRoleOwner()
+    {
+        var server = factory.Server;
+        const string ownerSubject = "session-owner";
+        using var ownerClient = factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher", subject: ownerSubject));
+
+        using var create = await ownerClient.PostAsync("/api/sessions/demo", content: null);
+        create.EnsureSuccessStatusCode();
+        var snapshot = await create.Content.ReadFromJsonAsync<Alarm112.Contracts.SessionSnapshotDto>();
+        Assert.NotNull(snapshot);
+
+        await using var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+            {
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(GenerateToken("Dispatcher", subject: ownerSubject));
+            })
+            .Build();
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", snapshot!.SessionId);
+        Assert.True(await connection.InvokeAsync<bool>("ClaimRole", snapshot.SessionId, "Dispatcher"));
+
+        var ownerRead = await ownerClient.GetAsync($"/api/sessions/{snapshot.SessionId}");
+        Assert.Equal(HttpStatusCode.OK, ownerRead.StatusCode);
+
+        using var otherClient = factory.CreateClient();
+        otherClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher", subject: "other-player"));
+        var otherRead = await otherClient.GetAsync($"/api/sessions/{snapshot.SessionId}");
+        Assert.Equal(HttpStatusCode.Forbidden, otherRead.StatusCode);
+        var otherTimeline = await otherClient.GetAsync($"/api/sessions/{snapshot.SessionId}/timeline");
+        Assert.Equal(HttpStatusCode.Forbidden, otherTimeline.StatusCode);
+        var otherHud = await otherClient.GetAsync($"/api/v26/dispatcher-status/{snapshot.SessionId}");
+        Assert.Equal(HttpStatusCode.Forbidden, otherHud.StatusCode);
+
+        var ownerDispatch = await ownerClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/dispatch-action", new
+        {
+            sessionId = snapshot.SessionId,
+            actorId = ownerSubject,
+            actorRole = "Dispatcher",
+            actionType = "assign",
+            unitId = snapshot.Units.First().UnitId,
+            incidentId = snapshot.Incidents.First().IncidentId,
+            correlationId = Guid.NewGuid().ToString("N")
+        });
+        Assert.NotEqual(HttpStatusCode.Forbidden, ownerDispatch.StatusCode);
+
+        var otherDispatch = await otherClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/dispatch-action", new
+        {
+            sessionId = snapshot.SessionId,
+            actorId = "other-player",
+            actorRole = "Dispatcher",
+            actionType = "assign",
+            unitId = snapshot.Units.First().UnitId,
+            incidentId = snapshot.Incidents.First().IncidentId,
+            correlationId = Guid.NewGuid().ToString("N")
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, otherDispatch.StatusCode);
+        await connection.StopAsync();
+    }
+
+    [Fact]
     public async Task SessionHub_PlayerAction_RequiresClaimedSessionRole()
     {
         var server = factory.Server;

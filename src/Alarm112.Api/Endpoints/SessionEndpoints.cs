@@ -3,6 +3,7 @@ using Alarm112.Api.Hubs;
 using Alarm112.Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Alarm112.Api.Endpoints;
 
@@ -38,7 +39,7 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}",
-            async (string sessionId, [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            async (HttpContext context, string sessionId, [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
             {
                 if (!IsValidSessionId(sessionId))
                     return InvalidSessionIdResult();
@@ -48,6 +49,8 @@ public static class SessionEndpoints
                         title: "Session not found.",
                         detail: $"Session '{sessionId}' was not found.",
                         statusCode: StatusCodes.Status404NotFound);
+                if (SessionReadAuthorizationFailure(context, snapshot) is { } accessFailure)
+                    return accessFailure;
                 return Results.Ok(snapshot);
             });
 
@@ -121,7 +124,7 @@ public static class SessionEndpoints
                     });
                 }
 
-                if (RoleAuthorizationFailure(context, action.Role) is { } roleFailure)
+                if (await RoleAuthorizationFailureAsync(context, sessionId, action.Role, sessionService, cancellationToken) is { } roleFailure)
                     return roleFailure;
 
                 var result = await sessionService.ApplyActionAsync(sessionId, action, cancellationToken);
@@ -142,20 +145,23 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}/timeline",
-            async (string sessionId, [FromServices] ICityMapService cityMapService, CancellationToken cancellationToken) =>
+            async (HttpContext context, string sessionId, [FromServices] ICityMapService cityMapService,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
             {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
                 var payload = await cityMapService.GetTimelineAsync(sessionId, cancellationToken);
                 return Results.Ok(payload);
             });
 
         app.MapPost("/api/sessions/{sessionId}/dispatch",
             async (HttpContext context, string sessionId, DispatchCommandDto command, [FromServices] ICityMapService cityMapService,
-                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+                   [FromServices] ISessionService sessionService, [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (!IsValidSessionId(sessionId))
                     return InvalidSessionIdResult();
 
-                if (RoleAuthorizationFailure(context, command.ActorRole) is { } roleFailure)
+                if (await RoleAuthorizationFailureAsync(context, sessionId, command.ActorRole, sessionService, cancellationToken) is { } roleFailure)
                     return roleFailure;
 
                 var payload = await cityMapService.DispatchAsync(sessionId, command, cancellationToken);
@@ -168,25 +174,31 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}/active-incidents",
-            async (string sessionId, [FromServices] IOperationsBoardService ops, CancellationToken cancellationToken) =>
+            async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService ops,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
             {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
                 var payload = await ops.GetActiveIncidentsAsync(sessionId, cancellationToken);
                 return Results.Ok(payload);
             });
 
         app.MapPost("/api/sessions/{sessionId}/route-preview",
-            async (string sessionId, RoutePreviewRequestDto request,
-                   [FromServices] IOperationsBoardService ops, CancellationToken cancellationToken) =>
+            async (HttpContext context, string sessionId, RoutePreviewRequestDto request,
+                   [FromServices] IOperationsBoardService ops, [FromServices] ISessionService sessionService,
+                   CancellationToken cancellationToken) =>
             {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
                 var payload = await ops.PreviewRouteAsync(sessionId, request, cancellationToken);
                 return Results.Ok(payload);
             }).RequireRateLimiting("fixed");
 
         app.MapPost("/api/sessions/{sessionId}/shared-actions",
             async (HttpContext context, string sessionId, SharedActionDto action, [FromServices] IOperationsBoardService ops,
-                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+                   [FromServices] ISessionService sessionService, [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
-                if (RoleAuthorizationFailure(context, action.RequestedByRole) is { } roleFailure)
+                if (await RoleAuthorizationFailureAsync(context, sessionId, action.RequestedByRole, sessionService, cancellationToken) is { } roleFailure)
                     return roleFailure;
 
                 var payload = await ops.ResolveSharedActionAsync(sessionId, action, cancellationToken);
@@ -199,30 +211,55 @@ public static class SessionEndpoints
             }).RequireRateLimiting("fixed");
 
         app.MapGet("/api/sessions/{sessionId}/route-overlay",
-            async (string sessionId, string incidentId, string unitId,
-                   [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
-                Results.Ok(await rrt.GetRouteOverlayAsync(sessionId, incidentId, unitId, cancellationToken)));
+            async (HttpContext context, string sessionId, string incidentId, string unitId,
+                   [FromServices] IRoundRuntimeService rrt, [FromServices] ISessionService sessionService,
+                   CancellationToken cancellationToken) =>
+            {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
+                return Results.Ok(await rrt.GetRouteOverlayAsync(sessionId, incidentId, unitId, cancellationToken));
+            });
 
         app.MapGet("/api/sessions/{sessionId}/round-state",
-            async (string sessionId, [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
-                Results.Ok(await rrt.GetRoundStateAsync(sessionId, cancellationToken)));
+            async (HttpContext context, string sessionId, [FromServices] IRoundRuntimeService rrt,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
+                return Results.Ok(await rrt.GetRoundStateAsync(sessionId, cancellationToken));
+            });
 
         app.MapGet("/api/sessions/{sessionId}/live-deltas",
-            async (string sessionId, [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
-                Results.Ok(await rrt.GetLiveDeltasAsync(sessionId, cancellationToken)));
+            async (HttpContext context, string sessionId, [FromServices] IRoundRuntimeService rrt,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
+                return Results.Ok(await rrt.GetLiveDeltasAsync(sessionId, cancellationToken));
+            });
 
         app.MapGet("/api/sessions/{sessionId}/units/runtime",
-            async (string sessionId, [FromServices] IRoundRuntimeService rrt, CancellationToken cancellationToken) =>
-                Results.Ok(await rrt.GetUnitsRuntimeAsync(sessionId, cancellationToken)));
+            async (HttpContext context, string sessionId, [FromServices] IRoundRuntimeService rrt,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
+                return Results.Ok(await rrt.GetUnitsRuntimeAsync(sessionId, cancellationToken));
+            });
 
         app.MapGet("/api/sessions/{sessionId}/report",
-            async (string sessionId, [FromServices] IQuickPlayService qp, CancellationToken cancellationToken) =>
-                Results.Ok(await qp.GetReportAsync(sessionId, cancellationToken)));
+            async (HttpContext context, string sessionId, [FromServices] IQuickPlayService qp,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
+                return Results.Ok(await qp.GetReportAsync(sessionId, cancellationToken));
+            });
 
         // ── V26: Operator + Dispatcher action flow ────────────────────────────
         app.MapPost("/api/sessions/{sessionId}/dispatch-action",
             async (HttpContext context, string sessionId, DispatchActionDto? action, [FromServices] IDispatchActionService dispatchSvc,
-                   [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
+                   [FromServices] ISessionService sessionService, [FromServices] IHubContext<SessionHub> hub, CancellationToken cancellationToken) =>
             {
                 if (action is null)
                     return Results.Problem(
@@ -253,7 +290,7 @@ public static class SessionEndpoints
                         statusCode: StatusCodes.Status422UnprocessableEntity);
                 }
 
-                if (RoleAuthorizationFailure(context, action.ActorRole) is { } roleFailure)
+                if (await RoleAuthorizationFailureAsync(context, sessionId, action.ActorRole, sessionService, cancellationToken) is { } roleFailure)
                     return roleFailure;
 
                 var result = await dispatchSvc.ExecuteAsync(sessionId, action, cancellationToken);
@@ -290,8 +327,61 @@ public static class SessionEndpoints
             ["sessionId"] = ["SessionId contains invalid characters."]
         });
 
-    private static IResult? RoleAuthorizationFailure(HttpContext context, string requestedRole) =>
-        context.User.Identity?.IsAuthenticated == true && !context.User.IsInRole(requestedRole)
-            ? Results.Forbid()
-            : null;
+    internal static IResult? SessionReadAuthorizationFailure(HttpContext context, SessionSnapshotDto snapshot)
+    {
+        if (context.User.Identity?.IsAuthenticated != true || context.User.IsInRole("Admin"))
+            return null;
+
+        var subject = GetStableSubject(context);
+        return subject is not null && snapshot.Roles.Any(role =>
+            role.HasHuman && string.Equals(role.OccupantId, subject, StringComparison.Ordinal))
+            ? null
+            : Results.Forbid();
+    }
+
+    internal static async Task<IResult?> SessionReadAuthorizationFailureAsync(
+        HttpContext context,
+        string sessionId,
+        ISessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        if (context.User.Identity?.IsAuthenticated != true || context.User.IsInRole("Admin"))
+            return null;
+
+        var snapshot = await sessionService.GetSnapshotAsync(sessionId, cancellationToken);
+        return snapshot is null
+            ? Results.NotFound()
+            : SessionReadAuthorizationFailure(context, snapshot);
+    }
+
+    private static async Task<IResult?> RoleAuthorizationFailureAsync(
+        HttpContext context,
+        string sessionId,
+        string requestedRole,
+        ISessionService sessionService,
+        CancellationToken cancellationToken)
+    {
+        if (context.User.Identity?.IsAuthenticated != true)
+            return null;
+        if (!context.User.IsInRole(requestedRole))
+            return Results.Forbid();
+
+        var subject = GetStableSubject(context);
+        if (subject is null)
+            return Results.Forbid();
+
+        var snapshot = await sessionService.GetSnapshotAsync(sessionId, cancellationToken);
+        if (snapshot is null)
+            return Results.NotFound();
+
+        var ownsRole = snapshot.Roles.Any(role =>
+            string.Equals(role.Role, requestedRole, StringComparison.OrdinalIgnoreCase) &&
+            role.HasHuman &&
+            string.Equals(role.OccupantId, subject, StringComparison.Ordinal));
+        return ownsRole ? null : Results.Forbid();
+    }
+
+    private static string? GetStableSubject(HttpContext context) =>
+        context.User.FindFirst("sub")?.Value ??
+        context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 }

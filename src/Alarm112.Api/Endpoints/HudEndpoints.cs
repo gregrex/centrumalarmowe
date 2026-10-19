@@ -94,12 +94,22 @@ public static class HudEndpoints
 
         // ── V26: Session-based HUD endpoints (live data from session store) ───
         app.MapGet("/api/v26/operator-intake/{sessionId}",
-            async (string sessionId, [FromServices] IOperationsBoardService svc, CancellationToken ct) =>
-                Results.Ok(await svc.GetOperatorIntakeFromSessionAsync(sessionId, ct)));
+            async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
+                   [FromServices] ISessionService sessionService, CancellationToken ct) =>
+            {
+                if (await SessionEndpoints.SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, ct) is { } failure)
+                    return failure;
+                return Results.Ok(await svc.GetOperatorIntakeFromSessionAsync(sessionId, ct));
+            });
 
         app.MapGet("/api/v26/dispatcher-status/{sessionId}",
-            async (string sessionId, [FromServices] IOperationsBoardService svc, CancellationToken ct) =>
-                Results.Ok(await svc.GetDispatcherStatusFromSessionAsync(sessionId, ct)));
+            async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
+                   [FromServices] ISessionService sessionService, CancellationToken ct) =>
+            {
+                if (await SessionEndpoints.SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, ct) is { } failure)
+                    return failure;
+                return Results.Ok(await svc.GetDispatcherStatusFromSessionAsync(sessionId, ct));
+            });
 
         // ── V26: Showcase session start ───────────────────────────────────────
         app.MapPost("/api/v26/showcase/start",
@@ -122,17 +132,30 @@ public static class HudEndpoints
 
         // ── V26: Coordinator + Crisis Officer session-based views ─────────────
         app.MapGet("/api/v26/coordinator-status/{sessionId}",
-            async (string sessionId, [FromServices] IOperationsBoardService svc, CancellationToken ct) =>
-                Results.Ok(await svc.GetCoordinatorStatusFromSessionAsync(sessionId, ct)));
+            async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
+                   [FromServices] ISessionService sessionService, CancellationToken ct) =>
+            {
+                if (await SessionEndpoints.SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, ct) is { } failure)
+                    return failure;
+                return Results.Ok(await svc.GetCoordinatorStatusFromSessionAsync(sessionId, ct));
+            });
 
         app.MapGet("/api/v26/crisis-status/{sessionId}",
-            async (string sessionId, [FromServices] IOperationsBoardService svc, CancellationToken ct) =>
-                Results.Ok(await svc.GetCrisisStatusFromSessionAsync(sessionId, ct)));
+            async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
+                   [FromServices] ISessionService sessionService, CancellationToken ct) =>
+            {
+                if (await SessionEndpoints.SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, ct) is { } failure)
+                    return failure;
+                return Results.Ok(await svc.GetCrisisStatusFromSessionAsync(sessionId, ct));
+            });
 
         // ── V26: Bot activity log ─────────────────────────────────────────────
         app.MapGet("/api/v26/bot-activity/{sessionId}",
-            async (string sessionId, [FromServices] IBotActionLog log, CancellationToken ct) =>
+            async (HttpContext context, string sessionId, [FromServices] IBotActionLog log,
+                   [FromServices] ISessionService sessionService, CancellationToken ct) =>
             {
+                if (await SessionEndpoints.SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, ct) is { } failure)
+                    return failure;
                 var entries = await log.GetRecentAsync(sessionId, 10, ct);
                 return Results.Ok(new { sessionId, entries });
             });

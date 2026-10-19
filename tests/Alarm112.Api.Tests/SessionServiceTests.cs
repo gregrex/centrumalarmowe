@@ -392,6 +392,20 @@ public class SessionServiceTests
     }
 
     [Fact]
+    public async Task Reconnect_DoesNotLetOneOccupantHoldMultipleRoles()
+    {
+        var service = CreateService(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+
+        Assert.True(await service.HandlePlayerReconnectAsync(created.SessionId, "Dispatcher", "player-one", default));
+        Assert.False(await service.HandlePlayerReconnectAsync(created.SessionId, "CrisisOfficer", "player-one", default));
+
+        var snapshot = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(snapshot);
+        Assert.Single(snapshot.Roles, role => role.HasHuman && role.OccupantId == "player-one");
+    }
+
+    [Fact]
     public async Task ApplyAction_DoesNotMutateSummaryOrArchivedSession()
     {
         var service = CreateService(out _);
