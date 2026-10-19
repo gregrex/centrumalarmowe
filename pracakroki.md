@@ -151,6 +151,10 @@ Na czystym lokalnym `master` SHA `86149a56ea9f60c7b2603f5a3686d2c3745691b7` gene
 
 Po dodaniu PostgreSQL integration project ponowiono `dotnet list ... package --vulnerable --include-transitive` dla `Alarm112.sln`, `client-stride/Alarm112.Stride.sln` i `Alarm112.Api.IntegrationTests`; wszystkie źródła NuGet zwróciły zero podatnych pakietów. To potwierdza lokalny graf bieżącego kodu, nie zastępuje hostowanego CI ani signed provenance.
 
+### TASK-007 — świeży Android Release i inspekcja ELF (2026-10-19)
+
+Na lokalnym HEAD `65dec5c5eda4bb38c7fc1262e5d84e4e6a024656` wykonano Android Release APK build: 0 errors, 19 ostrzeżeń XA0141/XA4301. Finalny `-Signed.apk` przechodzi `zipalign -c -P 16 -v 4`, ale `llvm-readelf -l` zbadał 284 natywne biblioteki i znalazł 14 LOAD segmentów z `p_align < 0x4000`: ARM64 `libmain.so`, `libSDL2.so`; x86_64 `libfreetype.so`, `libmain.so`, `libSDL2.so`, `libstrideaudio.so`, `libstridevr.so`. ZIP alignment nie naprawia ELF alignment; według [Android 16 KB page-size guide](https://developer.android.com/guide/practices/page-sizes) prebuilt shared libraries również muszą być skompilowane z właściwym alignmentem. TASK-007 pozostaje HOLD.
+
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
 Status: IN_PROGRESS — dodano wspólny rejestr Redis, lease heartbeat i reaper wywołujący bot takeover po utracie lease; osobny projekt i job CI dla PostgreSQL integration są dodane, hosted run nie został jeszcze wykonany.
 Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
