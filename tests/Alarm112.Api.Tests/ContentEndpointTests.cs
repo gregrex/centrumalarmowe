@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Alarm112.Api.Tests;
 
@@ -152,12 +153,24 @@ public sealed class ContentEndpointTests(Alarm112ApiFactory factory)
         var sessionId = createdSnapshot.GetProperty("sessionId").GetString();
         Assert.False(string.IsNullOrWhiteSpace(sessionId));
 
+        await using var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+                options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler())
+            .Build();
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", sessionId);
+        Assert.True(await connection.InvokeAsync<bool>("ClaimRole", sessionId, "OperationsCoordinator"));
+
         using var read = await _client.GetAsync($"/api/sessions/{sessionId}");
 
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
         var storedSnapshot = await read.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(sessionId, storedSnapshot.GetProperty("sessionId").GetString());
         Assert.Equal("Active", storedSnapshot.GetProperty("state").GetString());
+        var coordinator = storedSnapshot.GetProperty("roles").EnumerateArray()
+            .Single(role => role.GetProperty("role").GetString() == "OperationsCoordinator");
+        Assert.Equal(connection.ConnectionId, coordinator.GetProperty("occupantId").GetString());
+        await connection.StopAsync();
     }
 
     [Fact]
