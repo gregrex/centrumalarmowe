@@ -341,6 +341,30 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task SessionHub_ClaimRole_RejectsUnknownSessionBeforeJoiningGroup()
+    {
+        var server = factory.Server;
+        var error = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connection = new HubConnectionBuilder()
+            .WithUrl("http://localhost/hubs/session", options =>
+            {
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+                options.AccessTokenProvider = () => Task.FromResult<string?>(GenerateToken("Dispatcher"));
+            })
+            .Build();
+        connection.On<JsonElement>("session.error", payload =>
+            error.TrySetResult(payload.GetProperty("code").GetString() ?? string.Empty));
+
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinSession", "missing-security-session");
+        await connection.InvokeAsync("ClaimRole", "missing-security-session", "Dispatcher");
+
+        Assert.Equal("session_not_found", await error.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        await connection.StopAsync();
+        await connection.DisposeAsync();
+    }
+
+    [Fact]
     public async Task SessionHub_PlayerAction_RequiresClaimedSessionRole()
     {
         var server = factory.Server;

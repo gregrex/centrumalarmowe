@@ -25,7 +25,7 @@ Kooperacyjna gra dyspozytorska 112 na wspólnym backendzie sesji. Backend zarzą
 
 ## 3. AKTUALNY STAN
 
-- Backend i testy: `Alarm112.sln` obejmuje API, AdminWeb, Contracts, Domain, Application, Infrastructure oraz testy API. `dotnet test Alarm112.sln -c Release --no-restore`: 274 PASS, 0 FAIL, 0 SKIP w roboczym drzewie. `dotnet build Alarm112.sln -c Release --no-restore`: 0 warnings, 0 errors.
+- Backend i testy: `Alarm112.sln` obejmuje API, AdminWeb, Contracts, Domain, Application, Infrastructure oraz testy API. Świeży `dotnet test Alarm112.sln -c Release --no-restore` na aktualnym roboczym drzewie: 288 PASS, 0 FAIL, 0 SKIP. Ostatni zapisany Release build solution: 0 warnings, 0 errors.
 - Web client: `dotnet build client-stride/Alarm112.Web/Alarm112.Web.csproj -c Release --no-restore`: PASS, 0 warnings/errors. Wbudowany build solution `Alarm112.sln` buduje Web jako Debug; dlatego jawny Release build jest osobnym dowodem.
 - Windows Stride: `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release --no-restore`: PASS, 0 warnings/errors. To kompilacja, nie podpisany instalator, test instalacji ani test sprzętowy.
 - Android Stride: `dotnet build client-stride/Alarm112.Android/Alarm112.Android.csproj -c Release --no-restore -p:AndroidKeyStore=false -p:AndroidPackageFormat=apk`: PASS, 0 errors, 26 warnings. Są XA0141 o zgodności natywnych bibliotek z 16 KB page size oraz XA4301 o duplikatach natywnych bibliotek; artefakt jest unsigned/debug APK, nie podpisany AAB dla Play.
@@ -137,14 +137,14 @@ Status: IN_PROGRESS.
 Implementacja: sprawdzić session ownership, role/action authorization, hub join/claim, admin scope, CORS/TLS/JWT/secret rotation oraz anonimowe/demo ścieżki.  
 Testy: negatywne integration tests (obcy sessionId, zła rola, wygasły token, brak auth, rate-limit, hub reconnect).  
 Akceptacja: żaden obiekt lub privilegium nie jest dostępne wyłącznie po odgadnięciu ID; prod deny-by-default udokumentowane.  
-Dowody: Production startup odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`. Wszystkie `/api/admin/*` endpointy wymagają teraz polityki `AdminOnly` (JWT role `Admin` w prod; permissive wyłącznie gdy auth wyłączone w dev/test). SignalR nie dodaje połączenia do grupy przed claimem; rola z JWT musi pasować do claimu, a `PlayerAction`/`Heartbeat` sprawdzają zarejestrowaną sesję i rolę połączenia. Mutacje REST sprawdzają zgodność body-role z JWT; reward-attempt status/cancel/client-reward wiążą konto lub installation ID z właścicielem i zwracają ograniczony status. Negatywne testy pokrywają role admin/game i obcą instalację. Nadal brakuje modelu członkostwa/własności sesji między kontami, pełnego scope/rosteru admina, pentestu i audytu działającego środowiska; zadanie pozostaje otwarte.
+Dowody: Production startup odrzuca `Security:RequireAuth=false` i `Security:EnableDevTokenEndpoint=true`. Wszystkie `/api/admin/*` endpointy wymagają teraz polityki `AdminOnly` (JWT role `Admin` w prod; permissive wyłącznie gdy auth wyłączone w dev/test). SignalR nie dodaje połączenia do grupy przed claimem; claim wymaga istniejącej sesji i zgodnej roli JWT, a `PlayerAction`/`Heartbeat` sprawdzają zarejestrowaną sesję i rolę połączenia. Mutacje REST sprawdzają zgodność body-role z JWT; reward-attempt status/cancel/client-reward wiążą konto lub installation ID z właścicielem i zwracają ograniczony status. Nowy test potwierdza odrzucenie claimu dla nieistniejącej sesji. Nadal brakuje modelu członkostwa/własności sesji między kontami, pełnego scope/rosteru admina, pentestu i audytu działającego środowiska; zadanie pozostaje otwarte.
 
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
-Status: DONE.  
+Status: IN_PROGRESS — brak rozproszonego registry obecności dla konfiguracji multi-instance.
 Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
 Testy: concurrency, duplicate CorrelationId, DB restart, reconnect/background, bot takeover/return, multi-instance.  
 Akceptacja: recovery state transitions deterministic; migration/rollback i retry idempotentne.  
-Dowody: 274/274 API tests PASS (`Alarm112.Api.Tests` w trybie Release, 0 błędów, 0 pominięć).
+Dowody: backend Release suite przechodzi lokalnie (288/288 w 2026-10-19), ale DI rejestruje `InMemoryConnectionRegistry`, podczas gdy Redis backplane SignalR jest opcjonalny. `GetConnectionsForRole` widzi tylko połączenia bieżącego procesu, więc bot takeover może błędnie uznać rolę za opuszczoną przy wielu instancjach; test multi-instance/reconnect pozostaje wymagany.
 
 ### TASK-005 — Zatwierdzić web client package i deployment
 Status: DONE.  
@@ -205,6 +205,10 @@ Dowody: deployment status opisuje 2026-08-31 jako wdrożony smoke; 2026-10-19 lo
 ### TASK-001 / TASK-009 — świeży test i manifest exact-SHA (2026-10-19)
 
 Na czystym lokalnym `master` uruchomiono `dotnet test Alarm112.sln -c Release --no-restore`: **287/287 PASS**, 0 failures/skips. `tools/create-release-manifest.ps1` wygenerował `artifacts/ci/release-manifest.json` z `worktreeClean=true` i SHA `7cf4fb98a39d6b9a5eb73b20dd789ce166219218`. Manifest jest lokalnym, ignorowanym artefaktem; będzie wygenerowany ponownie dla commita zawierającego tę aktualizację. To nie jest hosted CI run ani signed provenance; TASK-009 pozostaje IN_PROGRESS, a TASK-001 wymaga zatwierdzonego release worktree/tag.
+
+### TASK-003 — odrzucenie claimu do nieistniejącej sesji (2026-10-19)
+
+`SessionHub.ClaimRole` sprawdza teraz, czy sesja istnieje, zanim zapisze connection registry lub doda połączenie do grupy SignalR; dla brakującej sesji wysyła `session_not_found`. Security testy `SessionHub_ClaimRole*`: 2/2 PASS; pełny Release suite: 288/288 PASS. Nie rozwiązuje to trwałego członkostwa ani własności istniejącej sesji między kontami. Przegląd DI ujawnił też, że `InMemoryConnectionRegistry` pozostaje lokalny dla procesu mimo opcjonalnego Redis backplane, dlatego TASK-004 wraca do IN_PROGRESS do czasu rozproszonego presence/reconnect testu.
 
 ## 9. PLAN PUBLIKACJI
 

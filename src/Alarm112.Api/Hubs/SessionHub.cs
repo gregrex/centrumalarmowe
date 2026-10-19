@@ -84,6 +84,12 @@ public sealed class SessionHub : Hub
             return;
         }
 
+        if (await _sessionService.GetSnapshotAsync(sessionId, Context.ConnectionAborted) is null)
+        {
+            await SendErrorAsync("session_not_found", "The requested session does not exist.");
+            return;
+        }
+
         var occupantId = Context.UserIdentifier ?? Context.ConnectionId;
         _registry.Register(Context.ConnectionId, sessionId, role);
         await Groups.AddToGroupAsync(Context.ConnectionId, sessionId);
