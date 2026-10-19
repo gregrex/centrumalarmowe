@@ -28,7 +28,7 @@ public static class SessionEndpoints
                     result.TotalPages,
                     Items = result.Items.Select(s => s.SessionId).ToList()
                 });
-            });
+            }).RequireAuthorization("AdminOnly");
 
         app.MapPost("/api/sessions/demo",
             async ([FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>

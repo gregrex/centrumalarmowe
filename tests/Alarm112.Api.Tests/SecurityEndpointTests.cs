@@ -237,6 +237,26 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task SessionList_RequiresAdminRole()
+    {
+        using var anonymous = factory.CreateClient();
+        using var anonymousResponse = await anonymous.GetAsync("/api/sessions");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+        using var player = factory.CreateClient();
+        player.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+        using var playerResponse = await player.GetAsync("/api/sessions");
+        Assert.Equal(HttpStatusCode.Forbidden, playerResponse.StatusCode);
+
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Admin"));
+        using var adminResponse = await admin.GetAsync("/api/sessions");
+        Assert.Equal(HttpStatusCode.OK, adminResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task SessionLifecycleTransition_RequiresAdminRole()
     {
         using var client = factory.CreateClient();
