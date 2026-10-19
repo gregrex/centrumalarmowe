@@ -105,6 +105,13 @@ builder.Services.AddAuthorization(options =>
 
     options.AddPolicy("Authenticated", policy =>
         policy.RequireAuthenticatedUser());
+    options.AddPolicy("AdminOnly", policy =>
+    {
+        if (requireAuth)
+            policy.RequireRole("Admin");
+        else
+            policy.RequireAssertion(_ => true);
+    });
     // Default policy for development: allow everything when auth is disabled
     // This allows .RequireAuthorization() calls on endpoints without breaking tests
     if (!requireAuth)

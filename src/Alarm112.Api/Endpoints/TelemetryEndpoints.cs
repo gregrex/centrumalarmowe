@@ -31,7 +31,7 @@ public static class TelemetryEndpoints
                 [FromServices] ITelemetryService service,
                 CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetDashboardAsync(fromUtc, toUtc, limit ?? 500, cancellationToken)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapGet("/api/admin/liveops/feedback",
@@ -39,7 +39,7 @@ public static class TelemetryEndpoints
                 [FromServices] ILiveOpsFeedbackService service,
                 CancellationToken cancellationToken) =>
                 Results.Ok(await service.ListAsync(buildId, status, limit ?? 100, cancellationToken)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/liveops/feedback",
@@ -56,7 +56,7 @@ public static class TelemetryEndpoints
                 return result.Accepted ? Results.Created($"/api/admin/liveops/feedback/{result.Feedback?.Id}", result)
                     : Results.BadRequest(result);
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPut("/api/admin/liveops/feedback/{id:long}",
@@ -72,7 +72,7 @@ public static class TelemetryEndpoints
                 var result = await service.UpdateAsync(id, request, cancellationToken);
                 return result.Accepted ? Results.Ok(result) : Results.BadRequest(result);
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         return app;

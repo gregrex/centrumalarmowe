@@ -13,8 +13,8 @@ Alarm112 v26 now includes configurable **Role-Based Access Control (RBAC)** via 
 - **4 RBAC Policies Defined**:
   - `DispatcherOnly`: Requires `Claim(Role == "Dispatcher")`
   - `CoordinatorOrAbove`: Requires `Claim(Role in ["OperationsCoordinator", "CrisisOfficer"])`
-  - `AdminOperations`: Requires `Claim(Role == "CallOperator")`
   - `Authenticated`: Basic user authentication check
+  - `AdminOnly`: Requires `Role == "Admin"` when `Security:RequireAuth=true`; used by every `/api/admin/*` endpoint. It remains permissive only when auth is explicitly disabled for local development/tests.
 
 #### 2. **Dev Token Endpoint** (POST /auth/dev-token)
 - Now validates role against 4 valid roles:
@@ -133,7 +133,7 @@ Total: 24, Passed: 24, Failed: 0
 
 ✓ All existing tests pass (24/24)
 ✓ Default configuration is `Security:RequireAuth=false` (no breaking changes)
-✓ Endpoints have NO role requirements by default (opt-in RBAC)
+✓ Game role checks remain opt-in per endpoint; `/api/admin/*` uses `AdminOnly` whenever production authentication is enabled.
 
 ---
 

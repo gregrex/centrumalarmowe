@@ -220,6 +220,20 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Fact]
+    public async Task AdminEndpoints_RejectAuthenticatedGameRole()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+
+        using var sessions = await client.GetAsync("/api/admin/sessions");
+        using var featureFlags = await client.GetAsync("/api/admin/feature-flags");
+
+        Assert.Equal(HttpStatusCode.Forbidden, sessions.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, featureFlags.StatusCode);
+    }
+
+    [Fact]
     public async Task BugfixFreeze_LiveEndpoint_IsAvailableWithoutDevTools()
     {
         using var client = factory.CreateClient();

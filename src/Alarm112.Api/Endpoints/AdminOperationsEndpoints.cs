@@ -30,7 +30,7 @@ public static class AdminOperationsEndpoints
                 var result = await sessionService.ListActiveSessionsAsync(page ?? 1, pageSize ?? 20, state, cancellationToken);
                 return Results.Ok(result);
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/sessions/{sessionId}/end",
@@ -60,7 +60,7 @@ public static class AdminOperationsEndpoints
 
                 return Results.Ok(result);
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/sessions/{sessionId}/disconnect",
@@ -102,7 +102,7 @@ public static class AdminOperationsEndpoints
                     snapshot = after
                 });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("fixed");
 
         return app;

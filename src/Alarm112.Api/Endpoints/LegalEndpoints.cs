@@ -23,7 +23,7 @@ public static class LegalEndpoints
                     missingRequirements = settings.MissingProductionRequirements
                 });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("fixed");
 
         return app;

@@ -11,25 +11,25 @@ public static class AdminContentEndpoints
         app.MapGet("/api/admin/content/scenarios",
             async ([FromServices] IAdminScenarioCatalogService service, CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetAsync(cancellationToken)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapGet("/api/admin/content/operations",
             async ([FromServices] IAdminOperationsCatalogService service, CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetAsync(cancellationToken)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapGet("/api/admin/telemetry/runtime",
             async ([FromServices] IAdminRuntimeTelemetryService service, CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetAsync(cancellationToken)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapGet("/api/admin/content/scenarios/workflow",
             async ([FromServices] IAdminContentWorkflowService service, CancellationToken cancellationToken) =>
                 Results.Ok(await service.GetScenarioWorkflowAsync(cancellationToken)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/content/scenarios/drafts",
@@ -51,7 +51,7 @@ public static class AdminContentEndpoints
                     validation = result.Validation
                 });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/content/scenarios/workflow/{versionId:long}/transition/{targetState}",
@@ -65,7 +65,7 @@ public static class AdminContentEndpoints
                     ? Results.Ok(new { accepted = true, versionId, targetState })
                     : Results.Conflict(new { accepted = false, versionId, targetState, message = "Invalid lifecycle transition or content validation failed." });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/content/scenarios/workflow/{versionId:long}/publish",
@@ -79,7 +79,7 @@ public static class AdminContentEndpoints
                     ? Results.Ok(new { accepted = true, versionId, lifecycleState = "Released" })
                     : Results.Conflict(new { accepted = false, versionId, message = "Only a validated Approved version can be published." });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         app.MapPost("/api/admin/content/scenarios/workflow/{versionId:long}/rollback",
@@ -93,7 +93,7 @@ public static class AdminContentEndpoints
                     ? Results.Ok(new { accepted = true, versionId, lifecycleState = "Released" })
                     : Results.Conflict(new { accepted = false, versionId, message = "Only a validated archived version can be restored." });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
         return app;

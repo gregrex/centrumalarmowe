@@ -29,7 +29,7 @@ public static class AdsAdminEndpoints
                     settings.AdsDisabledAccessPolicy
                 });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("fixed");
 
         return app;

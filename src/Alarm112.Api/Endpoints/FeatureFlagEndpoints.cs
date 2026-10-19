@@ -28,7 +28,7 @@ public static class FeatureFlagEndpoints
         app.MapGet("/api/admin/feature-flags",
             async ([FromServices] IFeatureFlagService svc, CancellationToken ct) =>
                 Results.Ok(await svc.GetAllAsync(ct)))
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("fixed");
 
         // ── Admin: runtime override ───────────────────────────────────────────
@@ -41,7 +41,7 @@ public static class FeatureFlagEndpoints
                 svc.SetOverride(key, body.Value);
                 return Results.Ok(new { key, value = body.Value, source = "runtime-override" });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("fixed");
 
         // ── Admin: usuń override ──────────────────────────────────────────────
@@ -51,7 +51,7 @@ public static class FeatureFlagEndpoints
                 svc.ClearOverride(key);
                 return Results.Ok(new { key, overrideCleared = true });
             })
-            .RequireAuthorization()
+            .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("fixed");
 
         return app;
