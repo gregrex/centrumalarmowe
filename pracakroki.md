@@ -230,6 +230,8 @@ Runbook static check: Git Bash `bash -n` passes for `deploy/ovh/backup.sh`, `rol
 
 Zabezpieczono przyszłe outputy `backup.sh`: `umask 077`, katalog backup root i snapshot `0700`, pliki (w tym `.env`) `0600`. `bash -n` dla zmienionego skryptu PASS. Kod nie został wdrożony; istniejący root/snapshot w produkcji ma nadal `0775`, co potwierdza SSH stat. Nie zmieniono uprawnień ani danych na serwerze.
 
+Backup runbook dodaje `SHA256SUMS` do nowych kopii, weryfikuje pliki po utworzeniu, a rollback sprawdza checksumy i `gzip -t` przed zmianą źródeł/kontenerów. Legacy backup bez checksumy nadal obsługiwany jest z ostrzeżeniem i kontrolą gzip. Git Bash fixture tworzący sztuczny backup z mock Docker zaliczył checksum verification; osobny test wykrył modyfikację dumpu. `bash -n` czterech skryptów PASS. Nie wykonano restore ani rollbacku na stagingu/produkcji.
+
 Recheck 2026-10-19: Docker Desktop Service ma status Running, WSL distro `docker-desktop` jest Running, a `docker desktop start` zgłasza już uruchomiony Docker Desktop. Mimo tego `docker info`, `docker desktop status` i `docker desktop engine ls` nie zwracają wyniku po 15 sekundach; `docker desktop logs -p 2 --since '30 minutes ago'` nie wykazał błędów. Nie restartowano Desktop, bo nie udało się odczytać listy kontenerów i nie można wykluczyć przerwania aktywnych usług. PostgreSQL integration, compose verification i lokalny deployment/restore pozostają niewykonane.
 
 ### TASK-005 / TASK-006 / TASK-009 — lokalne web i Windows release gates (2026-10-19)

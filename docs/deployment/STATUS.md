@@ -45,5 +45,6 @@
   Backup age and absent image provenance leave current-source deployment and restore readiness
   unverified.
 - `deploy/ovh/backup.sh` now creates subsequent backup roots/snapshots with mode `0700` and
-  files with mode `0600` (`umask 077`). This code has not been deployed; the inspected existing
+  files with mode `0600` (`umask 077`), writes `SHA256SUMS`, and verifies it. Rollback verifies
+  the backup before making changes. This code has not been deployed; the inspected existing
   backup directories remain mode `0775` until a separately reviewed permission change.

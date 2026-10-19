@@ -28,5 +28,9 @@ if [[ -f "$CADDY_FRAGMENT" ]]; then
   cp "$CADDY_FRAGMENT" "$OUT_DIR/centrum-alarmowe.caddy"
 fi
 
-chmod 600 "$OUT_DIR"/* "$OUT_DIR/.env"
+CHECKSUM_FILES=(source.tar.gz .env compose-ps.txt database.sql)
+[[ -f "$OUT_DIR/centrum-alarmowe.caddy" ]] && CHECKSUM_FILES+=(centrum-alarmowe.caddy)
+(cd "$OUT_DIR" && sha256sum "${CHECKSUM_FILES[@]}" > SHA256SUMS)
+bash "${APP_DIR}/deploy/ovh/verify-backup.sh" "$OUT_DIR"
+find "$OUT_DIR" -maxdepth 1 -type f -exec chmod 600 {} +
 printf 'Backup zapisany: %s\n' "$OUT_DIR"
