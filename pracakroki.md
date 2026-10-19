@@ -147,6 +147,10 @@ Dowody (2026-10-19): Production startup odrzuca `Security:RequireAuth=false`, `S
 
 Na czystym lokalnym `master` SHA `86149a56ea9f60c7b2603f5a3686d2c3745691b7` generator `tools/create-release-manifest.ps1` wygenerował ignorowany artefakt z tym samym `sourceRevision` i `worktreeClean=true`. `gh run list --workflow ci.yml --limit 5` widzi tylko run na zdalnym `master` SHA `2ba68b071b13aacec7c1a97c76c5b7fc49c5e100`, zakończony `failure` 2026-04-03; bieżący lokalny SHA nie ma hosted evidence i nie jest wypchnięty. Po commicie tego wpisu manifest zostanie ponownie wygenerowany dla nowego czystego SHA. Hosted CI/provenance oraz zatwierdzony release tag/worktree pozostają otwarte.
 
+### TASK-002 / TASK-009 — świeży audyt NuGet (2026-10-19)
+
+Po dodaniu PostgreSQL integration project ponowiono `dotnet list ... package --vulnerable --include-transitive` dla `Alarm112.sln`, `client-stride/Alarm112.Stride.sln` i `Alarm112.Api.IntegrationTests`; wszystkie źródła NuGet zwróciły zero podatnych pakietów. To potwierdza lokalny graf bieżącego kodu, nie zastępuje hostowanego CI ani signed provenance.
+
 ### TASK-004 — Ujednolicić API, migracje i niezawodność sesji
 Status: IN_PROGRESS — dodano wspólny rejestr Redis, lease heartbeat i reaper wywołujący bot takeover po utracie lease; osobny projekt i job CI dla PostgreSQL integration są dodane, hosted run nie został jeszcze wykonany.
 Implementacja: sprawdzić zgodność DTO/SignalR między API, Web i Stride; transakcje/integralność migracji, durable session state i Redis fallback.  
