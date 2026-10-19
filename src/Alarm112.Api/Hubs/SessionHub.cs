@@ -22,11 +22,13 @@ public sealed class SessionHub : Hub
 
     private readonly ISessionService _sessionService;
     private readonly IConnectionRegistry _registry;
+    private readonly ISessionMembershipStore _memberships;
 
-    public SessionHub(ISessionService sessionService, IConnectionRegistry registry)
+    public SessionHub(ISessionService sessionService, IConnectionRegistry registry, ISessionMembershipStore memberships)
     {
         _sessionService = sessionService;
         _registry = registry;
+        _memberships = memberships;
     }
 
     public async Task JoinSession(string sessionId)
@@ -94,6 +96,12 @@ public sealed class SessionHub : Hub
         if (await _sessionService.GetSnapshotAsync(sessionId, Context.ConnectionAborted) is null)
         {
             await SendErrorAsync("session_not_found", "The requested session does not exist.");
+            return false;
+        }
+        if (Context.User?.Identity?.IsAuthenticated == true &&
+            !_memberships.IsActiveMember(sessionId, occupantId!, role))
+        {
+            await SendErrorAsync("session_membership_required", "Accept an invitation before claiming this role.");
             return false;
         }
 
@@ -184,6 +192,13 @@ public sealed class SessionHub : Hub
         {
             await Clients.Caller.SendAsync("session.action.rejected",
                 new { action.CorrelationId, resultCode = "role_not_claimed", message = "Claim this session role before sending actions." });
+            return;
+        }
+        if (Context.User?.Identity?.IsAuthenticated == true &&
+            !_memberships.IsActiveMember(action.SessionId, Context.UserIdentifier ?? string.Empty, action.Role))
+        {
+            await Clients.Caller.SendAsync("session.action.rejected",
+                new { action.CorrelationId, resultCode = "membership_revoked", message = "Session membership is no longer active." });
             return;
         }
 

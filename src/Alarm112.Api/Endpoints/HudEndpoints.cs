@@ -113,9 +113,12 @@ public static class HudEndpoints
 
         // ── V26: Showcase session start ───────────────────────────────────────
         app.MapPost("/api/v26/showcase/start",
-            async ([FromServices] ISessionService sessionSvc, CancellationToken ct) =>
+            async (HttpContext context, [FromServices] ISessionService sessionSvc,
+                   [FromServices] ISessionMembershipStore memberships, CancellationToken ct) =>
             {
                 var snapshot = await sessionSvc.CreateShowcaseSessionAsync(ct);
+                var subject = context.User.FindFirst("sub")?.Value ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (subject is not null) memberships.RegisterOwner(snapshot.SessionId, subject, "CallOperator");
                 return Results.Ok(new
                 {
                     sessionId    = snapshot.SessionId,

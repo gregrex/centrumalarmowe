@@ -17,6 +17,7 @@ Dać bardzo prosty, stabilny i łatwy do zbudowania model wejścia do sesji mobi
 - domyślnie 1 gracz + boty,
 - idealne do testów i vertical slice.
 - `POST /api/quickplay/start` zapisuje snapshot w aktywnym `ISessionStore` przed zwróceniem sesji, więc kolejne odczyty, claim SignalR i akcje korzystają z tej samej sesji (PostgreSQL w produkcji).
+- Uwierzytelniony twórca QuickPlay/showcase/demo zostaje właścicielem w `ISessionMembershipStore`. Właściciel może tworzyć jednorazowe zaproszenia dla wolnej roli, sprawdzić aktywny roster i odwołać zaproszenie lub członka. Kod zaproszenia wygasa po 24 h; serwer przechowuje wyłącznie SHA-256, a claim członka musi odpowiadać roli JWT. W PostgreSQL schemat dostarcza `db/schema/026_session_memberships_invites.sql`; uruchomienie integracji na hosted PostgreSQL jest nadal wymagane.
 
 ### Private Lobby
 - kod pokoju,

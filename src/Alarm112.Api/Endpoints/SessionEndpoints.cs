@@ -4,6 +4,8 @@ using Alarm112.Contracts;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Alarm112.Api.Endpoints;
 
@@ -16,6 +18,51 @@ public static class SessionEndpoints
 
     public static WebApplication MapSessionEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/sessions/{sessionId}/members", (HttpContext context, string sessionId, ISessionMembershipStore memberships) =>
+        {
+            var subject = GetStableSubject(context);
+            if (subject is null || memberships.GetMember(sessionId, subject) is not { IsOwner: true }) return Results.Forbid();
+            return Results.Ok(memberships.GetActiveMembers(sessionId));
+        });
+
+        app.MapPost("/api/sessions/{sessionId}/invites", (HttpContext context, string sessionId, CreateSessionInviteRequest request, ISessionMembershipStore memberships) =>
+        {
+            var subject = GetStableSubject(context);
+            if (subject is null || memberships.GetMember(sessionId, subject) is not { IsOwner: true }) return Results.Forbid();
+            if (!ValidMembershipRole(request.Role)) return Results.ValidationProblem(new Dictionary<string, string[]> { ["role"] = ["Role is invalid."] });
+            var code = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code))).ToLowerInvariant();
+            var invite = memberships.CreateInvite(sessionId, subject, request.Role, hash, DateTimeOffset.UtcNow.AddHours(24));
+            return invite is null ? Results.Conflict(new { error = "role_unavailable" }) : Results.Ok(new { invite.InviteId, code, invite.Role, invite.ExpiresAt });
+        }).RequireRateLimiting("fixed");
+
+        app.MapPost("/api/sessions/{sessionId}/invites/accept", (HttpContext context, string sessionId, AcceptSessionInviteRequest request, ISessionMembershipStore memberships) =>
+        {
+            var subject = GetStableSubject(context);
+            var requestedRole = context.User.FindFirst("role")?.Value ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
+            if (subject is null || requestedRole is null || !ValidMembershipRole(requestedRole)) return Results.Forbid();
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Code))).ToLowerInvariant();
+            var member = memberships.AcceptInvite(sessionId, hash, subject, requestedRole, DateTimeOffset.UtcNow);
+            return member is null ? Results.Conflict(new { error = "invite_invalid_or_role_mismatch" }) : Results.Ok(member);
+        }).RequireRateLimiting("fixed");
+
+        app.MapDelete("/api/sessions/{sessionId}/invites/{inviteId:guid}", (HttpContext context, string sessionId, Guid inviteId, ISessionMembershipStore memberships) =>
+        {
+            var subject = GetStableSubject(context);
+            return subject is not null && memberships.RevokeInvite(sessionId, inviteId, subject, DateTimeOffset.UtcNow) ? Results.NoContent() : Results.Forbid();
+        });
+
+        app.MapDelete("/api/sessions/{sessionId}/members/{subjectId}", async (HttpContext context, string sessionId, string subjectId,
+            ISessionMembershipStore memberships, ISessionService sessionService, CancellationToken cancellationToken) =>
+        {
+            var subject = GetStableSubject(context);
+            if (subject is null) return Results.Forbid();
+            var member = memberships.GetMember(sessionId, subjectId);
+            if (member is null || !memberships.RevokeMember(sessionId, subjectId, subject, DateTimeOffset.UtcNow)) return Results.Forbid();
+            await sessionService.HandlePlayerDisconnectAsync(sessionId, member.Role, cancellationToken);
+            return Results.NoContent();
+        });
+
         app.MapGet("/api/sessions",
             async ([FromServices] ISessionService sessionService, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default) =>
             {
@@ -32,9 +79,14 @@ public static class SessionEndpoints
             }).RequireAuthorization("AdminOnly");
 
         app.MapPost("/api/sessions/demo",
-            async ([FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            async (HttpContext context, [FromServices] ISessionService sessionService,
+                   [FromServices] ISessionMembershipStore memberships, CancellationToken cancellationToken) =>
             {
                 var snapshot = await sessionService.CreateDemoSessionAsync(cancellationToken);
+                var subject = GetStableSubject(context);
+                var ownerRole = context.User.FindFirst("role")?.Value ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
+                if (subject is not null && ownerRole is not null && ValidMembershipRole(ownerRole))
+                    memberships.RegisterOwner(snapshot.SessionId, subject, ownerRole);
                 return Results.Ok(snapshot);
             }).RequireRateLimiting("fixed");
 
@@ -49,7 +101,7 @@ public static class SessionEndpoints
                         title: "Session not found.",
                         detail: $"Session '{sessionId}' was not found.",
                         statusCode: StatusCodes.Status404NotFound);
-                if (SessionReadAuthorizationFailure(context, snapshot) is { } accessFailure)
+                if (SessionReadAuthorizationFailure(context, snapshot, context.RequestServices.GetRequiredService<ISessionMembershipStore>()) is { } accessFailure)
                     return accessFailure;
                 return Results.Ok(snapshot);
             });
@@ -327,14 +379,13 @@ public static class SessionEndpoints
             ["sessionId"] = ["SessionId contains invalid characters."]
         });
 
-    internal static IResult? SessionReadAuthorizationFailure(HttpContext context, SessionSnapshotDto snapshot)
+    internal static IResult? SessionReadAuthorizationFailure(HttpContext context, SessionSnapshotDto snapshot, ISessionMembershipStore memberships)
     {
         if (context.User.Identity?.IsAuthenticated != true || context.User.IsInRole("Admin"))
             return null;
 
         var subject = GetStableSubject(context);
-        return subject is not null && snapshot.Roles.Any(role =>
-            role.HasHuman && string.Equals(role.OccupantId, subject, StringComparison.Ordinal))
+        return subject is not null && memberships.GetMember(snapshot.SessionId, subject) is not null
             ? null
             : Results.Forbid();
     }
@@ -351,7 +402,7 @@ public static class SessionEndpoints
         var snapshot = await sessionService.GetSnapshotAsync(sessionId, cancellationToken);
         return snapshot is null
             ? Results.NotFound()
-            : SessionReadAuthorizationFailure(context, snapshot);
+            : SessionReadAuthorizationFailure(context, snapshot, context.RequestServices.GetRequiredService<ISessionMembershipStore>());
     }
 
     private static async Task<IResult?> RoleAuthorizationFailureAsync(
@@ -374,14 +425,19 @@ public static class SessionEndpoints
         if (snapshot is null)
             return Results.NotFound();
 
-        var ownsRole = snapshot.Roles.Any(role =>
-            string.Equals(role.Role, requestedRole, StringComparison.OrdinalIgnoreCase) &&
-            role.HasHuman &&
-            string.Equals(role.OccupantId, subject, StringComparison.Ordinal));
+        var ownsRole = context.RequestServices.GetRequiredService<ISessionMembershipStore>()
+            .IsActiveMember(sessionId, subject, requestedRole);
         return ownsRole ? null : Results.Forbid();
     }
 
     private static string? GetStableSubject(HttpContext context) =>
         context.User.FindFirst("sub")?.Value ??
         context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+    private static bool ValidMembershipRole(string role) =>
+        new[] { "CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer" }
+            .Contains(role, StringComparer.OrdinalIgnoreCase);
+
+    public sealed record CreateSessionInviteRequest(string Role);
+    public sealed record AcceptSessionInviteRequest(string Code);
 }

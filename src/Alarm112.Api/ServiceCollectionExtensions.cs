@@ -29,6 +29,7 @@ internal static class ServiceCollectionExtensions
         {
             services.AddSingleton<ISessionStore>(sp =>
                 new PostgresSessionStore(pgConnStr!, sp.GetRequiredService<ILogger<PostgresSessionStore>>()));
+            services.AddSingleton<ISessionMembershipStore>(_ => new PostgresSessionMembershipStore(pgConnStr!));
             services.AddSingleton<IAdminContentWorkflowStore>(sp =>
                 new PostgresAdminContentWorkflowStore(pgConnStr!));
             services.AddSingleton<ITelemetryStore>(_ => new PostgresTelemetryStore(pgConnStr!));
@@ -37,6 +38,7 @@ internal static class ServiceCollectionExtensions
         else
         {
             services.AddSingleton<ISessionStore, InMemorySessionStore>();
+            services.AddSingleton<ISessionMembershipStore, InMemorySessionMembershipStore>();
             services.AddSingleton<IAdminContentWorkflowStore, InMemoryAdminContentWorkflowStore>();
             services.AddSingleton<ITelemetryStore, InMemoryTelemetryStore>();
             services.AddSingleton<ILiveOpsFeedbackStore, InMemoryLiveOpsFeedbackStore>();

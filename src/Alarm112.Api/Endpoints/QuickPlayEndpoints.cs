@@ -1,6 +1,7 @@
 using Alarm112.Application.Interfaces;
 using Alarm112.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Alarm112.Api.Endpoints;
 
@@ -13,7 +14,8 @@ public static class QuickPlayEndpoints
                 Results.Ok(await svc.GetBootstrapAsync(ct)));
 
         app.MapPost("/api/quickplay/start",
-            async (QuickPlayStartRequestDto request, [FromServices] IQuickPlayService svc, CancellationToken ct) =>
+            async (HttpContext context, QuickPlayStartRequestDto request, [FromServices] IQuickPlayService svc,
+                   [FromServices] ISessionMembershipStore memberships, CancellationToken ct) =>
             {
                 var validationResults = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
                 var ctx = new System.ComponentModel.DataAnnotations.ValidationContext(request);
@@ -24,7 +26,10 @@ public static class QuickPlayEndpoints
                         .ToDictionary(g => g.Key, g => g.Select(v => v.ErrorMessage ?? "Invalid value.").ToArray());
                     return Results.ValidationProblem(errors);
                 }
-                return Results.Ok(await svc.StartAsync(request, ct));
+                var snapshot = await svc.StartAsync(request, ct);
+                var subject = context.User.FindFirst("sub")?.Value ?? context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!string.IsNullOrWhiteSpace(subject)) memberships.RegisterOwner(snapshot.SessionId, subject, request.PreferredRole);
+                return Results.Ok(snapshot);
             }).RequireRateLimiting("fixed");
 
         app.MapPost("/api/lobbies/demo",

@@ -1,0 +1,72 @@
+using System.Security.Cryptography;
+using System.Text;
+using Alarm112.Infrastructure.Persistence;
+using Npgsql;
+
+namespace Alarm112.Api.IntegrationTests;
+
+public sealed class PostgresSessionMembershipStoreIntegrationTests
+{
+    [Fact]
+    public async Task InviteAcceptanceIsSingleUseAndMembershipRevocationIsDurable()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ALARM112_TEST_POSTGRES");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString),
+            "ALARM112_TEST_POSTGRES must point at an isolated PostgreSQL integration database.");
+
+        var sessionId = $"it-{Guid.NewGuid():N}";
+        var now = DateTimeOffset.UtcNow;
+        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("N"))));
+        await EnsureSchemaAsync(connectionString!);
+        using var store = new PostgresSessionMembershipStore(connectionString!);
+
+        try
+        {
+            Assert.True(store.RegisterOwner(sessionId, "owner", "CallOperator"));
+            var invite = store.CreateInvite(sessionId, "owner", "Dispatcher", tokenHash, now.AddHours(24));
+            Assert.NotNull(invite);
+            Assert.Null(store.CreateInvite(sessionId, "owner", "dispatcher", tokenHash + "x", now.AddHours(24)));
+
+            var results = await Task.WhenAll(
+                Task.Run(() => store.AcceptInvite(sessionId, tokenHash, "member-a", "Dispatcher", DateTimeOffset.UtcNow)),
+                Task.Run(() => store.AcceptInvite(sessionId, tokenHash, "member-b", "Dispatcher", DateTimeOffset.UtcNow)));
+
+            Assert.Single(results, result => result is not null);
+            var accepted = results.Single(result => result is not null)!;
+            Assert.True(store.IsActiveMember(sessionId, accepted.SubjectId, "Dispatcher"));
+            Assert.True(store.RevokeMember(sessionId, accepted.SubjectId, "owner", DateTimeOffset.UtcNow));
+            Assert.Null(store.GetMember(sessionId, accepted.SubjectId));
+            Assert.False(store.IsActiveMember(sessionId, accepted.SubjectId, "Dispatcher"));
+        }
+        finally
+        {
+            await using var dataSource = NpgsqlDataSource.Create(connectionString!);
+            await using var command = dataSource.CreateCommand(
+                "DELETE FROM session_invites WHERE session_id = @session; " +
+                "DELETE FROM session_memberships WHERE session_id = @session");
+            command.Parameters.AddWithValue("session", sessionId);
+            await command.ExecuteNonQueryAsync();
+        }
+    }
+
+    private static async Task EnsureSchemaAsync(string connectionString)
+    {
+        var root = FindSolutionRoot();
+        var migration = await File.ReadAllTextAsync(Path.Combine(root, "db", "schema", "026_session_memberships_invites.sql"));
+        await using var dataSource = NpgsqlDataSource.Create(connectionString);
+        await using var command = dataSource.CreateCommand(migration);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static string FindSolutionRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Alarm112.sln")))
+                return directory.FullName;
+            directory = directory.Parent;
+        }
+        throw new DirectoryNotFoundException("Could not locate Alarm112.sln.");
+    }
+}
