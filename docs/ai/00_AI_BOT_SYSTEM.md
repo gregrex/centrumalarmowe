@@ -32,3 +32,6 @@ Zastąpić brakującego gracza lub wspomagać solo tak, aby sesja pozostawała g
 - ograniczona agresywność optymalizacji,
 - wyjaśnialność,
 - brak spamowania.
+
+## Przypisanie profilu do sesji
+`BotDirector` wybiera profil przez stabilny FNV-1a liczony po UTF-8 session ID, a nie przez procesowy `string.GetHashCode()`. Przy tej samej, uporządkowanej konfiguracji profili każda instancja API przypisuje tę samą strategię do sesji.
