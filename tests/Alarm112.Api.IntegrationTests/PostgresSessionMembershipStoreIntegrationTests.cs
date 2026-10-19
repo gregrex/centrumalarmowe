@@ -29,6 +29,7 @@ public sealed class PostgresSessionMembershipStoreIntegrationTests
             Assert.Single(inviteResults, result => result is not null);
             var invite = inviteResults.Single(result => result is not null);
             Assert.NotNull(invite);
+            Assert.Null(store.AcceptInvite(sessionId, tokenHash, "role-mismatch", "CrisisOfficer", now));
 
             var results = await Task.WhenAll(
                 Task.Run(() => store.AcceptInvite(sessionId, tokenHash, "member-a", "Dispatcher", DateTimeOffset.UtcNow)),
@@ -44,11 +45,16 @@ public sealed class PostgresSessionMembershipStoreIntegrationTests
         finally
         {
             await using var dataSource = NpgsqlDataSource.Create(connectionString!);
-            await using var command = dataSource.CreateCommand(
-                "DELETE FROM session_invites WHERE session_id = @session; " +
-                "DELETE FROM session_memberships WHERE session_id = @session");
-            command.Parameters.AddWithValue("session", sessionId);
-            await command.ExecuteNonQueryAsync();
+            await using (var invites = dataSource.CreateCommand("DELETE FROM session_invites WHERE session_id = @session"))
+            {
+                invites.Parameters.AddWithValue("session", sessionId);
+                await invites.ExecuteNonQueryAsync();
+            }
+            await using (var members = dataSource.CreateCommand("DELETE FROM session_memberships WHERE session_id = @session"))
+            {
+                members.Parameters.AddWithValue("session", sessionId);
+                await members.ExecuteNonQueryAsync();
+            }
         }
     }
 
