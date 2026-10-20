@@ -294,7 +294,10 @@ jobs:
         apk="client-stride/Alarm112.Android/bin/Release/net10.0-android36.1/pl.centrumalarmowe.alarm112.apk"
         test -f "$apk"
         mkdir -p artifacts/ci/android
-        cp "$apk" artifacts/ci/android/Alarm112-unsigned-validation.apk
+        zipalign="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name 'zipalign*' | sort -V | tail -n 1)"
+        test -x "$zipalign"
+        "$zipalign" -P 16 -f 4 "$apk" artifacts/ci/android/Alarm112-unsigned-validation.apk
+        "$zipalign" -c -P 16 4 artifacts/ci/android/Alarm112-unsigned-validation.apk
         cd artifacts/ci/android
         find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
