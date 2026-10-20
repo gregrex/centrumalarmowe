@@ -38,9 +38,23 @@ public sealed class PostgresSessionMembershipStoreIntegrationTests
             Assert.Single(results, result => result is not null);
             var accepted = results.Single(result => result is not null)!;
             Assert.True(store.IsActiveMember(sessionId, accepted.SubjectId, "Dispatcher"));
+            var retry = store.AcceptInvite(sessionId, tokenHash, accepted.SubjectId, "Dispatcher", DateTimeOffset.UtcNow);
+            Assert.Equal(accepted, retry);
             Assert.True(store.RevokeMember(sessionId, accepted.SubjectId, "owner", DateTimeOffset.UtcNow));
             Assert.Null(store.GetMember(sessionId, accepted.SubjectId));
             Assert.False(store.IsActiveMember(sessionId, accepted.SubjectId, "Dispatcher"));
+
+            var revokedTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("N"))));
+            var revokedInvite = store.CreateInvite(sessionId, "owner", "Dispatcher", revokedTokenHash, DateTimeOffset.UtcNow.AddHours(1));
+            Assert.NotNull(revokedInvite);
+            Assert.True(store.RevokeInvite(sessionId, revokedInvite!.InviteId, "owner", DateTimeOffset.UtcNow));
+            Assert.Null(store.AcceptInvite(sessionId, revokedTokenHash, "member-c", "Dispatcher", DateTimeOffset.UtcNow));
+
+            var expiredTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("N"))));
+            var creationTime = DateTimeOffset.UtcNow;
+            var expiredInvite = store.CreateInvite(sessionId, "owner", "OperationsCoordinator", expiredTokenHash, creationTime.AddMinutes(1));
+            Assert.NotNull(expiredInvite);
+            Assert.Null(store.AcceptInvite(sessionId, expiredTokenHash, "member-d", "OperationsCoordinator", creationTime.AddMinutes(2)));
         }
         finally
         {
