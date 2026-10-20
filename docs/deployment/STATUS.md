@@ -48,3 +48,9 @@
   files with mode `0600` (`umask 077`), writes `SHA256SUMS`, and verifies it. Rollback verifies
   the backup before making changes. This code has not been deployed; the inspected existing
   backup directories remain mode `0775` until a separately reviewed permission change.
+
+## Read-only runtime recheck — 2026-10-20
+
+The API `/health` and `/health/ready` endpoints returned HTTP 200 (`status=ready`, API version `v26`); Web `/health` also returned 200. The public `/game/` and `dotnet.js` returned 200, but a headless Chromium run at a 390×844 mobile viewport remained on `ŁADOWANIE STANOWISKA…`. The deployed client requested `/game/_framework/icudt_no_CJK.lfu7j35m59.dat` and received 404, and the deployed CSP blocked the external Google Fonts stylesheet. No gameplay session or mutating request was initiated.
+
+The current local Release bundle from source SHA `6d3750a316f5186c6e5f4ae9fd77cc6410504cad` contains that fingerprinted ICU asset; local AdminWeb served it with HTTP 200 and its `/game/` CSP includes the required style/font sources. Local Chromium rendered the game heading at 390×844 with no browser errors. This contrast indicates the remote deployment is not the current coherent source bundle. The host does not expose an exact source SHA. A reviewed deployment of the matching AdminWeb + Web bundle and a post-deploy browser smoke are still required; no production mutation was made during this recheck.
