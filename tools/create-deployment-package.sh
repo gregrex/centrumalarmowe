@@ -40,7 +40,7 @@ PY
 )
 
 (( ${#EXCLUDED_PATHS[@]} > 0 )) || { echo "No legacy exclusions are configured" >&2; exit 1; }
-PATHSPECS=(.)
+PATHSPECS=()
 for path in "${EXCLUDED_PATHS[@]}"; do
   [[ -n "$path" ]] || { echo "Empty legacy exclusion" >&2; exit 1; }
   PATHSPECS+=(":(exclude)$path")
@@ -57,8 +57,9 @@ git -C "$ROOT" archive --format=tar.gz --output="$ARCHIVE" HEAD -- "${PATHSPECS[
 tar -tzf "$ARCHIVE" > "$OUTPUT_DIR/archive-entries.txt"
 
 while IFS= read -r entry; do
+  entry="${entry%$'\r'}"
   case "$entry" in
-    .env|*/.env|.env/*|*/.env/*|*.pfx|*.keystore|*/id_rsa|*/id_ed25519|id_rsa|id_ed25519)
+    .env|*/.env|.env/*|*/.env/*|*.pfx|*.p12|*.pem|*.key|*.keystore|*.jks|*/id_rsa|*/id_ed25519|id_rsa|id_ed25519)
       echo "Secret-like path in source package: $entry" >&2
       exit 1
       ;;
