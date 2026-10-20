@@ -9,6 +9,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Alarm112.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
 
 namespace Alarm112.Api.Tests;
 
@@ -19,6 +21,27 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     : IClassFixture<Alarm112ApiFactoryWithAuth>
 {
     private readonly HttpClient _client = factory.CreateClient();
+
+    [Fact]
+    public void EveryAdminApiEndpoint_RequiresAdminOnlyPolicy()
+    {
+        var adminEndpoints = factory.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase) == true)
+            .ToArray();
+
+        Assert.NotEmpty(adminEndpoints);
+        var unprotected = adminEndpoints
+            .Where(endpoint => endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+                    .All(metadata => !string.Equals(metadata.Policy, "AdminOnly", StringComparison.Ordinal)) ||
+                endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            .Select(endpoint => endpoint.RoutePattern.RawText)
+            .ToArray();
+
+        Assert.True(unprotected.Length == 0,
+            $"Admin API endpoints must require AdminOnly: {string.Join(", ", unprotected)}");
+    }
 
     private static string GenerateToken(string role = "Dispatcher", bool expired = false, string? subject = "test-user")
     {
