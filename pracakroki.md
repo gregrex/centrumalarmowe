@@ -147,6 +147,8 @@ TASK-003 AdminWeb roster E2E (2026-10-20): added a Playwright test that creates 
 
 TASK-009 Admin E2E lane (2026-10-20): `e2e-admin` now starts both API and AdminWeb with a shared CI-only JWT key, Development/in-memory settings, explicit `Admin` API role and matching `localhost` URLs. Startup polling fails the job if either health endpoint remains unavailable. The full local Admin Playwright project passed 44/44 against the same two services and localhost origins, including mobile session start and the new invite-roster flow. GitHub-hosted exact-SHA execution is still pending.
 
+TASK-009 API E2E (2026-10-20): full local Chromium API project passed 82/82 against a fresh Development API process with in-memory session stores and the CI-equivalent test JWT key. Coverage includes health, session lifecycle, content, lobby, validation, security headers and audit-transparent responses. This remains local evidence; hosted exact-SHA workflow and PostgreSQL service results are pending.
+
 TASK-012 backup verifier hardening (2026-10-20): `verify-backup.sh` now requires checksum entries for all four mandatory backup artifacts, and for a Caddy fragment if present. It rejects malformed/unknown/duplicate filenames and paths outside the backup directory before strict checksum verification; required backup files must be regular non-symlink files. Added `tools/test-backup-verifier.sh`. Git Bash fixture PASS for a complete manifest, modified DB dump rejection, missing manifest entry rejection, duplicate/traversal rejection and legacy gzip-only compatibility. Production restore/rollback drill remains unrun.
 
 ### TASK-003 / TASK-004 — serializacja równoległego tworzenia invite (2026-10-19)
