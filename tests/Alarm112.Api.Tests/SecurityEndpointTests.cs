@@ -515,6 +515,13 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
         var code = invitePayload.RootElement.GetProperty("code").GetString()!;
         Assert.True(invitePayload.RootElement.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddHours(23));
 
+        using var anonymousClient = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.GetAsync($"/api/sessions/{snapshot.SessionId}/members")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites", new { role = "CrisisOfficer" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.PostAsJsonAsync($"/api/sessions/{snapshot.SessionId}/invites/accept", new { code, role = "CrisisOfficer" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.DeleteAsync($"/api/sessions/{snapshot.SessionId}/invites/{inviteId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymousClient.DeleteAsync($"/api/sessions/{snapshot.SessionId}/members/invite-member")).StatusCode);
+
         using var otherClient = factory.CreateClient();
         otherClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher", subject: "invite-member"));
         Assert.Equal(HttpStatusCode.Forbidden, (await otherClient.GetAsync($"/api/sessions/{snapshot.SessionId}/members")).StatusCode);

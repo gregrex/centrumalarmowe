@@ -248,6 +248,10 @@ Na clean source SHA `9824a9317d80140471571d615a4ab234d730ea88`: `tools/client-co
 
 Auth middleware dopasowuje publiczne wyjątki `/health`, `/swagger`, `/auth` i `/api/rewarded-ads` do całego segmentu ścieżki; nazwy z dłuższym prefiksem nie dziedziczą wyjątku. Testy dla `/api/rewarded-administration` i `/api/rewarded-adshack` potwierdzają 401 bez tokena. Pełny `dotnet test Alarm112.sln -c Release --no-restore`: 303/303 PASS. To wzmacnia ochronę nowych tras, ale nie zastępuje durable session membership/invite store ani audytu deployed environment; TASK-003 pozostaje IN_PROGRESS.
 
+### TASK-003 — auth na roster i trasach zaproszeń (2026-10-20)
+
+Rozszerzono API regression: bez tokena `GET members`, `POST invites`, `POST invites/accept`, `DELETE invites/{id}` i `DELETE members/{subject}` zwracają 401. Owner/member flows nadal przechodzą, w tym signalR claim i blokada akcji po revoke. Pełne `dotnet test Alarm112.sln -c Release --no-restore`: 318/318 PASS.
+
 ### TASK-003 — bezpieczny domyślny demo access w OVH production compose (2026-10-19)
 
 `deploy/ovh/compose.production.yml` i `.env.production.example` miały `ALLOW_ANONYMOUS_DEMO_SESSIONS=true`, podczas gdy API odrzuca tę wartość przy starcie w Production. Oba domyślne ustawienia zmieniono na `false` i dodano notę operacyjną. `docker compose --env-file deploy/ovh/.env.production.example -f deploy/ovh/compose.production.yml config --format json` potwierdził `Security__AllowAnonymousDemoSessions=false`; testy `ProductionStartup_RejectsUnsafeAuthenticationSettings`: 3/3 PASS. Nadal wymagane jest ownership/member store; TASK-003 pozostaje IN_PROGRESS.
