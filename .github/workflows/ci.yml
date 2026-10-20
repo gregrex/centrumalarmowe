@@ -33,6 +33,10 @@ jobs:
 
   build-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
 
     steps:
     - name: Checkout
@@ -108,6 +112,19 @@ jobs:
         dotnet tool run dotnet-CycloneDX -- Alarm112.sln -o artifacts/ci/backend-sbom -fn alarm112-backend.cdx.json -F Json
         cd artifacts/ci/backend-sbom
         sha256sum alarm112-backend.cdx.json > SHA256SUMS.txt
+
+    - name: Attest deployment source package provenance
+      if: github.event_name != 'pull_request'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: artifacts/ci/deploy/*.tar.gz
+
+    - name: Attest deployment source package SBOM
+      if: github.event_name != 'pull_request'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: artifacts/ci/deploy/*.tar.gz
+        sbom-path: artifacts/ci/backend-sbom/alarm112-backend.cdx.json
 
     - name: Upload backend SBOM
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
