@@ -87,6 +87,13 @@ jobs:
         pwsh tools/client-contract-check.ps1
       shell: pwsh
 
+    - name: Validate backup and rollback runbooks
+      run: |
+        for script in deploy/ovh/backup.sh deploy/ovh/deploy-first.sh deploy/ovh/deploy-update.sh deploy/ovh/rollback.sh deploy/ovh/server-preflight.sh deploy/ovh/verify-backup.sh tools/test-backup-verifier.sh; do
+          bash -n "$script"
+        done
+        bash tools/test-backup-verifier.sh
+
     - name: Create and verify deployment source package
       run: |
         bash tools/test-deployment-package.sh
