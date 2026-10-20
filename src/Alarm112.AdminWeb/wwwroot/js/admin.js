@@ -818,7 +818,8 @@ window.loadAdminSessions = function() {
         rosterButton.type = 'button';
         rosterButton.textContent = 'Roster';
         rosterButton.setAttribute('aria-expanded', 'false');
-        rosterButton.setAttribute('aria-label', 'Pokaż roster sesji ' + String(session.sessionCode || session.sessionId || ''));
+        rosterButton.setAttribute('aria-label', 'Pokaż roster sesji ' + String(session.sessionCode || 'n/a') +
+          ' (' + String(session.sessionId || 'n/a') + ')');
         var roster = document.createElement('div');
         roster.setAttribute('role', 'list');
         roster.hidden = true;

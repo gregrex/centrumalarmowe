@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createHmac } from 'node:crypto';
 
 /**
  * E2E tests — AdminWeb panel
@@ -10,9 +11,24 @@ import { test, expect } from '@playwright/test';
 const ADMIN_USER = process.env.ADMIN_USERNAME ?? 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASSWORD ?? 'AdminDemoPass_12345';
 const API_BASE = process.env.API_BASE ?? 'http://localhost:5080';
+const JWT_SIGNING_KEY = process.env.JWT_SIGNING_KEY ?? 'test-key-exactly-32-chars-minimum!!';
 
 function basicAuth(user: string, pass: string): string {
   return 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
+}
+
+function apiToken(subject: string, role: string): string {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const payload = encode({
+    sub: subject,
+    role,
+    iss: 'Alarm112.Api',
+    aud: 'Alarm112.Client',
+    exp: Math.floor(Date.now() / 1000) + 300,
+  });
+  const signature = createHmac('sha256', JWT_SIGNING_KEY).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${signature}`;
 }
 
 test.describe('AdminWeb health', () => {
@@ -190,6 +206,48 @@ test.describe('AdminWeb dashboard', () => {
       });
       expect(ended.status()).toBe(200);
       expect((await ended.json()).toState).toBe('Summary');
+    });
+
+    test('Dashboard expands the active roster for an invited session member', async ({ page, request }) => {
+      const created = await request.post(`${API_BASE}/api/sessions/demo`, {
+        headers: { Authorization: `Bearer ${apiToken('e2e-roster-owner', 'Dispatcher')}` },
+      });
+      expect(created.status()).toBe(200);
+      const session = await created.json();
+      const sessionId = session.sessionId as string;
+      const sessionCode = session.sessionCode as string;
+      expect(sessionId).toBeTruthy();
+      expect(sessionCode).toBeTruthy();
+      const ownerAuth = { Authorization: `Bearer ${apiToken('e2e-roster-owner', 'Dispatcher')}` };
+
+      try {
+        const inviteResponse = await request.post(`${API_BASE}/api/sessions/${sessionId}/invites`, {
+          headers: ownerAuth,
+          data: { role: 'CallOperator' },
+        });
+        expect(inviteResponse.status()).toBe(200);
+        const invite = await inviteResponse.json();
+        const accepted = await request.post(`${API_BASE}/api/sessions/${sessionId}/invites/accept`, {
+          headers: { Authorization: `Bearer ${apiToken('e2e-roster-member', 'CallOperator')}` },
+          data: { code: invite.code, role: 'CallOperator' },
+        });
+        expect(accepted.status()).toBe(200);
+
+        await page.goto('/admin?lang=pl', {
+          httpCredentials: { username: ADMIN_USER, password: ADMIN_PASS },
+        });
+        await page.getByRole('button', { name: 'Odśwież sesje' }).click();
+        const rosterButton = page.getByRole('button', { name: `Pokaż roster sesji ${sessionCode} (${sessionId})` });
+        await expect(rosterButton).toBeVisible({ timeout: 10000 });
+        await rosterButton.click();
+        const rosterRow = rosterButton.locator('xpath=..');
+        await expect(rosterRow.getByRole('list').getByRole('listitem')
+          .filter({ hasText: 'e2e-roster-member · CallOperator' })).toBeVisible();
+      } finally {
+        await request.post(`${API_BASE}/api/admin/sessions/${sessionId}/end`, {
+          headers: { Authorization: `Bearer ${apiToken('e2e-admin', 'Admin')}` },
+        });
+      }
     });
 
     test('Dashboard exposes telemetry and LiveOps card', async ({ page }) => {
