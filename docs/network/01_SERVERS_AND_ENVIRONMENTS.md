@@ -29,6 +29,12 @@
 - `GetOrAdd` serializuje tworzenie tego samego session ID blokadą advisory w PostgreSQL.
 - `BotTickHostedService`, `SessionCleanupHostedService` i `SessionPresenceReaper` logują chwilowe problemy store/Redis i ponawiają w kolejnym cyklu; operacje klienta nie używają cache fallback dla produkcyjnego PostgreSQL.
 
+## Retencja telemetryki
+- Trwały ingest jest wyłączony, gdy `Telemetry:RetentionDays=0`; produkcyjny Compose czyta tę wartość z `TELEMETRY_RETENTION_DAYS` i domyślnie również ustawia `0`.
+- Dodatnia liczba dni włącza ingest i natychmiastową, a następnie codzienną purgę rekordów starszych od cutoff. Czyszczenie obejmuje PostgreSQL i store in-memory; awaria purgi jest logowana i ponawiana w kolejnym cyklu.
+- Test bazy PostgreSQL dla rekordu wygasłego, granicy cutoff i rekordu świeżego należy do `Alarm112.Api.IntegrationTests` i korzysta wyłącznie z izolowanej bazy `ALARM112_TEST_POSTGRES`.
+- Konkretny produkcyjny okres retencji i politykę usuwania zatwierdza właściciel po przeglądzie prywatności.
+
 ## Porty konfigurowalne
 - API_PORT
 - ADMIN_PORT
