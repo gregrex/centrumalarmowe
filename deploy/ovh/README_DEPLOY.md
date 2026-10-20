@@ -39,7 +39,9 @@ cd /opt/apps/centrum-alarmowe
 bash deploy/ovh/backup.sh
 ```
 
-Nowe kopie tworzą prywatny katalog `0700` i pliki `0600` (`umask 077`), w tym `.env`, dump bazy i archiwum źródeł. Skrypt zapisuje `SHA256SUMS` dla plików kopii i weryfikuje je po utworzeniu. Rollback najpierw sprawdza sumy i integralność gzip archiwum, zanim wykona nowy backup lub zmieni źródła/kontenery. Starsze kopie bez `SHA256SUMS` dostają tylko kontrolę gzip. Te zmiany dotyczą kolejnych uruchomień skryptu; istniejące kopie nie są automatycznie przepisywane.
+Nowe kopie tworzą prywatny katalog `0700` i pliki `0600` (`umask 077`), w tym `.env`, dump bazy i archiwum źródeł. Skrypt zapisuje `SHA256SUMS` dla plików kopii i weryfikuje je po utworzeniu. Weryfikator wymaga wpisów dla `source.tar.gz`, `.env`, `compose-ps.txt` i `database.sql`, a jeśli kopia zawiera fragment Caddy, wymaga również jego sumy. Odrzuca nieznane, powtórzone, niepoprawne i niekompletne wpisy zanim uruchomi `sha256sum --check --strict`. Rollback najpierw sprawdza sumy i integralność gzip archiwum, zanim wykona nowy backup lub zmieni źródła/kontenery. Starsze kopie bez `SHA256SUMS` dostają tylko kontrolę gzip. Te zmiany dotyczą kolejnych uruchomień skryptu; istniejące kopie nie są automatycznie przepisywane.
+
+Lokalny `tools/test-backup-verifier.sh` fixture sprawdza kompletny manifest, zmieniony plik, brakujący wpis, duplikat, traversal path oraz zgodność wsteczną kopii bez manifestu.
 
 Fixture runbooka potwierdza, że zmieniony dump po checksumie zatrzymuje rollback przed wywołaniem Dockera i przed kopiowaniem plików aplikacji.
 
