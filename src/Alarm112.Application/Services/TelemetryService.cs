@@ -8,6 +8,7 @@ namespace Alarm112.Application.Services;
 public sealed class TelemetryService(
     ITelemetryStore store,
     ILiveOpsFeedbackService feedbackService,
+    ITelemetryRetentionService retentionService,
     TimeProvider clock,
     ILogger<TelemetryService> logger) : ITelemetryService
 {
@@ -21,6 +22,8 @@ public sealed class TelemetryService(
 
         if (!request.ConsentGranted)
             return new TelemetryEventAcceptedDto(false, null, "Telemetry requires user consent.");
+        if (!retentionService.IsEnabled)
+            return new TelemetryEventAcceptedDto(false, null, "Telemetry is disabled until a retention period is configured.");
 
         var record = new TelemetryEventRecord(
             Guid.NewGuid().ToString(), request.EventName.Trim(), Clean(request.PlayerId), Clean(request.SessionId),

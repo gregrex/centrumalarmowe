@@ -55,6 +55,7 @@ services:
       Security__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
       Security__RequireAuth: "true"
       Security__AllowAnonymousDemoSessions: ${ALLOW_ANONYMOUS_DEMO_SESSIONS:-false}
+      Telemetry__RetentionDays: ${TELEMETRY_RETENTION_DAYS:-0}
       RequireAuth: "true"
       Cors__AllowedOrigins: "https://centrumalarmowe.gbcom.pl,https://centrumalarmowe.51.38.129.135.sslip.io"
       RELAY_BASE_URL: ${RELAY_BASE_URL:-https://serwerai1.gbcom.pl}

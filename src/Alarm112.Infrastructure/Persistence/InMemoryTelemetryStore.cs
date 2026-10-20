@@ -28,4 +28,11 @@ public sealed class InMemoryTelemetryStore : ITelemetryStore
             return Task.FromResult(result);
         }
     }
+
+    public Task<int> DeleteBeforeAsync(DateTimeOffset cutoffUtc, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+            return Task.FromResult(_events.RemoveAll(item => item.CreatedAtUtc < cutoffUtc));
+    }
 }

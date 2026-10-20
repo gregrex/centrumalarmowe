@@ -84,3 +84,9 @@ i nie jest zapisywany do czasu zatwierdzenia allowlisty pól telemetrycznych; ob
 wysyłają `null`. Klienci wysyłają telemetrykę dopiero po zgodzie; serwis sesji nie generuje autonomicznych zdarzeń analytics przy
 tworzeniu sesji, akcjach lub zmianach state machine, ponieważ nie otrzymuje wiarygodnego
 stanu zgody dla tych operacji. Brak telemetryki nie blokuje gameplayu.
+
+Trwały zapis telemetryki jest domyślnie wyłączony (`Telemetry:RetentionDays=0`).
+Wartość dodatnia włącza zapis i codzienne usuwanie zdarzeń starszych niż skonfigurowana
+liczba dni; wartość ujemna blokuje start konfiguracji. W produkcji okres wymaga decyzji
+właściciela i przeglądu prywatności. Przy wyłączonej retencji endpoint zwraca
+`accepted=false` i nie zapisuje zdarzenia.

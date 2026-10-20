@@ -11,4 +11,6 @@ public interface ITelemetryStore
         DateTimeOffset toUtc,
         int limit,
         CancellationToken cancellationToken = default);
+
+    Task<int> DeleteBeforeAsync(DateTimeOffset cutoffUtc, CancellationToken cancellationToken = default);
 }

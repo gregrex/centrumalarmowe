@@ -58,6 +58,13 @@ public sealed class PostgresTelemetryStore : ITelemetryStore, IDisposable
         return result;
     }
 
+    public async Task<int> DeleteBeforeAsync(DateTimeOffset cutoffUtc, CancellationToken cancellationToken = default)
+    {
+        await using var command = _dataSource.CreateCommand("delete from telemetry_event_log where created_at_utc < @cutoff_utc");
+        command.Parameters.AddWithValue("cutoff_utc", cutoffUtc);
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private static TelemetryEventRecord Read(NpgsqlDataReader reader) => new(
         reader.GetString(0), reader.GetString(1), NullableString(reader, 2), NullableString(reader, 3),
         NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6),

@@ -18,6 +18,7 @@ public sealed class Alarm112ApiFactory : WebApplicationFactory<Alarm112.Api.Prog
         builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Development");
         // Explicitly disable auth for tests
         builder.UseSetting("Security:RequireAuth", "false");
+        builder.UseSetting("Telemetry:RetentionDays", "30");
         // Provide a test JWT signing key (appsettings.json has empty key — production pattern)
         builder.UseSetting("Security:Jwt:SigningKey", "test-key-exactly-32-chars-minimum!!");
     }

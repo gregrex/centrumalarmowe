@@ -92,6 +92,11 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<AdminContentWorkflowService>();
         services.AddSingleton<IAdminContentWorkflowService>(sp => sp.GetRequiredService<AdminContentWorkflowService>());
         services.AddSingleton<ILiveOpsFeedbackService, LiveOpsFeedbackService>();
+        var telemetryRetentionDays = configuration.GetValue<int>("Telemetry:RetentionDays");
+        if (telemetryRetentionDays < 0)
+            throw new InvalidOperationException("Telemetry:RetentionDays cannot be negative.");
+        services.AddSingleton(new TelemetryRetentionOptions(telemetryRetentionDays));
+        services.AddSingleton<ITelemetryRetentionService, TelemetryRetentionService>();
         services.AddSingleton<ITelemetryService, TelemetryService>();
         services.AddSingleton<IQuickPlayService, QuickPlayService>();
         services.AddSingleton<ICityMapService, CityMapService>();
@@ -152,6 +157,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IRealAndroidBuildService, RealAndroidBuildService>();
         services.AddHostedService<BotTickHostedService>();
         services.AddHostedService<SessionCleanupHostedService>();
+        services.AddHostedService<TelemetryRetentionHostedService>();
         services.AddHostedService(sp => new SessionPresenceReaper(
             sp.GetRequiredService<ISessionStore>(),
             sp.GetRequiredService<IConnectionRegistry>(),
