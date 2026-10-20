@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Alarm112.Application.Interfaces;
 using Alarm112.Application.Models;
 using Alarm112.Contracts;
@@ -26,7 +25,7 @@ public sealed class TelemetryService(
         var record = new TelemetryEventRecord(
             Guid.NewGuid().ToString(), request.EventName.Trim(), Clean(request.PlayerId), Clean(request.SessionId),
             Clean(request.Role), Clean(request.Screen), Clean(request.ActionContext), request.Success,
-            request.DurationMs, Clean(request.BuildId), request.PayloadJson, true, clock.GetUtcNow());
+            request.DurationMs, Clean(request.BuildId), null, true, clock.GetUtcNow());
 
         try
         {
@@ -88,12 +87,8 @@ public sealed class TelemetryService(
         if (request.DurationMs is < 0 or > 900_000) return "DurationMs must be between 0 and 900000.";
         foreach (var value in new[] { request.PlayerId, request.SessionId, request.Role, request.Screen, request.ActionContext, request.BuildId })
             if (value?.Length > 120) return "Telemetry dimensions cannot exceed 120 characters.";
-        if (request.PayloadJson?.Length > 8_000) return "PayloadJson cannot exceed 8 KB.";
         if (!string.IsNullOrWhiteSpace(request.PayloadJson))
-        {
-            try { using var _ = JsonDocument.Parse(request.PayloadJson); }
-            catch (JsonException) { return "PayloadJson must contain valid JSON."; }
-        }
+            return "PayloadJson is not accepted until an allowlisted telemetry schema is approved.";
         return null;
     }
 

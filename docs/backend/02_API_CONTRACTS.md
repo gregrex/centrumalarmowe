@@ -79,7 +79,8 @@ Przyjmuje:
 
 Zapis trwały odbywa się przez `POST /api/telemetry/events`. Pole `consentGranted` jest
 wymagane i musi być `true`; przy braku zgody endpoint zwraca `202` z `accepted=false` i
-nie zapisuje zdarzenia. Payload JSON jest ograniczony do 8 KB. Klienci wysyłają telemetrykę
-dopiero po zgodzie; serwis sesji nie generuje autonomicznych zdarzeń analytics przy
+nie zapisuje zdarzenia. Niepusty `payloadJson` również zwraca `202` z `accepted=false`
+i nie jest zapisywany do czasu zatwierdzenia allowlisty pól telemetrycznych; obecne klienty
+wysyłają `null`. Klienci wysyłają telemetrykę dopiero po zgodzie; serwis sesji nie generuje autonomicznych zdarzeń analytics przy
 tworzeniu sesji, akcjach lub zmianach state machine, ponieważ nie otrzymuje wiarygodnego
 stanu zgody dla tych operacji. Brak telemetryki nie blokuje gameplayu.

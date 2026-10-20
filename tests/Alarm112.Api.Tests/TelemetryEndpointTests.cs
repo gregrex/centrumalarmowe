@@ -70,6 +70,30 @@ public sealed class TelemetryEndpointTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
+    public async Task TelemetryFreeFormPayload_IsRejectedAndNotPersisted()
+    {
+        const string eventName = "test.telemetry.free-form-payload-rejected";
+        var response = await _client.PostAsJsonAsync("/api/telemetry/events", new
+        {
+            eventName,
+            screen = "test",
+            payloadJson = "{\"email\":\"player@example.invalid\",\"freeText\":\"unreviewed data\"}",
+            consentGranted = true
+        });
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(result.GetProperty("accepted").GetBoolean());
+        Assert.Contains("allowlisted telemetry schema", result.GetProperty("message").GetString(), StringComparison.Ordinal);
+
+        var dashboardResponse = await _client.GetAsync("/api/admin/telemetry/dashboard?limit=5000");
+        dashboardResponse.EnsureSuccessStatusCode();
+        var dashboard = await dashboardResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.DoesNotContain(dashboard.GetProperty("eventsByName").EnumerateArray(), item =>
+            item.GetProperty("eventName").GetString() == eventName);
+    }
+
+    [Fact]
     public async Task LiveOpsFeedback_CanBeCreatedListedAndUpdated()
     {
         var createResponse = await _client.PostAsJsonAsync("/api/admin/liveops/feedback", new
