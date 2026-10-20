@@ -33,10 +33,6 @@ jobs:
 
   build-and-test:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
 
     steps:
     - name: Checkout
@@ -113,40 +109,6 @@ jobs:
         cd artifacts/ci/backend-sbom
         sha256sum alarm112-backend.cdx.json > SHA256SUMS.txt
 
-    - name: Attest deployment source package provenance
-      if: github.event_name != 'pull_request'
-      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-      with:
-        subject-path: artifacts/ci/deploy/*.tar.gz
-
-    - name: Attest deployment source package SBOM
-      if: github.event_name != 'pull_request'
-      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-      with:
-        subject-path: artifacts/ci/deploy/*.tar.gz
-        sbom-path: artifacts/ci/backend-sbom/alarm112-backend.cdx.json
-
-    - name: Verify deployment source package provenance
-      if: github.event_name != 'pull_request'
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: >-
-        gh attestation verify artifacts/ci/deploy/centrum-alarmowe-${GITHUB_SHA::12}.tar.gz
-        --repo "$GITHUB_REPOSITORY"
-        --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
-        --source-digest "$GITHUB_SHA"
-
-    - name: Verify deployment source package SBOM attestation
-      if: github.event_name != 'pull_request'
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: >-
-        gh attestation verify artifacts/ci/deploy/centrum-alarmowe-${GITHUB_SHA::12}.tar.gz
-        --repo "$GITHUB_REPOSITORY"
-        --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
-        --source-digest "$GITHUB_SHA"
-        --predicate-type https://cyclonedx.org/bom
-
     - name: Upload backend SBOM
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
@@ -166,6 +128,74 @@ jobs:
       with:
         name: coverage
         path: coverage/**/coverage.cobertura.xml
+
+  attest-deployment-artifacts:
+    name: Attest and verify deployment package
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.event_name != 'pull_request'
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+    - name: Download artifacts from this workflow run
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        mkdir -p artifacts/ci/deploy artifacts/ci/backend-sbom
+        gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+          --name "deployment-source-$GITHUB_SHA" --dir artifacts/ci/deploy
+        gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+          --name backend-cyclonedx-sbom --dir artifacts/ci/backend-sbom
+
+    - name: Verify exact source manifest and artifact checksums
+      run: |
+        python3 - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+
+        manifest = json.loads(Path("artifacts/ci/deploy/release-manifest.json").read_text())
+        if manifest.get("sourceRevision") != os.environ["GITHUB_SHA"]:
+            raise SystemExit("Downloaded release manifest does not match this workflow SHA")
+        if manifest.get("worktreeClean") is not True:
+            raise SystemExit("Downloaded release manifest does not prove a clean source tree")
+        PY
+        (cd artifacts/ci/deploy && sha256sum --check --strict "centrum-alarmowe-${GITHUB_SHA:0:12}.tar.gz.sha256")
+        (cd artifacts/ci/backend-sbom && sha256sum --check --strict SHA256SUMS.txt)
+
+    - name: Attest deployment source package provenance
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: artifacts/ci/deploy/*.tar.gz
+
+    - name: Attest deployment source package SBOM
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      with:
+        subject-path: artifacts/ci/deploy/*.tar.gz
+        sbom-path: artifacts/ci/backend-sbom/alarm112-backend.cdx.json
+
+    - name: Verify deployment source package provenance
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: >-
+        gh attestation verify artifacts/ci/deploy/centrum-alarmowe-${GITHUB_SHA:0:12}.tar.gz
+        --repo "$GITHUB_REPOSITORY"
+        --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
+        --source-digest "$GITHUB_SHA"
+
+    - name: Verify deployment source package SBOM attestation
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: >-
+        gh attestation verify artifacts/ci/deploy/centrum-alarmowe-${GITHUB_SHA:0:12}.tar.gz
+        --repo "$GITHUB_REPOSITORY"
+        --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
+        --source-digest "$GITHUB_SHA"
+        --predicate-type https://cyclonedx.org/bom
 
   postgres-integration:
     name: PostgreSQL session persistence integration
