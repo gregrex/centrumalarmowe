@@ -59,6 +59,18 @@ repozytorium Git:
 bash deploy/ovh/deploy-update.sh /home/ubuntu/centrum-alarmowe-current.tar.gz
 ```
 
+Workflow CI po buildzie, testach i walidacji contentu publikuje artifact
+`deployment-source-<commit-sha>`. Zawiera on archiwum `centrum-alarmowe-<12-znakowy-sha>.tar.gz`,
+sidecar `.sha256`, manifest exact-SHA i listę wpisów archiwum. Builder
+`tools/create-deployment-package.sh` wymaga czystego worktree oraz zgodnego manifestu, odczytuje
+wykluczenia legacy z `docs/deployment/release-inputs.json`, odrzuca `.env`/klucze i sprawdza
+obecność produkcyjnego Compose oraz Dockerfile API/AdminWeb. Przed przekazaniem paczki na host
+sprawdź checksumę:
+
+```bash
+sha256sum --check centrum-alarmowe-<12-znakowy-sha>.tar.gz.sha256
+```
+
 Paczka nie może zawierać `.env` ani innych sekretów środowiskowych. Skrypt odrzuca taką
 paczkę przed podmianą plików; produkcyjny `.env` pozostaje na VPS i jest objęty osobnym backupem.
 

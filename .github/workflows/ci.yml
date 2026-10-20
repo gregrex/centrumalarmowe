@@ -87,6 +87,17 @@ jobs:
         pwsh tools/client-contract-check.ps1
       shell: pwsh
 
+    - name: Create and verify deployment source package
+      run: bash tools/create-deployment-package.sh
+
+    - name: Upload checksumed deployment source package
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: deployment-source-${{ github.sha }}
+        path: artifacts/ci/deploy/
+        if-no-files-found: error
+        retention-days: 30
+
     - name: Restore pinned SBOM generator
       run: dotnet tool restore
 
