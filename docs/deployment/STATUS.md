@@ -64,3 +64,5 @@ The extracted archive passed the full Release suite (322/322), the Web Release b
 The CI source-package builder was subsequently added and verified locally on clean SHA `39830f6b4f325815238db43a1cb6aa9f3b32bfa5`; its 1,900-entry archive checksum is `0ab37e666e35279298bdf5be37168b2708fa4ff8ca9dd6962b54b70472b77777`. Its sidecar/manifest checks pass, and the archive omits all declared legacy trees and secret-like paths. Exact-SHA hosted CI has not run yet.
 
 The builder's regression fixture `tools/test-deployment-package.sh` now runs immediately before package creation in CI. Its local Git Bash run passed checks for clean-manifest binding, required deployment files, legacy exclusions, checksum verification, dirty-worktree rejection and `.env` rejection. Hosted exact-SHA execution remains pending.
+
+Final local package gate on SHA `3dcb731630f32253c81c3253966b96ec05fd6421` passed; the source archive has 1,901 entries, no legacy or secret-like paths and SHA-256 `16a524905484fb43e75694849ec4df0649f95fa5377ddb6a00f11cc0b677f83d`. The regression fixture and exact-source manifest checks passed. GitHub-hosted artifact publication is still pending.
