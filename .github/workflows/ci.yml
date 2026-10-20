@@ -307,7 +307,7 @@ jobs:
       run: dotnet workload install ios
 
     - name: Restore iOS client
-      run: dotnet restore client-stride/Alarm112.iOS/Alarm112.iOS.csproj
+      run: dotnet restore client-stride/Alarm112.iOS/Alarm112.iOS.csproj -r iossimulator-arm64
 
     - name: Build iOS simulator validation target
       run: dotnet build client-stride/Alarm112.iOS/Alarm112.iOS.csproj --no-restore -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false
