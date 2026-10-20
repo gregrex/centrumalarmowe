@@ -38,6 +38,9 @@ for path in inputs.get("legacyExcluded", []):
     print(path.rstrip("/"))
 PY
 )
+for index in "${!EXCLUDED_PATHS[@]}"; do
+  EXCLUDED_PATHS[$index]="${EXCLUDED_PATHS[$index]%$'\r'}"
+done
 
 (( ${#EXCLUDED_PATHS[@]} > 0 )) || { echo "No legacy exclusions are configured" >&2; exit 1; }
 PATHSPECS=()
