@@ -202,6 +202,7 @@ GET /health/detail → { ok, db: "connected|disconnected", redis: "connected|dis
 | `ApiAuth__Jwt__SigningKey` | AdminWeb prod | (brak) | Klucz do krótkotrwałego JWT używanego przez AdminWeb do odczytu chronionych metryk API |
 | `ApiAuth__Jwt__Issuer` | AdminWeb | `Alarm112.Api` | Issuer JWT generowanego przez AdminWeb |
 | `ApiAuth__Jwt__Audience` | AdminWeb | `Alarm112.Client` | Audience JWT generowanego przez AdminWeb |
+| `ApiAuth__Role` | AdminWeb | `Admin` | Rola serwerowego JWT używanego do chronionych endpointów administracyjnych API |
 
 ---
 

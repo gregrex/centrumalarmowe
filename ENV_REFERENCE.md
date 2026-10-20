@@ -38,6 +38,7 @@ The scripts convert `.env` into ASP.NET Core keys:
 - `ApiAuth__Jwt__SigningKey`
 - `ApiAuth__Jwt__Issuer`
 - `ApiAuth__Jwt__Audience`
+- `ApiAuth__Role` (must be `Admin` for protected administrative API proxy calls)
 - `DataProtection__KeysPath`
 - `ApiBaseUrl`
 - `ContentBundles__DataRoot`

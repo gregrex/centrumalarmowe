@@ -25,7 +25,9 @@ var adminApiAuth = new AdminApiAuthOptions(
     builder.Configuration["ApiAuth:Jwt:Issuer"] ?? "Alarm112.Api",
     builder.Configuration["ApiAuth:Jwt:Audience"] ?? "Alarm112.Client",
     builder.Configuration["ApiAuth:Subject"] ?? "admin-dashboard",
-    builder.Configuration["ApiAuth:Role"] ?? "CallOperator");
+    builder.Configuration["ApiAuth:Role"] ?? "Admin");
+if (!string.Equals(adminApiAuth.Role, "Admin", StringComparison.Ordinal))
+    throw new InvalidOperationException("ApiAuth:Role must be Admin because AdminWeb calls AdminOnly API endpoints.");
 
 var demoUserApiAuth = adminApiAuth with
 {

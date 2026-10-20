@@ -49,9 +49,14 @@ listę aktywnych sesji i pozwala filtrować ją po stanie. Proxy
 `POST /api/admin/session-end-proxy/{sessionId}` kończy sesję przejściem do `Summary` oraz
 wysyła zmianę stanu do klientów SignalR.
 
+Przycisk „Roster” przy sesji rozwija aktywnych członków z rolą i oznaczeniem właściciela.
+Proxy `GET /api/admin/session-roster-proxy/{sessionId}` wymaga Basic Auth panelu; AdminWeb
+używa wewnętrznego JWT z rolą `Admin`, a API nie udostępnia odwołanych członków ani zaproszeń.
+
 Proxy `POST /api/admin/bot-takeover-proxy?role=Dispatcher&sessionId=<id>` przekazuje wybraną
 rolę botowi przez backend, przełącza sesję do `Recovery` i zapisuje zdarzenie w aktywności bota.
-Wszystkie operacje wymagają Basic Auth.
+Wszystkie operacje wymagają Basic Auth. Administracyjne wywołania API wymagają
+`ApiAuth__Role=Admin` (wartość domyślna); AdminWeb przerywa start, jeśli ustawiono inną rolę.
 
 ## 6. Monitoring i Logi
 Panel zawiera wbudowany **Live Feed**, który rejestruje:

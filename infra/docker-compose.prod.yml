@@ -66,6 +66,7 @@ services:
       - ApiAuth__Jwt__SigningKey=${JWT_SIGNING_KEY}
       - ApiAuth__Jwt__Issuer=Alarm112.Api
       - ApiAuth__Jwt__Audience=Alarm112.Client
+      - ApiAuth__Role=Admin
       - Mail__Enabled=${MAIL_ENABLED:-false}
       - Mail__Host=${MAIL_HOST:-}
       - Mail__Port=${MAIL_PORT:-465}

@@ -54,6 +54,7 @@ services:
       - ApiAuth__Jwt__SigningKey=${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required}
       - ApiAuth__Jwt__Issuer=${JWT_ISSUER:-Alarm112.Api}
       - ApiAuth__Jwt__Audience=${JWT_AUDIENCE:-Alarm112.Client}
+      - ApiAuth__Role=Admin
       - DataProtection__KeysPath=${DATA_PROTECTION_KEYS_PATH:-/tmp/alarm112-data-protection}
     ports:
       - "${ADMIN_PORT:-5081}:8080"

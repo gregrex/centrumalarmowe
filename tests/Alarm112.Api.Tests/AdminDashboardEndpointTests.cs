@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +15,49 @@ namespace Alarm112.Api.Tests;
 public sealed class AdminDashboardEndpointTests
 {
     private const string ApiSigningKey = "test-key-exactly-32-chars-minimum!!";
+
+    [Fact]
+    public async Task AdminWebRejectsNonAdminApiRoleConfiguration()
+    {
+        await using var stubApi = await StubApiHost.StartAsync(requireAuth: true);
+        await using var factory = new AdminWebFactory(stubApi.BaseUrl, ApiSigningKey, apiRole: "CallOperator");
+
+        var exception = Record.Exception(() => factory.CreateClient());
+
+        Assert.NotNull(exception);
+        Assert.Contains("ApiAuth:Role must be Admin", exception!.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AdminSessionsProxy_UsesAdminRoleForProtectedApi()
+    {
+        await using var stubApi = await StubApiHost.StartAsync(requireAuth: true);
+        await using var factory = new AdminWebFactory(stubApi.BaseUrl, ApiSigningKey);
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = CreateBasicAuthHeader();
+
+        using var response = await client.GetAsync("/api/admin/sessions-proxy?page=1&pageSize=20");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminSessionRosterProxy_RequiresPanelAuthAndForwardsAdminCall()
+    {
+        await using var stubApi = await StubApiHost.StartAsync(requireAuth: true);
+        await using var factory = new AdminWebFactory(stubApi.BaseUrl, ApiSigningKey);
+        using var client = factory.CreateClient();
+
+        using var unauthorized = await client.GetAsync("/api/admin/session-roster-proxy/session-1");
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthorized.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = CreateBasicAuthHeader();
+        using var response = await client.GetAsync("/api/admin/session-roster-proxy/session-1");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var members = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("member-1", members[0].GetProperty("subjectId").GetString());
+    }
 
     [Fact]
     public async Task DashboardSummary_ReturnsLiveApiData()
@@ -271,6 +316,16 @@ public sealed class AdminDashboardEndpointTests
                 store = "RedisSessionStore"
             }));
 
+            app.MapGet("/api/admin/sessions", (HttpContext context) =>
+                HasBearerRole(context, "Admin")
+                    ? Results.Ok(new { page = 1, pageSize = 20, totalCount = 0, totalPages = 0, items = Array.Empty<object>() })
+                    : Results.StatusCode(StatusCodes.Status403Forbidden));
+
+            app.MapGet("/api/admin/sessions/{sessionId}/members", (HttpContext context) =>
+                HasBearerRole(context, "Admin")
+                    ? Results.Ok(new[] { new { subjectId = "member-1", role = "Dispatcher", isOwner = true, joinedAt = DateTimeOffset.UtcNow } })
+                    : Results.StatusCode(StatusCodes.Status403Forbidden));
+
             app.MapGet("/api/home-hub", (HttpContext context) =>
             {
                 if (requireAuth && !HasBearerToken(context))
@@ -491,6 +546,23 @@ public sealed class AdminDashboardEndpointTests
 
         private static bool HasBearerToken(HttpContext context) =>
             context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
+
+        private static bool HasBearerRole(HttpContext context, string role)
+        {
+            var authorization = context.Request.Headers.Authorization.ToString();
+            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            try
+            {
+                var token = new JwtSecurityTokenHandler().ReadJwtToken(authorization["Bearer ".Length..]);
+                return token.Claims.Any(claim => claim.Type == ClaimTypes.Role && claim.Value == role);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
 
         private static int GetFreeTcpPort()
         {

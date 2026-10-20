@@ -813,6 +813,25 @@ window.loadAdminSessions = function() {
         var info = document.createElement('span');
         info.textContent = String(session.sessionCode || session.sessionId || 'n/a') + ' · ' + String(session.state || 'Unknown');
         row.appendChild(info);
+        var rosterButton = document.createElement('button');
+        rosterButton.className = 'btn btn-link';
+        rosterButton.type = 'button';
+        rosterButton.textContent = 'Roster';
+        rosterButton.setAttribute('aria-expanded', 'false');
+        rosterButton.setAttribute('aria-label', 'Pokaż roster sesji ' + String(session.sessionCode || session.sessionId || ''));
+        var roster = document.createElement('div');
+        roster.setAttribute('role', 'list');
+        roster.hidden = true;
+        roster.style.cssText = 'flex-basis:100%;padding:8px 10px;border-left:2px solid var(--role-op);color:var(--text-dim)';
+        rosterButton.addEventListener('click', function() {
+          var expanded = rosterButton.getAttribute('aria-expanded') === 'true';
+          rosterButton.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+          roster.hidden = expanded;
+          if (!expanded && roster.getAttribute('data-loaded') !== 'true')
+            window.loadAdminSessionRoster(String(session.sessionId || ''), roster);
+        });
+        row.appendChild(rosterButton);
+        row.appendChild(roster);
         var state = String(session.state || '').toLowerCase();
         if (['active', 'recovery', 'lobby', 'countdown'].indexOf(state) >= 0) {
           var end = document.createElement('button');
@@ -828,6 +847,36 @@ window.loadAdminSessions = function() {
       adminSessionMessage('Sesje: ' + String(data.totalCount ?? items.length) + '.', false);
     })
     .catch(function(error) { adminSessionMessage('Błąd listy sesji: ' + String(error.message || error), true); });
+};
+
+window.loadAdminSessionRoster = function(sessionId, list) {
+  if (!sessionId || !list) return;
+  list.textContent = 'Pobieranie rosteru...';
+  fetch('/api/admin/session-roster-proxy/' + encodeURIComponent(sessionId))
+    .then(function(response) {
+      return response.json().then(function(data) {
+        if (!response.ok) throw new Error(String(data.message || data.title || ('HTTP ' + response.status)));
+        return data;
+      });
+    })
+    .then(function(members) {
+      while (list.firstChild) list.removeChild(list.firstChild);
+      if (!Array.isArray(members) || !members.length) {
+        list.textContent = 'Brak aktywnych członków.';
+      } else {
+        members.forEach(function(member) {
+          var item = document.createElement('div');
+          item.setAttribute('role', 'listitem');
+          item.textContent = String(member.subjectId || 'n/a') + ' · ' + String(member.role || 'Unknown') +
+            (member.isOwner ? ' · właściciel' : '');
+          list.appendChild(item);
+        });
+      }
+      list.setAttribute('data-loaded', 'true');
+    })
+    .catch(function(error) {
+      list.textContent = 'Błąd rosteru: ' + String(error.message || error);
+    });
 };
 
 window.endAdminSession = function(sessionId) {

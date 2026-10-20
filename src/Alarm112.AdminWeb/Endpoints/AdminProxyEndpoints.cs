@@ -230,6 +230,30 @@ internal static class AdminProxyEndpoints
                 }
             }).RequireRateLimiting("admin-content");
 
+        app.MapGet("/api/admin/session-roster-proxy/{sessionId}",
+            async (string sessionId,
+                IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+            {
+                var logger = loggerFactory.CreateLogger("AdminSessionRoster");
+                using var client = httpClientFactory.CreateClient();
+                client.BaseAddress = apiBaseUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+                DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
+                try
+                {
+                    using var response = await client.GetAsync(
+                        $"/api/admin/sessions/{Uri.EscapeDataString(sessionId)}/members", cancellationToken);
+                    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
+                        (int)response.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "AdminWeb could not read session roster for {SessionId}.", sessionId);
+                    return Results.Problem("Session roster is temporarily unavailable.", statusCode: 503);
+                }
+            }).RequireRateLimiting("admin-content");
+
         app.MapPost("/api/admin/session-end-proxy/{sessionId}",
             async (string sessionId,
                 IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>

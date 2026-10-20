@@ -91,6 +91,7 @@ services:
       AdminAuth__Username: ${ADMIN_USERNAME:-admin}
       AdminAuth__Password: ${ADMIN_PASSWORD:?required}
       ApiAuth__Jwt__SigningKey: ${JWT_SIGNING_KEY:?required}
+      ApiAuth__Role: Admin
       Mail__Enabled: ${MAIL_ENABLED:-false}
       Mail__Host: ${MAIL_HOST:-}
       Mail__Port: ${MAIL_PORT:-465}
