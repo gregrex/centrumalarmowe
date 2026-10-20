@@ -39,6 +39,8 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
     }
 
     [Theory]
+    [InlineData("/auth")]
+    [InlineData("/auth/no-such-endpoint")]
     [InlineData("/api/rewarded-administration")]
     [InlineData("/api/rewarded-adshack")]
     public async Task PublicPathExceptions_DoNotMatchLongerPathPrefixes(string path)

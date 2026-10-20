@@ -266,7 +266,7 @@ if (requireAuth)
         var isPublicPath =
             IsPathOrChild(path, "/health") ||
             IsPathOrChild(path, "/swagger") ||
-            IsPathOrChild(path, "/auth") ||
+            path.Equals("/auth/dev-token", StringComparison.OrdinalIgnoreCase) ||
             (allowAnonymousDemoSessions && path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase)) ||
             path.Equals("/api/admob/ssv/reward", StringComparison.OrdinalIgnoreCase) ||
             IsPathOrChild(path, "/api/rewarded-ads") ||
@@ -274,7 +274,8 @@ if (requireAuth)
 
         var requiresAuthPath =
             path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/hubs", StringComparison.OrdinalIgnoreCase);
+            path.StartsWith("/hubs", StringComparison.OrdinalIgnoreCase) ||
+            IsPathOrChild(path, "/auth");
 
         if (requiresAuthPath && !isPublicPath && context.User.Identity?.IsAuthenticated != true)
         {
