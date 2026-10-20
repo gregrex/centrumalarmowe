@@ -71,6 +71,9 @@ sprawdź checksumę:
 sha256sum --check centrum-alarmowe-<12-znakowy-sha>.tar.gz.sha256
 ```
 
+`tools/test-deployment-package.sh` jest fixture testem CI dla clean-manifest, wykluczeń legacy,
+checksumy, dirty-worktree rejection i odrzucenia `.env`.
+
 Paczka nie może zawierać `.env` ani innych sekretów środowiskowych. Skrypt odrzuca taką
 paczkę przed podmianą plików; produkcyjny `.env` pozostaje na VPS i jest objęty osobnym backupem.
 
