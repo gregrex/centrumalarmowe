@@ -33,6 +33,34 @@ public static class AdminOperationsEndpoints
             .RequireAuthorization("AdminOnly")
             .RequireRateLimiting("admin-content");
 
+        app.MapGet("/api/admin/sessions/{sessionId}/members",
+            async (string sessionId,
+                   [FromServices] ISessionService sessionService,
+                   [FromServices] ISessionMembershipStore memberships,
+                   CancellationToken cancellationToken) =>
+            {
+                if (!IsValidSessionId(sessionId))
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["sessionId"] = ["SessionId contains invalid characters."]
+                    });
+
+                if (await sessionService.GetSnapshotAsync(sessionId, cancellationToken) is null)
+                    return Results.NotFound(new { error = "session_not_found" });
+
+                // Keep administration read-only here and expose no invite hashes or revoked records.
+                var roster = memberships.GetActiveMembers(sessionId).Select(member => new
+                {
+                    member.SubjectId,
+                    member.Role,
+                    member.IsOwner,
+                    member.JoinedAt
+                });
+                return Results.Ok(roster);
+            })
+            .RequireAuthorization("AdminOnly")
+            .RequireRateLimiting("admin-content");
+
         app.MapPost("/api/admin/sessions/{sessionId}/end",
             async (string sessionId,
                    [FromServices] ISessionService sessionService,

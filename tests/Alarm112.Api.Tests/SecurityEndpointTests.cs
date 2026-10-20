@@ -7,6 +7,8 @@ using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Alarm112.Application.Interfaces;
 
 namespace Alarm112.Api.Tests;
 
@@ -256,6 +258,55 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
 
         Assert.Equal(HttpStatusCode.Forbidden, sessions.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, featureFlags.StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminSessionRoster_RequiresAdminAndReturnsOnlyActiveSafeFields()
+    {
+        var sessionService = factory.Services.GetRequiredService<ISessionService>();
+        var snapshot = await sessionService.CreateDemoSessionAsync(CancellationToken.None);
+        var memberships = factory.Services.GetRequiredService<ISessionMembershipStore>();
+        Assert.True(memberships.RegisterOwner(snapshot.SessionId, "roster-owner", "Dispatcher"));
+        var now = DateTimeOffset.UtcNow;
+        var invite = memberships.CreateInvite(snapshot.SessionId, "roster-owner", "CallOperator", "roster-test-hash", now.AddHours(1));
+        Assert.NotNull(invite);
+        Assert.NotNull(memberships.AcceptInvite(snapshot.SessionId, "roster-test-hash", "roster-member", "CallOperator", now));
+        var revokedInvite = memberships.CreateInvite(snapshot.SessionId, "roster-owner", "OperationsCoordinator", "roster-revoked-hash", now.AddHours(1));
+        Assert.NotNull(revokedInvite);
+        Assert.NotNull(memberships.AcceptInvite(snapshot.SessionId, "roster-revoked-hash", "roster-revoked-member", "OperationsCoordinator", now));
+        Assert.True(memberships.RevokeMember(snapshot.SessionId, "roster-revoked-member", "roster-owner", now));
+
+        using var anonymous = factory.CreateClient();
+        using var anonymousResponse = await anonymous.GetAsync($"/api/admin/sessions/{snapshot.SessionId}/members");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+        using var player = factory.CreateClient();
+        player.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+        using var playerResponse = await player.GetAsync($"/api/admin/sessions/{snapshot.SessionId}/members");
+        Assert.Equal(HttpStatusCode.Forbidden, playerResponse.StatusCode);
+
+        using var admin = factory.CreateClient();
+        admin.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", GenerateToken("Admin"));
+        using var adminResponse = await admin.GetAsync($"/api/admin/sessions/{snapshot.SessionId}/members");
+        Assert.Equal(HttpStatusCode.OK, adminResponse.StatusCode);
+
+        var roster = await adminResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains(roster.EnumerateArray(), member =>
+            member.GetProperty("subjectId").GetString() == "roster-owner" &&
+            member.GetProperty("role").GetString() == "Dispatcher" &&
+            member.GetProperty("isOwner").GetBoolean());
+        Assert.Contains(roster.EnumerateArray(), member =>
+            member.GetProperty("subjectId").GetString() == "roster-member" &&
+            member.GetProperty("role").GetString() == "CallOperator" &&
+            !member.GetProperty("isOwner").GetBoolean());
+        Assert.DoesNotContain(roster.EnumerateArray(), member =>
+            member.GetProperty("subjectId").GetString() == "roster-revoked-member");
+        Assert.All(roster.EnumerateArray(), member => Assert.False(member.TryGetProperty("tokenHash", out _)));
+
+        using var missing = await admin.GetAsync("/api/admin/sessions/unknown-roster-session/members");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
     [Fact]
