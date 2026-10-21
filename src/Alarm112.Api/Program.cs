@@ -175,7 +175,10 @@ builder.Services.AddRateLimiter(options =>
     // fail-safe for single-node, development and Redis-outage cases.
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
     {
-        if (context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase))
+        var requestPath = context.Request.Path.Value;
+        if (string.Equals(requestPath, "/health", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(requestPath, "/health/live", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(requestPath, "/health/ready", StringComparison.OrdinalIgnoreCase))
             return RateLimitPartition.GetNoLimiter("health");
 
         var partitionKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";

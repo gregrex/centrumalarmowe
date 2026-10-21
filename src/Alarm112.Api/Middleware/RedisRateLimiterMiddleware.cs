@@ -19,9 +19,11 @@ public sealed class RedisRateLimiterMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext context, IDistributedCacheService cache)
     {
-        // Skip health checks — no rate limit for liveness/readiness probes
+        // Keep public liveness/readiness probes available to orchestrators.
         var path = context.Request.Path.Value ?? string.Empty;
-        if (path.StartsWith("/health", StringComparison.OrdinalIgnoreCase))
+        if (path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health/live", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health/ready", StringComparison.OrdinalIgnoreCase))
         {
             await next(context);
             return;
