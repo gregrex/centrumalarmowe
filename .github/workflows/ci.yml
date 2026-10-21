@@ -141,7 +141,16 @@ jobs:
   attest-deployment-artifacts:
     name: Attest and verify deployment package
     runs-on: ubuntu-latest
-    needs: [build-and-test, stride-windows, stride-android]
+    needs:
+      - secret-scan
+      - build-and-test
+      - postgres-integration
+      - docker-build
+      - stride-windows
+      - stride-android
+      - stride-ios-simulator
+      - e2e-api
+      - e2e-admin
     if: github.event_name != 'pull_request'
     permissions:
       actions: read
