@@ -61,6 +61,8 @@ Repeated the public check without credentials or mutating requests. API `/health
 
 On local source SHA `e7428c185567b13485a47acb9a9031931022a864`, `dotnet build src/Alarm112.AdminWeb/Alarm112.AdminWeb.csproj -c Release --no-restore` passed with 0 warnings/errors. Its Release `/game/_framework` contains `icudt_no_CJK.lfu7j35m59.dat` (1,107,168 bytes), EFIGS (550,832 bytes), and CJK (956,416 bytes); local AdminWeb code allows the game route's Google Fonts style/font sources. Started local Release API and AdminWeb with isolated CI test configuration; Chromium at 390×844 rendered title `112 / Stanowisko operatora` and `Każda sekunda ma znaczenie`, with no browser-console errors or failed framework requests. No session-start action was invoked. This confirms the current local artifact's runtime, but the production host exposes no source revision. A reviewed deployment and post-deploy browser smoke remain necessary; no production change was made.
 
+The AdminWeb Playwright suite now has a CSP regression for this route: `/game/` permits the WebAssembly runtime and Google Fonts, while the landing page does not inherit those extra sources. The targeted test passed 1/1 against the local Release services on 2026-10-21; the `e2e-admin` CI lane runs it.
+
 ## Prepared deployment package — 2026-10-20
 
 A source archive was prepared at `artifacts/ci/deploy/centrum-alarmowe-f40f701.tar.gz` from clean SHA `f40f70150274770fd2f04a306e90f9e83baca27d`. SHA-256: `8f5298eb1237e0521468cce520ccac730d895f44443bfae17718ee2264de6047`. It contains 1,899 entries, includes the production Compose and API/AdminWeb Dockerfiles, excludes the documented legacy trees, and contains no `.env`, keystore, certificate or private-key files.

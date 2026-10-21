@@ -284,6 +284,20 @@ test.describe('AdminWeb dashboard', () => {
       expect(horizontalOverflow).toBeFalsy();
     });
 
+    test('Game CSP permits the WebAssembly runtime and game font assets only on /game', async ({ request }) => {
+      const game = await request.get('/game/');
+      expect(game.status()).toBe(200);
+      const gameCsp = game.headers()['content-security-policy'] ?? '';
+      expect(gameCsp).toContain("'wasm-unsafe-eval'");
+      expect(gameCsp).toContain('https://fonts.googleapis.com');
+      expect(gameCsp).toContain("font-src 'self' https://fonts.gstatic.com data:");
+
+      const landing = await request.get('/');
+      const landingCsp = landing.headers()['content-security-policy'] ?? '';
+      expect(landingCsp).not.toContain('https://fonts.googleapis.com');
+      expect(landingCsp).not.toContain('https://fonts.gstatic.com');
+    });
+
     test('Player can start a demo duty from the phone viewport', async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto('/game/?lang=pl');
