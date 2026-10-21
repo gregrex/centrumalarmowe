@@ -49,6 +49,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: "http://+:8080"
+      ForwardedHeaders__TrustedProxyHost: "shared-caddy"
       AllowedHosts: "centrumalarmowe.gbcom.pl;api.centrumalarmowe.gbcom.pl;centrumalarmowe.51.38.129.135.sslip.io;api.centrumalarmowe.51.38.129.135.sslip.io;centrum-alarmowe-api;centrum-alarmowe-api:8080;localhost;127.0.0.1"
       ConnectionStrings__Main: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"
       ConnectionStrings__DefaultConnection: "Host=db;Database=${POSTGRES_DB:-alarm112_db};Username=${POSTGRES_USER:-alarm112_user};Password=${POSTGRES_PASSWORD:?required}"

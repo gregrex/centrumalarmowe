@@ -15,11 +15,27 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Serilog.Formatting.Compact;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var trustedForwardedProxyHost = builder.Configuration["ForwardedHeaders:TrustedProxyHost"];
+var trustedForwardedProxyAddresses = ResolveTrustedProxyAddresses(trustedForwardedProxyHost);
+var permissiveForwardedHeadersEnabled =
+    IsEnabled(builder.Configuration["ASPNETCORE_FORWARDEDHEADERS_ENABLED"]) ||
+    IsEnabled(builder.Configuration["DOTNET_FORWARDEDHEADERS_ENABLED"]) ||
+    IsEnabled(Environment.GetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED")) ||
+    IsEnabled(Environment.GetEnvironmentVariable("DOTNET_FORWARDEDHEADERS_ENABLED")) ||
+    builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
+if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(trustedForwardedProxyHost))
+    throw new InvalidOperationException(
+        "ForwardedHeaders:TrustedProxyHost must name the trusted reverse proxy in production.");
+if (builder.Environment.IsProduction() && permissiveForwardedHeadersEnabled)
+    throw new InvalidOperationException(
+        "Forwarded headers cannot be enabled with unrestricted proxy trust in production.");
 
 var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "artifacts", "data-protection", "Alarm112.Api");
@@ -146,7 +162,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
         ForwardedHeaders.XForwardedFor |
         ForwardedHeaders.XForwardedProto |
         ForwardedHeaders.XForwardedHost;
-    ResetForwardedHeaderTrust(options);
+    foreach (var address in trustedForwardedProxyAddresses)
+        options.KnownProxies.Add(address);
 });
 
 // Rate limiting — 200 requests per 10 seconds per IP
@@ -476,17 +493,24 @@ if (usingPostgres)
 
 app.Run();
 
-static void ResetForwardedHeaderTrust(ForwardedHeadersOptions options)
+static IPAddress[] ResolveTrustedProxyAddresses(string? hostOrAddress)
 {
-    ClearForwardedHeadersCollection(options, "KnownIPNetworks");
-    ClearForwardedHeadersCollection(options, "KnownNetworks");
-    ClearForwardedHeadersCollection(options, "KnownProxies");
+    if (string.IsNullOrWhiteSpace(hostOrAddress))
+        return [];
+    if (IPAddress.TryParse(hostOrAddress, out var address))
+        return [address];
+    try
+    {
+        var resolved = Dns.GetHostAddresses(hostOrAddress).Distinct().ToArray();
+        if (resolved.Length == 0)
+            throw new InvalidOperationException($"Trusted forwarded-header proxy '{hostOrAddress}' resolved to no addresses.");
+        return resolved;
+    }
+    catch (System.Net.Sockets.SocketException exception)
+    {
+        throw new InvalidOperationException(
+            $"Trusted forwarded-header proxy '{hostOrAddress}' could not be resolved.", exception);
+    }
 }
 
-static void ClearForwardedHeadersCollection(ForwardedHeadersOptions options, string propertyName)
-{
-    var property = typeof(ForwardedHeadersOptions).GetProperty(propertyName);
-    var collection = property?.GetValue(options);
-    var clearMethod = collection?.GetType().GetMethod("Clear", Type.EmptyTypes);
-    clearMethod?.Invoke(collection, null);
-}
+static bool IsEnabled(string? value) => bool.TryParse(value, out var enabled) && enabled;
