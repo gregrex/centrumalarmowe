@@ -41,6 +41,8 @@ bash deploy/ovh/backup.sh
 
 Nowe kopie tworzą prywatny katalog `0700` i pliki `0600` (`umask 077`), w tym `.env`, dump bazy i archiwum źródeł. Skrypt zapisuje `SHA256SUMS` dla plików kopii i weryfikuje je po utworzeniu. Weryfikator wymaga wpisów dla `source.tar.gz`, `.env`, `compose-ps.txt` i `database.sql`, a jeśli kopia zawiera fragment Caddy, wymaga również jego sumy. Odrzuca nieznane, powtórzone, niepoprawne i niekompletne wpisy zanim uruchomi `sha256sum --check --strict`. Rollback najpierw sprawdza sumy i integralność gzip archiwum, zanim wykona nowy backup lub zmieni źródła/kontenery. Starsze kopie bez `SHA256SUMS` dostają tylko kontrolę gzip. Te zmiany dotyczą kolejnych uruchomień skryptu; istniejące kopie nie są automatycznie przepisywane.
 
+`deploy-update.sh` wymaga obok paczki sidecara `<nazwa-paczki>.sha256` i sprawdza go w trybie strict przed rozpakowaniem, wykonaniem safety backupu lub zmianą aplikacji. Skrypt sprawdza strukturę paczki i odrzuca `.env`, a dopiero potem robi safety backup i wdraża pliki. Po transferze użyj sidecara opublikowanego przez CI; brak lub niezgodność sumy kończy procedurę bez zmian.
+
 Lokalny `tools/test-backup-verifier.sh` fixture sprawdza kompletny manifest, zmieniony plik, brakujący wpis, duplikat, traversal path oraz zgodność wsteczną kopii bez manifestu.
 
 Fixture runbooka potwierdza, że zmieniony dump po checksumie zatrzymuje rollback przed wywołaniem Dockera i przed kopiowaniem plików aplikacji.
@@ -73,6 +75,8 @@ sha256sum --check centrum-alarmowe-<12-znakowy-sha>.tar.gz.sha256
 
 `tools/test-deployment-package.sh` jest fixture testem CI dla clean-manifest, wykluczeń legacy,
 checksumy, dirty-worktree rejection i odrzucenia `.env`.
+`tools/test-deploy-update.sh` sprawdza odrzucenie brakującego/niezgodnego sidecara przed
+backupem i zmianą plików oraz poprawny przebieg wdrożenia i health wait przez mock Docker.
 
 Paczka nie może zawierać `.env` ani innych sekretów środowiskowych. Skrypt odrzuca taką
 paczkę przed podmianą plików; produkcyjny `.env` pozostaje na VPS i jest objęty osobnym backupem.

@@ -89,11 +89,12 @@ jobs:
 
     - name: Validate backup and rollback runbooks
       run: |
-        for script in deploy/ovh/backup.sh deploy/ovh/deploy-first.sh deploy/ovh/deploy-update.sh deploy/ovh/rollback.sh deploy/ovh/server-preflight.sh deploy/ovh/verify-backup.sh tools/test-backup-verifier.sh tools/test-backup-rollback.sh; do
+        for script in deploy/ovh/backup.sh deploy/ovh/deploy-first.sh deploy/ovh/deploy-update.sh deploy/ovh/rollback.sh deploy/ovh/server-preflight.sh deploy/ovh/verify-backup.sh tools/test-backup-verifier.sh tools/test-backup-rollback.sh tools/test-deploy-update.sh; do
           bash -n "$script"
         done
         bash tools/test-backup-verifier.sh
         bash tools/test-backup-rollback.sh
+        bash tools/test-deploy-update.sh
 
     - name: Create and verify deployment source package
       run: |

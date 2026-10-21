@@ -6,12 +6,21 @@ COMPOSE_FILE="${COMPOSE_FILE:-${APP_DIR}/deploy/ovh/compose.production.yml}"
 ENV_FILE="${ENV_FILE:-${APP_DIR}/.env}"
 PACKAGE="${1:-/home/ubuntu/centrum-alarmowe-current.tar.gz}"
 
-[[ -f "$PACKAGE" ]] || { echo "Brak paczki wdrożeniowej: $PACKAGE" >&2; exit 1; }
+[[ -f "$PACKAGE" && ! -L "$PACKAGE" && -s "$PACKAGE" ]] || {
+  echo "Brak poprawnej paczki wdrożeniowej: $PACKAGE" >&2
+  exit 1
+}
 [[ -f "$ENV_FILE" ]] || { echo "Brak sekretnego pliku .env: $ENV_FILE" >&2; exit 1; }
 [[ -f "$COMPOSE_FILE" ]] || { echo "Brak Compose: $COMPOSE_FILE" >&2; exit 1; }
 
-APP_DIR="$APP_DIR" COMPOSE_FILE="$COMPOSE_FILE" ENV_FILE="$ENV_FILE" \
-  bash "${APP_DIR}/deploy/ovh/backup.sh"
+PACKAGE_DIR="$(cd -- "$(dirname -- "$PACKAGE")" && pwd)"
+PACKAGE_NAME="$(basename -- "$PACKAGE")"
+CHECKSUM_FILE="${PACKAGE_NAME}.sha256"
+[[ -f "${PACKAGE_DIR}/${CHECKSUM_FILE}" && ! -L "${PACKAGE_DIR}/${CHECKSUM_FILE}" ]] || {
+  echo "Brak checksum sidecar: ${PACKAGE_DIR}/${CHECKSUM_FILE}" >&2
+  exit 1
+}
+(cd -- "$PACKAGE_DIR" && sha256sum --check --strict "$CHECKSUM_FILE")
 
 TMP_DIR="$(mktemp -d /tmp/centrum-alarmowe-update.XXXXXX)"
 cleanup() { rm -rf "$TMP_DIR"; }
@@ -26,6 +35,8 @@ if [[ -e "$TMP_DIR/.env" ]]; then
   exit 1
 fi
 
+APP_DIR="$APP_DIR" COMPOSE_FILE="$COMPOSE_FILE" ENV_FILE="$ENV_FILE" \
+  bash "${APP_DIR}/deploy/ovh/backup.sh"
 cp -a "$TMP_DIR/." "$APP_DIR/"
 docker compose --env-file "$ENV_FILE" -p centrum-alarmowe -f "$COMPOSE_FILE" config --quiet
 docker compose --env-file "$ENV_FILE" -p centrum-alarmowe -f "$COMPOSE_FILE" build api web
