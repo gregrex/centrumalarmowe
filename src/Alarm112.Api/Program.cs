@@ -300,10 +300,15 @@ if (requireAuth)
     app.Use(async (context, next) =>
     {
         var path = context.Request.Path.Value ?? string.Empty;
+        var isPublicHealthProbe =
+            path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health/live", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/health/ready", StringComparison.OrdinalIgnoreCase);
+        var isPrivilegedHealthPath = IsPathOrChild(path, "/health") && !isPublicHealthProbe;
 
-        // Keep health and docs public; enforce auth for API and SignalR traffic.
+        // Keep only the public probe routes open. Other health routes are admin-only.
         var isPublicPath =
-            IsPathOrChild(path, "/health") ||
+            isPublicHealthProbe ||
             IsPathOrChild(path, "/swagger") ||
             path.Equals("/auth/dev-token", StringComparison.OrdinalIgnoreCase) ||
             (allowAnonymousDemoSessions && path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase)) ||
@@ -314,12 +319,20 @@ if (requireAuth)
         var requiresAuthPath =
             path.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/hubs", StringComparison.OrdinalIgnoreCase) ||
-            IsPathOrChild(path, "/auth");
+            IsPathOrChild(path, "/auth") ||
+            IsPathOrChild(path, "/health");
 
         if (requiresAuthPath && !isPublicPath && context.User.Identity?.IsAuthenticated != true)
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsJsonAsync(new { error = "Unauthorized" });
+            return;
+        }
+
+        if (isPrivilegedHealthPath && !context.User.IsInRole("Admin"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { error = "Forbidden" });
             return;
         }
 

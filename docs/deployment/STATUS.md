@@ -90,3 +90,5 @@ The API endpoint `GET /health/backend` returned operational details while the `/
 The public API health routes `/health` and `/health/ready` now return a readiness summary without the session store name or detailed checks/error messages. Detailed checks remain internal to readiness evaluation; `/health/backend` remains restricted to Admin. Health and dashboard regression tests pass 9/9. This update is local and not deployed.
 
 The rate-limit bypass now applies only to the public `/health`, `/health/live` and `/health/ready` probes. The Admin-only `/health/backend` endpoint uses the normal global and Redis-backed rate limiters. Regression tests confirm an authenticated burst is throttled while public health remains available. This change is local and not deployed.
+
+The auth middleware now leaves only the exact `/health`, `/health/live` and `/health/ready` probe paths public. Other `/health/*` paths require the Admin role even if a future handler is accidentally added without endpoint authorization metadata. Security endpoint tests pass 33/33; this source change is not deployed.
