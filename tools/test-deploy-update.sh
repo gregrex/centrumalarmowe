@@ -88,6 +88,39 @@ fi
 }
 echo "PASS: checksum for a different file is rejected before backup or deployment."
 
+printf 'not a tar archive\n' > "$PACKAGE_DIR/release.tar.gz"
+(cd "$PACKAGE_DIR" && sha256sum release.tar.gz > release.tar.gz.sha256)
+if run_update >/dev/null 2>&1; then
+  echo "FAIL: deploy accepted a checksum-valid non-tar archive." >&2
+  exit 1
+fi
+[[ ! -e "$BACKUP_MARKER" && ! -e "$DOCKER_LOG" ]] || {
+  echo "FAIL: invalid archive reached backup or Docker operations." >&2; exit 1;
+}
+[[ "$(cat "$APP_DIR/app-marker.txt")" == 'original application' ]] || {
+  echo "FAIL: invalid archive modified the application tree." >&2; exit 1;
+}
+echo "PASS: invalid archive is rejected before backup or deployment."
+
+printf 'package-secret=must-not-deploy\n' > "$SOURCE_DIR/.env"
+tar -czf "$PACKAGE_DIR/release.tar.gz" -C "$SOURCE_DIR" .
+(cd "$PACKAGE_DIR" && sha256sum release.tar.gz > release.tar.gz.sha256)
+if run_update >/dev/null 2>&1; then
+  echo "FAIL: deploy accepted an archive containing .env." >&2
+  exit 1
+fi
+[[ ! -e "$BACKUP_MARKER" && ! -e "$DOCKER_LOG" ]] || {
+  echo "FAIL: archive with .env reached backup or Docker operations." >&2; exit 1;
+}
+[[ "$(cat "$APP_DIR/app-marker.txt")" == 'original application' ]] || {
+  echo "FAIL: archive with .env modified the application tree." >&2; exit 1;
+}
+[[ "$(cat "$APP_DIR/.env")" == 'production-secret=keep' ]] || {
+  echo "FAIL: archive with .env replaced the production environment file." >&2; exit 1;
+}
+echo "PASS: archive containing .env is rejected before backup or deployment."
+
+rm "$SOURCE_DIR/.env"
 tar -czf "$PACKAGE_DIR/release.tar.gz" -C "$SOURCE_DIR" .
 (cd "$PACKAGE_DIR" && sha256sum release.tar.gz > release.tar.gz.sha256)
 run_update >/dev/null
