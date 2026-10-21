@@ -86,3 +86,5 @@ Proxy trust hardening prepared locally (2026-10-21): production API now requires
 ## Local security fix prepared — 2026-10-21
 
 The API endpoint `GET /health/backend` returned operational details while the `/health/*` prefix was exempt from the global auth middleware. Local source now applies `AdminOnly`. Regression tests verify anonymous `401`, game-role `403`, and Admin `200`; the AdminWeb dashboard integration still retrieves live backend data using its server-side Admin JWT (targeted tests 2/2). This source change has not been deployed, so the public host's behavior is unchanged until a reviewed release is installed.
+
+The public API health routes `/health` and `/health/ready` now return a readiness summary without the session store name or detailed checks/error messages. Detailed checks remain internal to readiness evaluation; `/health/backend` remains restricted to Admin. Health and dashboard regression tests pass 9/9. This update is local and not deployed.

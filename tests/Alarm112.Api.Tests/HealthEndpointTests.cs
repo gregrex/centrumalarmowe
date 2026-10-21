@@ -60,6 +60,21 @@ public sealed class HealthEndpointTests(Alarm112ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(json.GetProperty("ok").GetBoolean());
         Assert.Equal("ready", json.GetProperty("status").GetString());
-        Assert.True(json.GetProperty("checks").GetArrayLength() >= 3);
+        Assert.False(json.TryGetProperty("checks", out _));
+        Assert.False(json.TryGetProperty("store", out _));
+    }
+
+    [Theory]
+    [InlineData("/health")]
+    [InlineData("/health/ready")]
+    public async Task PublicHealth_DoesNotExposeStoreOrDiagnosticChecks(string path)
+    {
+        using var response = await _client.GetAsync(path);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(response.IsSuccessStatusCode);
+        Assert.True(json.GetProperty("ok").GetBoolean());
+        Assert.False(json.TryGetProperty("store", out _));
+        Assert.False(json.TryGetProperty("checks", out _));
     }
 }

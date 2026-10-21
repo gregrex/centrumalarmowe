@@ -6,8 +6,8 @@ using System.Text.Json;
 namespace Alarm112.Api.Tests;
 
 /// <summary>
-/// Tests for the extended health endpoint and new session-3 features.
-/// Covers: health shape with store field, audit middleware transparency, caching headers.
+/// Tests for the public health summary and session-3 features.
+/// Covers: health shape without operational internals, audit middleware transparency, caching headers.
 /// </summary>
 public sealed class Session3FeatureTests(Alarm112ApiFactory factory)
     : IClassFixture<Alarm112ApiFactory>
@@ -24,17 +24,6 @@ public sealed class Session3FeatureTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
-    public async Task Health_HasStoreField()
-    {
-        var response = await _client.GetAsync("/health");
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(json.TryGetProperty("store", out var store),
-            "Health response should include 'store' field indicating the session store type.");
-        Assert.False(string.IsNullOrWhiteSpace(store.GetString()),
-            "store field should not be empty.");
-    }
-
-    [Fact]
     public async Task Health_HasUtcField()
     {
         var response = await _client.GetAsync("/health");
@@ -44,13 +33,11 @@ public sealed class Session3FeatureTests(Alarm112ApiFactory factory)
     }
 
     [Fact]
-    public async Task Health_StoreIsInMemory_WhenInMemoryConfigured()
+    public async Task Health_DoesNotExposeSessionStoreImplementation()
     {
         var response = await _client.GetAsync("/health");
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var store = json.GetProperty("store").GetString();
-        // Test environment uses InMemorySessionStore
-        Assert.Equal("InMemorySessionStore", store);
+        Assert.False(json.TryGetProperty("store", out _));
     }
 
     // ─── Audit logging transparency ───────────────────────────────────────────

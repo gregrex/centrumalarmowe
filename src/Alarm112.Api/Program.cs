@@ -330,17 +330,19 @@ app.MapGet("/health/live", () =>
 app.MapGet("/health/ready", (ISessionStore store, IContentBundleLoader contentBundleLoader) =>
 {
     var report = OperationalHealth.CreateReadinessReport(store, contentBundleLoader);
+    var publicReport = OperationalHealth.ToPublicReport(report);
     return report.Ok
-        ? Results.Ok(report)
-        : Results.Json(report, statusCode: StatusCodes.Status503ServiceUnavailable);
+        ? Results.Ok(publicReport)
+        : Results.Json(publicReport, statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 
 app.MapGet("/health", (ISessionStore store, IContentBundleLoader contentBundleLoader) =>
 {
     var report = OperationalHealth.CreateReadinessReport(store, contentBundleLoader);
+    var publicReport = OperationalHealth.ToPublicReport(report);
     return report.Ok
-        ? Results.Ok(report)
-        : Results.Json(report, statusCode: StatusCodes.Status503ServiceUnavailable);
+        ? Results.Ok(publicReport)
+        : Results.Json(publicReport, statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 
 app.MapGet("/health/backend", async (

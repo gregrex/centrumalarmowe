@@ -41,6 +41,9 @@ internal static class OperationalHealth
             checks);
     }
 
+    public static PublicApiHealthReportDto ToPublicReport(ApiHealthReportDto report)
+        => new(report.Ok, report.Service, report.Version, report.Status, report.Utc);
+
     private static ApiHealthCheckDto BuildContentRootCheck(string dataRoot)
     {
         var ok = Directory.Exists(dataRoot);
@@ -111,6 +114,13 @@ internal sealed record ApiHealthReportDto(
     string? Store,
     DateTimeOffset Utc,
     IReadOnlyList<ApiHealthCheckDto> Checks);
+
+internal sealed record PublicApiHealthReportDto(
+    bool Ok,
+    string Service,
+    string Version,
+    string Status,
+    DateTimeOffset Utc);
 
 internal sealed record ApiHealthCheckDto(
     string Name,
