@@ -99,6 +99,60 @@ public class SessionServiceTests
     }
 
     [Fact]
+    public async Task ApplyAction_Dispatch_AcceptsEscalatedIncident()
+    {
+        var service = CreateService(out var store);
+        var created = await service.CreateDemoSessionAsync(default);
+        var incident = created.Incidents.First();
+        var unit = created.Units.First();
+        store.Save(created with
+        {
+            Incidents = created.Incidents.Select(item => item.IncidentId == incident.IncidentId
+                ? item with { Status = "escalated" }
+                : item).ToList()
+        });
+
+        var result = await service.ApplyActionAsync(
+            created.SessionId,
+            MakeAction(created.SessionId, "dispatch", $"{{\"incidentId\":\"{incident.IncidentId}\",\"unitId\":\"{unit.UnitId}\"}}"),
+            default);
+
+        Assert.True(result.Success, result.Message);
+        var after = store.TryGet(created.SessionId);
+        Assert.NotNull(after);
+        Assert.Equal("dispatched", after!.Incidents.First().Status);
+        Assert.Equal("dispatched", after.Units.First().Status);
+    }
+
+    [Fact]
+    public async Task ApplyBotAction_RejectsIfRoleReturnedToHumanBeforeActionLock()
+    {
+        var service = CreateService(out var store);
+        var created = await service.CreateDemoSessionAsync(default);
+        var returnedToHuman = created with
+        {
+            Roles = created.Roles.Select(role => role.Role == "Dispatcher"
+                ? role with { HasHuman = true, HasBot = false, OccupantId = "dispatcher-player" }
+                : role).ToList()
+        };
+        store.Save(returnedToHuman);
+        var incident = created.Incidents.First();
+        var unit = created.Units.First();
+        var action = MakeAction(created.SessionId, "dispatch", $"{{\"incidentId\":\"{incident.IncidentId}\",\"unitId\":\"{unit.UnitId}\"}}");
+        action.ActorId = "bot:Dispatcher";
+        action.Role = "Dispatcher";
+
+        var result = await service.ApplyBotActionAsync(created.SessionId, action, default);
+
+        Assert.False(result.Success);
+        Assert.Contains("no longer controls role", result.Message, StringComparison.Ordinal);
+        var after = store.TryGet(created.SessionId);
+        Assert.NotNull(after);
+        Assert.Equal("pending", after!.Incidents.First().Status);
+        Assert.Contains(after.Roles, role => role.Role == "Dispatcher" && role.HasHuman && !role.HasBot);
+    }
+
+    [Fact]
     public async Task ApplyAction_Escalate_ChangesIncidentToEscalated()
     {
         var service = CreateService(out _);

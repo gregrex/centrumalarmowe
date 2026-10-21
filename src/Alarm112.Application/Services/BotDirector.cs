@@ -43,7 +43,7 @@ public sealed class BotDirector : IBotDirector
         if (profiles.Length == 0) return;
 
         var snapshot = _store.TryGet(sessionId);
-        if (snapshot is null) return;
+        if (snapshot is null || !CanActInSessionState(snapshot.State)) return;
 
         var botRoles = snapshot.Roles.Where(r => !r.HasHuman && r.HasBot).ToList();
         if (botRoles.Count == 0) return;
@@ -54,16 +54,22 @@ public sealed class BotDirector : IBotDirector
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            snapshot = _store.TryGet(sessionId);
+            if (snapshot is null || !CanActInSessionState(snapshot.State)) return;
+            var currentRole = snapshot.Roles.FirstOrDefault(
+                current => string.Equals(current.Role, role.Role, StringComparison.OrdinalIgnoreCase));
+            if (currentRole is null || currentRole.HasHuman || !currentRole.HasBot)
+                continue;
+
             // Okno ochronne po reconnect: 10s — bot nie ingeruje
             var protectionKey = $"bot:protected:{sessionId}:{role.Role}";
             if (await _cache.GetAsync<string>(protectionKey, cancellationToken) is not null)
                 continue;
 
-            snapshot = _store.TryGet(sessionId) ?? snapshot;
             if (CreateBotAction(sessionId, role.Role, profile, snapshot) is not { } action)
                 continue;
 
-            var result = await _sessionService.ApplyActionAsync(sessionId, action, cancellationToken);
+            var result = await _sessionService.ApplyBotActionAsync(sessionId, action, cancellationToken);
             if (!result.Success)
             {
                 _logger.LogDebug("Bot action {ActionType} was rejected for session {SessionId}: {Message}",
@@ -76,6 +82,10 @@ public sealed class BotDirector : IBotDirector
                 sessionId, role.Role, action.ActionType, reason, DateTimeOffset.UtcNow), cancellationToken);
         }
     }
+
+    private static bool CanActInSessionState(string? state) =>
+        string.Equals(state, "Active", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(state, "Recovery", StringComparison.OrdinalIgnoreCase);
 
 
     private async Task<BotProfileConfig[]> GetProfilesAsync(CancellationToken cancellationToken)

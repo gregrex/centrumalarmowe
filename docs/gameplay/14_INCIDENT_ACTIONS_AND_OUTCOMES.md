@@ -21,6 +21,9 @@
 - false alarm confirmed,
 - failed due to delay.
 
+## Dispatch state progression
+An incident may be dispatched directly from `pending` or after it has been escalated to `escalated`; escalation changes who coordinates the response, not whether dispatch is allowed. `resolved` and already `dispatched` incidents cannot be dispatched again. Normal flow is `pending` → `dispatched` → `resolved`, with the optional coordinator handoff `pending` → `escalated` → `dispatched`.
+
 ## Pressure impact examples
 - correct first response: -2 pressure,
 - delayed response: +4 pressure,

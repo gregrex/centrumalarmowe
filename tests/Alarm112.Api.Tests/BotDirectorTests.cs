@@ -53,7 +53,8 @@ public class BotDirectorTests
         bool hasBotRole = true,
         bool hasHumanRole = false,
         string incidentStatus = "pending",
-        string unitStatus = "available")
+        string unitStatus = "available",
+        string state = "Active")
     {
         var roles = new List<RoleSlotDto>
         {
@@ -71,7 +72,7 @@ public class BotDirectorTests
         return new SessionSnapshotDto(
             SessionId: sessionId,
             SessionCode: "TEST",
-            State: "Active",
+            State: state,
             Roles: roles,
             Incidents: incidents,
             Units: units,
@@ -105,6 +106,74 @@ public class BotDirectorTests
     }
 
     [Fact]
+    public async Task ExecuteBotTick_SummarySession_DoesNotCheckBotProtectionOrAct()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var cache = new CountingDistributedCacheService();
+        var dataRoot = Path.Combine(FindSolutionRoot(), "data");
+        var bot = new BotDirector(store, svc, new JsonContentBundleLoader(dataRoot), new InMemoryBotActionLog(),
+            cache, NullLogger<BotDirector>.Instance);
+        store.Save(MakeSnapshot("sess-summary", state: "Summary"));
+
+        await bot.ExecuteBotTickAsync("sess-summary", CancellationToken.None);
+
+        Assert.Equal(0, cache.GetCalls);
+        var after = store.TryGet("sess-summary");
+        Assert.NotNull(after);
+        Assert.Equal("Summary", after!.State);
+        Assert.Equal("pending", after.Incidents.First().Status);
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_WhenSessionEntersSummaryBetweenRoles_StopsBeforeNextRole()
+    {
+        var innerStore = CreateStore();
+        innerStore.Save(MakeSnapshot("sess-summary-between-roles"));
+        var changingStore = new SnapshotTransformAfterFirstReadSessionStore(
+            innerStore, snapshot => snapshot with { State = "Summary" });
+        var svc = CreateSessionService(innerStore);
+        var cache = new CountingDistributedCacheService();
+        var dataRoot = Path.Combine(FindSolutionRoot(), "data");
+        var bot = new BotDirector(changingStore, svc, new JsonContentBundleLoader(dataRoot), new InMemoryBotActionLog(),
+            cache, NullLogger<BotDirector>.Instance);
+
+        await bot.ExecuteBotTickAsync("sess-summary-between-roles", CancellationToken.None);
+
+        Assert.Equal(2, changingStore.ReadCalls);
+        Assert.Equal(0, cache.GetCalls);
+        var after = innerStore.TryGet("sess-summary-between-roles");
+        Assert.NotNull(after);
+        Assert.Equal("pending", after!.Incidents.First().Status);
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_WhenHumanReturnsBeforeBotAction_SkipsThatRole()
+    {
+        var innerStore = CreateStore();
+        innerStore.Save(MakeSnapshot("sess-human-returned"));
+        var changingStore = new SnapshotTransformAfterFirstReadSessionStore(innerStore, snapshot => snapshot with
+        {
+            Roles = snapshot.Roles.Select(role => role.Role == "Dispatcher"
+                ? role with { HasHuman = true, HasBot = false, OccupantId = "returning-player" }
+                : role).ToList()
+        });
+        var svc = CreateSessionService(innerStore);
+        var cache = new CountingDistributedCacheService();
+        var dataRoot = Path.Combine(FindSolutionRoot(), "data");
+        var bot = new BotDirector(changingStore, svc, new JsonContentBundleLoader(dataRoot), new InMemoryBotActionLog(),
+            cache, NullLogger<BotDirector>.Instance);
+
+        await bot.ExecuteBotTickAsync("sess-human-returned", CancellationToken.None);
+
+        Assert.Equal(2, changingStore.ReadCalls);
+        Assert.Equal(0, cache.GetCalls);
+        var after = innerStore.TryGet("sess-human-returned");
+        Assert.NotNull(after);
+        Assert.Equal("pending", after!.Incidents.First().Status);
+    }
+
+    [Fact]
     public async Task ExecuteBotTick_SessionWithBotRoleAndRealProfiles_DispatchesPendingIncident()
     {
         var store = CreateStore();
@@ -118,6 +187,22 @@ public class BotDirectorTests
         var after = store.TryGet("sess-with-bot");
         Assert.NotNull(after);
         Assert.Equal("dispatched", after!.Incidents.First().Status);
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_DispatchesEscalatedIncidentWithoutRejectedAction()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+        store.Save(MakeSnapshot("sess-dispatch-escalated", incidentStatus: "escalated"));
+
+        await bot.ExecuteBotTickAsync("sess-dispatch-escalated", CancellationToken.None);
+
+        var after = store.TryGet("sess-dispatch-escalated");
+        Assert.NotNull(after);
+        Assert.Equal("dispatched", after!.Incidents.First().Status);
+        Assert.Equal("dispatched", after.Units.First().Status);
     }
 
     [Fact]
@@ -369,4 +454,50 @@ internal sealed class StubContentBundleLoader : IContentBundleLoader
 
     public Task<T> LoadReferenceAsync<T>(string fileName, CancellationToken cancellationToken = default)
         => Task.FromResult(default(T)!);
+}
+
+internal sealed class CountingDistributedCacheService : IDistributedCacheService
+{
+    public int GetCalls { get; private set; }
+
+    public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) where T : class
+    {
+        GetCalls++;
+        return Task.FromResult<T?>(null);
+    }
+
+    public Task SetAsync<T>(string key, T value, TimeSpan ttl, CancellationToken cancellationToken = default) where T : class
+        => Task.CompletedTask;
+
+    public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<long?> IncrementAsync(string key, TimeSpan ttl, CancellationToken cancellationToken = default)
+        => Task.FromResult<long?>(null);
+
+    public Task<T> GetOrSetAsync<T>(string key, Func<Task<T>> factory, TimeSpan ttl, CancellationToken cancellationToken = default) where T : class
+        => factory();
+}
+
+internal sealed class SnapshotTransformAfterFirstReadSessionStore(
+    ISessionStore inner,
+    Func<SessionSnapshotDto, SessionSnapshotDto> transform) : ISessionStore
+{
+    public int ReadCalls { get; private set; }
+
+    public SessionSnapshotDto? TryGet(string sessionId)
+    {
+        ReadCalls++;
+        var snapshot = inner.TryGet(sessionId);
+        return snapshot is not null && ReadCalls > 1 ? transform(snapshot) : snapshot;
+    }
+
+    public SessionSnapshotDto GetOrAdd(string sessionId, Func<string, SessionSnapshotDto> factory)
+        => inner.GetOrAdd(sessionId, factory);
+
+    public void Save(SessionSnapshotDto snapshot) => inner.Save(snapshot);
+
+    public IReadOnlyList<string> GetActiveSessionIds() => inner.GetActiveSessionIds();
+
+    public bool Remove(string sessionId) => inner.Remove(sessionId);
 }

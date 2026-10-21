@@ -113,7 +113,23 @@ public sealed class SessionService : ISessionService
     /// Przetwarza akcję gracza lub bota w kontekście sesji.
     /// Idempotentne: ponowne wywołanie z tym samym <c>CorrelationId</c> zwraca poprzedni wynik z <c>Duplicate=true</c>.
     /// </summary>
-    public async Task<SessionActionResultDto> ApplyActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken)
+    public Task<SessionActionResultDto> ApplyActionAsync(
+        string sessionId,
+        SessionActionDto action,
+        CancellationToken cancellationToken) =>
+        ApplyActionCoreAsync(sessionId, action, requireBotRole: false, cancellationToken);
+
+    public Task<SessionActionResultDto> ApplyBotActionAsync(
+        string sessionId,
+        SessionActionDto action,
+        CancellationToken cancellationToken) =>
+        ApplyActionCoreAsync(sessionId, action, requireBotRole: true, cancellationToken);
+
+    private async Task<SessionActionResultDto> ApplyActionCoreAsync(
+        string sessionId,
+        SessionActionDto action,
+        bool requireBotRole,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -149,6 +165,19 @@ public sealed class SessionService : ISessionService
                     sessionId,
                     action.ActionType,
                     $"Actions are not accepted while session is in state '{snapshot.State}'.");
+                await _cache.SetAsync(cacheKey, rejected, ActionIdempotencyTtl, cancellationToken);
+                return rejected;
+            }
+
+            if (requireBotRole && !snapshot.Roles.Any(role =>
+                    string.Equals(role.Role, action.Role, StringComparison.OrdinalIgnoreCase) &&
+                    !role.HasHuman && role.HasBot))
+            {
+                var rejected = new SessionActionResultDto(
+                    false,
+                    sessionId,
+                    action.ActionType,
+                    $"Bot no longer controls role '{action.Role}'.");
                 await _cache.SetAsync(cacheKey, rejected, ActionIdempotencyTtl, cancellationToken);
                 return rejected;
             }
@@ -277,7 +306,8 @@ public sealed class SessionService : ISessionService
         if (incident is null)
             return new ActionOutcome(snapshot, false, $"Incident '{payload.IncidentId}' was not found.");
 
-        if (!string.Equals(incident.Status, "pending", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(incident.Status, "pending", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(incident.Status, "escalated", StringComparison.OrdinalIgnoreCase))
         {
             return new ActionOutcome(snapshot, false, $"Incident '{payload.IncidentId}' is not dispatchable from status '{incident.Status}'.");
         }

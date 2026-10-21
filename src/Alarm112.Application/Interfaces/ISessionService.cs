@@ -8,6 +8,7 @@ public interface ISessionService
     Task<SessionSnapshotDto> CreateDemoSessionAsync(CancellationToken cancellationToken);
     Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken);
     Task<SessionActionResultDto> ApplyActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken);
+    Task<SessionActionResultDto> ApplyBotActionAsync(string sessionId, SessionActionDto action, CancellationToken cancellationToken);
     Task<SessionStateTransitionDto> TransitionStateAsync(
         string sessionId,
         string targetState,

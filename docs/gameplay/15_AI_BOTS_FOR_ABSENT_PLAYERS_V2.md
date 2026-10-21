@@ -20,6 +20,7 @@ Bots exist to keep the match alive when:
 - reconnecting player sees a reclaim banner,
 - human can reclaim instantly when safe,
 - critical in-flight dispatch is not interrupted mid-command.
+- bot acts only in `Active`/`Recovery` and rechecks that the current role is still bot-controlled before each action; the session service repeats this check under the session lock so a concurrent human reclaim wins cleanly.
 
 ## Quality rules
 - bots should use dictionaries and reference data, not hardcoded magic,
