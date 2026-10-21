@@ -25,7 +25,7 @@ printf 'production-secret=keep\n' > "$APP_DIR/.env"
 printf 'services: {}\n' > "$SOURCE_DIR/deploy/ovh/compose.production.yml"
 printf 'updated application\n' > "$SOURCE_DIR/app-marker.txt"
 tar -czf "$PACKAGE_DIR/release.tar.gz" -C "$SOURCE_DIR" .
-sha256sum "$PACKAGE_DIR/release.tar.gz" > "$PACKAGE_DIR/release.tar.gz.sha256"
+(cd "$PACKAGE_DIR" && sha256sum release.tar.gz > release.tar.gz.sha256)
 
 cat > "$APP_DIR/deploy/ovh/backup.sh" <<'BACKUP'
 #!/usr/bin/env bash
@@ -60,7 +60,7 @@ fi
 }
 echo "PASS: missing checksum is rejected before backup, Docker or file changes."
 
-sha256sum "$PACKAGE_DIR/release.tar.gz" > "$PACKAGE_DIR/release.tar.gz.sha256"
+(cd "$PACKAGE_DIR" && sha256sum release.tar.gz > release.tar.gz.sha256)
 printf 'tampered\n' >> "$PACKAGE_DIR/release.tar.gz"
 if run_update >/dev/null 2>&1; then
   echo "FAIL: deploy accepted a package with a mismatched checksum." >&2
@@ -74,8 +74,22 @@ fi
 }
 echo "PASS: checksum mismatch is rejected before backup, Docker or file changes."
 
+printf 'unrelated fixture\n' > "$PACKAGE_DIR/other-file.txt"
+(cd "$PACKAGE_DIR" && sha256sum other-file.txt > release.tar.gz.sha256)
+if run_update >/dev/null 2>&1; then
+  echo "FAIL: deploy accepted a checksum sidecar for a different file." >&2
+  exit 1
+fi
+[[ ! -e "$BACKUP_MARKER" && ! -e "$DOCKER_LOG" ]] || {
+  echo "FAIL: unrelated checksum entry reached backup or Docker operations." >&2; exit 1;
+}
+[[ "$(cat "$APP_DIR/app-marker.txt")" == 'original application' ]] || {
+  echo "FAIL: unrelated checksum entry modified the application tree." >&2; exit 1;
+}
+echo "PASS: checksum for a different file is rejected before backup or deployment."
+
 tar -czf "$PACKAGE_DIR/release.tar.gz" -C "$SOURCE_DIR" .
-sha256sum "$PACKAGE_DIR/release.tar.gz" > "$PACKAGE_DIR/release.tar.gz.sha256"
+(cd "$PACKAGE_DIR" && sha256sum release.tar.gz > release.tar.gz.sha256)
 run_update >/dev/null
 [[ "$(cat "$APP_DIR/app-marker.txt")" == 'updated application' ]] || {
   echo "FAIL: valid package did not update the application tree." >&2; exit 1;

@@ -20,6 +20,21 @@ CHECKSUM_FILE="${PACKAGE_NAME}.sha256"
   echo "Brak checksum sidecar: ${PACKAGE_DIR}/${CHECKSUM_FILE}" >&2
   exit 1
 }
+mapfile -t CHECKSUM_LINES < "${PACKAGE_DIR}/${CHECKSUM_FILE}"
+[[ "${#CHECKSUM_LINES[@]}" -eq 1 ]] || {
+  echo "Checksum sidecar musi zawierać dokładnie jeden wpis." >&2
+  exit 1
+}
+if [[ "${CHECKSUM_LINES[0]}" =~ ^([[:xdigit:]]{64})[[:space:]]+(\*?)(.*)$ ]]; then
+  CHECKSUM_NAME="${BASH_REMATCH[3]}"
+else
+  echo "Niepoprawny wpis checksum sidecara." >&2
+  exit 1
+fi
+[[ "$CHECKSUM_NAME" == "$PACKAGE_NAME" ]] || {
+  echo "Checksum sidecar nie wskazuje paczki: $PACKAGE_NAME" >&2
+  exit 1
+}
 (cd -- "$PACKAGE_DIR" && sha256sum --check --strict "$CHECKSUM_FILE")
 
 TMP_DIR="$(mktemp -d /tmp/centrum-alarmowe-update.XXXXXX)"
