@@ -92,3 +92,7 @@ The public API health routes `/health` and `/health/ready` now return a readines
 The rate-limit bypass now applies only to the public `/health`, `/health/live` and `/health/ready` probes. The Admin-only `/health/backend` endpoint uses the normal global and Redis-backed rate limiters. Regression tests confirm an authenticated burst is throttled while public health remains available. This change is local and not deployed.
 
 The auth middleware now leaves only the exact `/health`, `/health/live` and `/health/ready` probe paths public. Other `/health/*` paths require the Admin role even if a future handler is accidentally added without endpoint authorization metadata. Security endpoint tests pass 33/33; this source change is not deployed.
+
+## Rollback exactness hardening — 2026-10-21
+
+`rollback.sh` now removes files from newer releases before restoring the verified source archive, preventing mixed-version trees. Before any safety snapshot or mutation it requires a non-symlink application directory whose resolved final path is named `centrum-alarmowe`. The mocked rollback fixture confirms invalid checksum and unsafe target fail before mutation, and a valid restore removes a newer-only file while restoring source and `.env` and rebuilding/restarting through mock Docker. No production host or real backup was accessed; staging recovery evidence remains outstanding.

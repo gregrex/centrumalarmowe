@@ -11,7 +11,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-APP_DIR="${TMP_DIR}/app"
+APP_DIR="${TMP_DIR}/centrum-alarmowe"
 SOURCE_DIR="${TMP_DIR}/source"
 BACKUP_DIR="${TMP_DIR}/backup"
 MOCK_BIN="${TMP_DIR}/bin"
@@ -22,6 +22,7 @@ cp "${SCRIPT_DIR}/../deploy/ovh/rollback.sh" "$APP_DIR/deploy/ovh/rollback.sh"
 cp "${SCRIPT_DIR}/../deploy/ovh/verify-backup.sh" "$APP_DIR/deploy/ovh/verify-backup.sh"
 printf 'services: {}\n' > "$APP_DIR/deploy/ovh/compose.production.yml"
 printf 'original application\n' > "$APP_DIR/restore-marker.txt"
+printf 'file from newer release\n' > "$APP_DIR/stale-release-file.txt"
 printf 'original-env=keep\n' > "$APP_DIR/.env"
 printf 'restored application\n' > "$SOURCE_DIR/restore-marker.txt"
 printf 'services: {}\n' > "$SOURCE_DIR/deploy/ovh/compose.production.yml"
@@ -68,6 +69,22 @@ fi
 }
 echo "PASS: corrupt backup stops before snapshot, Docker or file changes."
 
+UNSAFE_APP_DIR="${TMP_DIR}/unsafe-target"
+mkdir -p "$UNSAFE_APP_DIR/deploy/ovh"
+printf 'must remain untouched\n' > "$UNSAFE_APP_DIR/marker.txt"
+if PATH="${MOCK_BIN}:${PATH}" APP_DIR="$UNSAFE_APP_DIR" \
+    COMPOSE_FILE="$UNSAFE_APP_DIR/deploy/ovh/compose.production.yml" \
+    ENV_FILE="$UNSAFE_APP_DIR/.env" DOCKER_LOG="$DOCKER_LOG" \
+    SNAPSHOT_MARKER="$SNAPSHOT_MARKER" \
+    bash "$APP_DIR/deploy/ovh/rollback.sh" "$BACKUP_DIR" >/dev/null 2>&1; then
+  echo "FAIL: rollback accepted an APP_DIR outside the expected application target." >&2
+  exit 1
+fi
+[[ "$(cat "$UNSAFE_APP_DIR/marker.txt")" == 'must remain untouched' && ! -e "$SNAPSHOT_MARKER" && ! -e "$DOCKER_LOG" ]] || {
+  echo "FAIL: unsafe APP_DIR reached mutation or Docker operations." >&2; exit 1;
+}
+echo "PASS: unexpected APP_DIR is rejected before mutation."
+
 printf 'database fixture\n' > "$BACKUP_DIR/database.sql"
 write_checksums
 PATH="${MOCK_BIN}:${PATH}" APP_DIR="$APP_DIR" \
@@ -78,6 +95,9 @@ PATH="${MOCK_BIN}:${PATH}" APP_DIR="$APP_DIR" \
 
 [[ "$(cat "$APP_DIR/restore-marker.txt")" == 'restored application' ]] || {
   echo "FAIL: valid backup did not restore the application source." >&2; exit 1;
+}
+[[ ! -e "$APP_DIR/stale-release-file.txt" ]] || {
+  echo "FAIL: rollback retained a file from the newer release." >&2; exit 1;
 }
 [[ "$(cat "$APP_DIR/.env")" == 'restored-env=fixture' ]] || {
   echo "FAIL: valid backup did not restore the environment file." >&2; exit 1;
