@@ -96,3 +96,7 @@ The auth middleware now leaves only the exact `/health`, `/health/live` and `/he
 ## Rollback exactness hardening — 2026-10-21
 
 `rollback.sh` now removes files from newer releases before restoring the verified source archive, preventing mixed-version trees. Before any safety snapshot or mutation it requires a non-symlink application directory whose resolved final path is named `centrum-alarmowe`. The mocked rollback fixture confirms invalid checksum and unsafe target fail before mutation, and a valid restore removes a newer-only file while restoring source and `.env` and rebuilding/restarting through mock Docker. No production host or real backup was accessed; staging recovery evidence remains outstanding.
+
+## Hosted CI result and fixes — 2026-10-21
+
+Exact-SHA run `39595341566` on `cb6ccf2b9454dfdb7c42ef496988715329200486` passed Gitleaks, NuGet audit, backend build/tests, Web bundle check and Windows/Android validation builds. It failed the Linux PowerShell client-contract gate because a one-item pipeline result was unwrapped before `.Count`, and failed iOS because the latest workload required Xcode 27.1 while the runner had 26.6. The client checker now forces array semantics and the iOS workflow pins workload set `10.0.401`, whose installed iOS SDK 26.5.10318 targets Xcode 26.6. Docker, E2E, PostgreSQL and attestation jobs were skipped as downstream dependencies. Fixes are committed/pushed separately; a new hosted run must verify them. No deployment occurred.

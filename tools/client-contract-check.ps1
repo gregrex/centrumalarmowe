@@ -21,9 +21,9 @@ foreach ($check in $checks) {
     }
 }
 
-$bundleConfigurations = @("Debug", "Release") | Where-Object {
+$bundleConfigurations = @(@("Debug", "Release") | Where-Object {
     Test-Path -LiteralPath (Join-Path $root "artifacts/bin/Alarm112.AdminWeb/$_/net10.0/wwwroot/game/index.html")
-}
+})
 if ($bundleConfigurations.Count -eq 0) {
     Write-Host "FAIL: no built AdminWeb /game bundle found under artifacts/bin" -ForegroundColor Red
     $failed++

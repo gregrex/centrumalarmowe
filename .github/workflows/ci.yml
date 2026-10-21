@@ -471,7 +471,7 @@ jobs:
         dotnet-version: '10.0.x'
 
     - name: Install .NET iOS workload
-      run: dotnet workload install ios
+      run: dotnet workload install ios --version 10.0.401
 
     - name: Restore iOS client
       run: dotnet restore client-stride/Alarm112.iOS/Alarm112.iOS.csproj -r iossimulator-arm64
