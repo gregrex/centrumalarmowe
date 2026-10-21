@@ -79,7 +79,7 @@ jobs:
         dotnet test Alarm112.sln --no-build -c Release \
           --logger "trx;LogFileName=test-results.trx" \
           --collect:"XPlat Code Coverage" \
-          --results-directory ./coverage
+          --results-directory ./artifacts/ci/coverage
 
     - name: Validate content bundles and client contracts
       run: |
@@ -136,7 +136,7 @@ jobs:
       if: always()
       with:
         name: coverage
-        path: coverage/**/coverage.cobertura.xml
+        path: artifacts/ci/coverage/**/coverage.cobertura.xml
 
   attest-deployment-artifacts:
     name: Attest and verify deployment package
