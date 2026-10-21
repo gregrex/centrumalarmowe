@@ -152,6 +152,25 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // Rate limiting — 200 requests per 10 seconds per IP
 builder.Services.AddRateLimiter(options =>
 {
+    // Always keep a per-process safety limit, including routes that do not
+    // opt into a named endpoint policy. The Redis middleware adds the shared
+    // cross-node limit when available; this global limiter remains the
+    // fail-safe for single-node, development and Redis-outage cases.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase))
+            return RateLimitPartition.GetNoLimiter("health");
+
+        var partitionKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+        {
+            AutoReplenishment = true,
+            PermitLimit = 200,
+            QueueLimit = 0,
+            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+            Window = TimeSpan.FromSeconds(10)
+        });
+    });
     options.AddFixedWindowLimiter("fixed", limiter =>
     {
         limiter.Window = TimeSpan.FromSeconds(10);
