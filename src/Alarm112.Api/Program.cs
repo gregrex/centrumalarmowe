@@ -363,7 +363,7 @@ app.MapGet("/health/backend", async (
         ActiveSessions = sessionCount,
         SessionGcEnabled = gcEnabled
     });
-});
+}).RequireAuthorization("AdminOnly");
 
 static bool IsAnonymousDemoSessionPath(HttpRequest request)
 {

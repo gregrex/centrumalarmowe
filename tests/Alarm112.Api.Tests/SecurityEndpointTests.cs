@@ -43,6 +43,24 @@ public sealed class SecurityEndpointTests(Alarm112ApiFactoryWithAuth factory)
             $"Admin API endpoints must require AdminOnly: {string.Join(", ", unprotected)}");
     }
 
+    [Fact]
+    public async Task BackendHealth_RequiresAdminRole()
+    {
+        using var anonymous = await factory.CreateClient().GetAsync("/health/backend");
+
+        using var playerClient = factory.CreateClient();
+        playerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("Dispatcher"));
+        using var player = await playerClient.GetAsync("/health/backend");
+
+        using var adminClient = factory.CreateClient();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", GenerateToken("Admin"));
+        using var admin = await adminClient.GetAsync("/health/backend");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, player.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+    }
+
     private static string GenerateToken(string role = "Dispatcher", bool expired = false, string? subject = "test-user")
     {
         const string key = "test-key-exactly-32-chars-minimum!!";
