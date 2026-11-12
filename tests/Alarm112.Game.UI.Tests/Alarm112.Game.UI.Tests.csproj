@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Alarm112.Contracts/Alarm112.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\RoleConstants.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\MenuFlowController.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\SceneRouter.cs" />
@@ -48,6 +52,7 @@
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/SfxVoiceBudget.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CityPressurePresentation.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs" />
   </ItemGroup>
 
 </Project>
