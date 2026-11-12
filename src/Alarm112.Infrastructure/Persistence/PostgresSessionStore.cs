@@ -77,6 +77,7 @@ public sealed class PostgresSessionStore : ISessionStore, IDisposable
             if (reader.Read())
             {
                 var existing = JsonSerializer.Deserialize<SessionSnapshotDto>(reader.GetString(0), _json)!;
+                reader.Close();
                 transaction.Commit();
                 return existing;
             }
