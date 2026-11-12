@@ -11,6 +11,7 @@ public interface IOperationsBoardService
     Task<IReadOnlyCollection<MapFilterDto>> GetMapFiltersAsync(CancellationToken cancellationToken);
     Task<RoutePreviewDto> PreviewRouteAsync(string sessionId, RoutePreviewRequestDto request, CancellationToken cancellationToken);
     Task<SharedActionAckDto> ResolveSharedActionAsync(string sessionId, SharedActionDto action, CancellationToken cancellationToken);
+    Task<SharedActionQueueDto> GetSharedActionQueueAsync(string sessionId, CancellationToken cancellationToken);
 
     // ── V26: Operator + Dispatcher demo views ──────────────────────────────────
     /// <summary>DEV/DEMO: Statyczny widok intake operatora z fiksowanymi danymi.</summary>

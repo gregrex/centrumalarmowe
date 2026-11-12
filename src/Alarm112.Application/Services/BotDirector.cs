@@ -66,7 +66,15 @@ public sealed class BotDirector : IBotDirector
             if (await _cache.GetAsync<string>(protectionKey, cancellationToken) is not null)
                 continue;
 
-            if (CreateBotAction(sessionId, role.Role, profile, snapshot) is not { } action)
+            // Pacing roli (docs/ai/BOT_TUNING.md, reg.5 w docs/ai/03): cooldownMs profilu trzyma
+            // rolę z dala od kolejnej akcji, dopóki nie minie jej okno. Klucz jest per sesja i per
+            // rola, więc cooldown jednego bota nie blokuje pozostałych ani innych sesji.
+            var cooldownKey = $"bot:cooldown:{sessionId}:{role.Role}";
+            if (await _cache.GetAsync<string>(cooldownKey, cancellationToken) is not null)
+                continue;
+
+            var stabilizing = IsStabilizationMode(snapshot);
+            if (CreateBotAction(sessionId, role.Role, profile, snapshot, stabilizing) is not { } action)
                 continue;
 
             var result = await _sessionService.ApplyBotActionAsync(sessionId, action, cancellationToken);
@@ -80,6 +88,8 @@ public sealed class BotDirector : IBotDirector
             var reason = ExtractReason(action);
             await _log.AppendAsync(new BotActionLogEntry(
                 sessionId, role.Role, action.ActionType, reason, DateTimeOffset.UtcNow), cancellationToken);
+
+            await ApplyRoleCooldownAsync(cooldownKey, profile.CooldownMs, cancellationToken);
         }
     }
 
@@ -87,7 +97,81 @@ public sealed class BotDirector : IBotDirector
         string.Equals(state, "Active", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(state, "Recovery", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Pacing po udanej akcji (docs/ai/BOT_TUNING.md): cooldownMs profilu wyznacza najkrótszy odstęp
+    /// między akcjami tej samej roli w tej samej sesji. Zero albo wartość ujemna wyłącza pacing,
+    /// a wartości spoza zakresu walidacji admina (100-60000 ms) sprowadzamy do tego zakresu, żeby
+    /// uszkodzony plik konfiguracyjny nie zapętlił bota i nie zamroził roli na wiele minut.
+    /// Cooldown ustawiamy tylko po przyjętej akcji — odrzucona akcja nie karze roli czekaniem.
+    /// </summary>
+    private async Task ApplyRoleCooldownAsync(
+        string cooldownKey, int cooldownMs, CancellationToken cancellationToken)
+    {
+        if (cooldownMs <= 0)
+            return;
 
+        var window = TimeSpan.FromMilliseconds(Math.Clamp(cooldownMs, 100, 60_000));
+        await _cache.SetAsync(cooldownKey, "waiting", window, cancellationToken);
+    }
+
+    /// <summary>
+    /// Tryb stabilizacji (docs/ai/06 reg.5, docs/gameplay/07 reg.4): gdy bez gracza jest
+    /// co najmniej połowa ról, dyrektor trzyma sesję w stabilizacji zamiast karać ją eskalacją.
+    /// Dolny próg dwóch ról bez gracza zostawia zwykły takeover przy pojedynczym rozłączeniu.
+    /// </summary>
+    private static bool IsStabilizationMode(SessionSnapshotDto snapshot)
+    {
+        var totalRoles = snapshot.Roles.Count;
+        if (totalRoles == 0)
+            return false;
+
+        var offlineRoles = snapshot.Roles.Count(r => !r.HasHuman);
+        return offlineRoles >= 2 && offlineRoles * 2 >= totalRoles;
+    }
+
+    /// <summary>
+    /// Pasma riskTolerance (docs/ai/BOT_TUNING.md): wartość poniżej 0.3 wymaga wysokiej pewności,
+    /// 0.3-0.7 zostawia próg stylu profilu, a powyżej 0.7 eskaluje przy małej ilości danych.
+    /// Wartość spoza zakresu (brak w profilu) traktujemy jak standardowe pasmo.
+    /// </summary>
+    private static RiskBand ResolveRiskBand(double riskTolerance) => riskTolerance switch
+    {
+        > 0d and < 0.3d  => RiskBand.Cautious,
+        > 0.7d and <= 1d => RiskBand.Aggressive,
+        _                => RiskBand.Standard
+    };
+
+    /// <summary>
+    /// CrisisBot: ostrożne pasmo podnosi próg procedur do 3, agresywne schodzi do 1.
+    /// </summary>
+    private static int BandAdjustedCrisisThreshold(BotProfileConfig profile, int styleThreshold, bool stabilizing)
+    {
+        var threshold = ResolveRiskBand(profile.RiskTolerance) switch
+        {
+            RiskBand.Cautious   => Math.Max(styleThreshold, 3),
+            RiskBand.Aggressive => 1,
+            _                   => styleThreshold
+        };
+
+        return threshold + (stabilizing ? 1 : 0);
+    }
+
+    /// <summary>
+    /// OpsBot: ile incydentów krytycznych wywołuje koordynację priorytetów w danym paśmie.
+    /// </summary>
+    private static int OpsCriticalThreshold(BotProfileConfig profile) => ResolveRiskBand(profile.RiskTolerance) switch
+    {
+        RiskBand.Cautious   => 3,
+        RiskBand.Aggressive => 1,
+        _                   => 2
+    };
+
+    private enum RiskBand
+    {
+        Standard,
+        Cautious,
+        Aggressive
+    }
     private async Task<BotProfileConfig[]> GetProfilesAsync(CancellationToken cancellationToken)
     {
         if (_profiles is not null) return _profiles;
@@ -104,12 +188,13 @@ public sealed class BotDirector : IBotDirector
         string sessionId,
         string role,
         BotProfileConfig profile,
-        SessionSnapshotDto snapshot) => role switch
+        SessionSnapshotDto snapshot,
+        bool stabilizing) => role switch
     {
         "CallOperator"          => CreateCallBotAction(sessionId, role, profile, snapshot),
         "Dispatcher"            => CreateDispatchBotAction(sessionId, role, profile, snapshot),
         "OperationsCoordinator" => CreateOpsBotAction(sessionId, role, profile, snapshot),
-        "CrisisOfficer"         => CreateCrisisBotAction(sessionId, role, profile, snapshot),
+        "CrisisOfficer"         => CreateCrisisBotAction(sessionId, role, profile, snapshot, stabilizing),
         _                       => CreateCallBotAction(sessionId, role, profile, snapshot)
     };
 
@@ -207,7 +292,8 @@ public sealed class BotDirector : IBotDirector
             string.Equals(i.Severity, "critical", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(i.Status, "resolved", StringComparison.OrdinalIgnoreCase));
 
-        if (criticalCount >= 2)
+        // Próg liczby incydentów krytycznych zależy od pasma riskTolerance profilu.
+        if (criticalCount >= OpsCriticalThreshold(profile))
         {
             var topCritical = snapshot.Incidents
                 .Where(i => string.Equals(i.Severity, "critical", StringComparison.OrdinalIgnoreCase))
@@ -245,20 +331,22 @@ public sealed class BotDirector : IBotDirector
     /// Agresywny bot aktywuje procedury przy niższym progu; konserwatywny czeka na pewność.
     /// </summary>
     private static SessionActionDto? CreateCrisisBotAction(
-        string sessionId, string role, BotProfileConfig profile, SessionSnapshotDto snapshot)
+        string sessionId, string role, BotProfileConfig profile, SessionSnapshotDto snapshot, bool stabilizing)
     {
         var criticalIncidents = snapshot.Incidents
             .Where(i => string.Equals(i.Severity, "critical", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        // Próg aktywacji procedur kryzysowych zależy od profilu bota
-        var threshold = profile.Style switch
+        // Próg aktywacji procedur kryzysowych zależy od stylu profilu i pasma riskTolerance.
+        // W trybie stabilizacji próg rośnie o 1 — dyrektor nie dokłada eskalacji osłabionej sesji.
+        var styleThreshold = profile.Style switch
         {
             "aggressive"   => 1,
             "balanced"     => 2,
             "conservative" => 3,
             _              => 2
         };
+        var threshold = BandAdjustedCrisisThreshold(profile, styleThreshold, stabilizing);
 
         if (criticalIncidents.Count >= threshold)
         {
@@ -279,10 +367,24 @@ public sealed class BotDirector : IBotDirector
                 new { procedureType, criticalCount = criticalIncidents.Count, botProfileId = profile.Id });
         }
 
-        // Monitoruj role obsadzone przez boty — jeśli 3+ ról to boty, podnieś alarm
+        // Monitoruj role obsadzone przez boty — jeśli 3+ ról to boty, podnieś alarm.
+        // W trybie stabilizacji nie eskalujemy: crisis_activate podbiłby presję na osłabioną
+        // sesję, więc dyrektor zapisuje koordynacyjny marker stabilizacji (audit trail).
         var botRoleCount = snapshot.Roles.Count(r => !r.HasHuman && r.HasBot);
         if (botRoleCount >= 3)
         {
+            if (stabilizing)
+            {
+                return BuildAction(sessionId, role, "coordinate",
+                    new
+                    {
+                        signal = "stabilization_hold",
+                        botRoleCount,
+                        offlineRoleCount = snapshot.Roles.Count(r => !r.HasHuman),
+                        botProfileId = profile.Id
+                    });
+            }
+
             return BuildAction(sessionId, role, "crisis_activate",
                 new { procedureType = "high_bot_backfill_alert", botRoleCount, botProfileId = profile.Id });
         }

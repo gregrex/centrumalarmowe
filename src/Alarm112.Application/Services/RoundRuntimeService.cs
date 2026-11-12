@@ -9,6 +9,30 @@ namespace Alarm112.Application.Services;
 /// </summary>
 public sealed class RoundRuntimeService : IRoundRuntimeService
 {
+    private const int RoundTickSeconds = 3;
+
+    // Demo (brak sesji) trzyma cisnienie spojne z dema CityStatusDto w PlayableRuntimeService (57).
+    private const int DemoCityPressure = 57;
+
+    // Demo pokazuje SLA najpilniejszego criticala spojne z dema OperationsBoardService (inc.medical.004).
+    private const string DemoSlaIncidentId = "inc.medical.004";
+    private const string DemoSlaSeverity = "critical";
+    private const int DemoSlaSeconds = 75;
+    private const int DemoSlaSecondsRemaining = 47;
+
+    private readonly ISessionStore _sessionStore;
+    private readonly ISharedActionCoordinator? _sharedActions;
+    private readonly IContentBundleLoader? _configLoader;
+    private CityPressureWeights? _resolvedWeights;
+    private IncidentSlaRules? _resolvedSlaRules;
+
+    public RoundRuntimeService(ISessionStore sessionStore, ISharedActionCoordinator? sharedActions = null, IContentBundleLoader? configLoader = null)
+    {
+        _sessionStore = sessionStore;
+        _sharedActions = sharedActions;
+        _configLoader = configLoader;
+    }
+
     /// <summary>Zwraca nakładkę trasy na mapę dla podanej jednostki jadącej do incydentu.</summary>
     /// <param name="sessionId">Identyfikator aktywnej sesji.</param>
     /// <param name="incidentId">Identyfikator incydentu docelowego.</param>
@@ -67,7 +91,173 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
         return Task.FromResult(payload);
     }
 
-    public Task<RoundStateDto> GetRoundStateAsync(string sessionId, CancellationToken cancellationToken)
+    public async Task<RoundStateDto> GetRoundStateAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        var snapshot = _sessionStore.TryGet(sessionId);
+        if (snapshot is null)
+        {
+            return BuildDemoRoundState(sessionId);
+        }
+
+        int elapsed = Math.Max(0, (int)Math.Round((DateTimeOffset.UtcNow - snapshot.CreatedAt).TotalSeconds));
+        int humanPlayers = snapshot.Roles.Count(slot => slot.HasHuman);
+        int botPlayers = snapshot.Roles.Count(slot => slot.HasBot);
+        int openIncidents = snapshot.Incidents.Count(IsOpenIncident);
+        bool hasCritical = snapshot.Incidents.Any(incident => IsOpenIncident(incident) && IsCritical(incident.Severity));
+        int sharedActionsPending = snapshot.Incidents.Count(incident => IsOpenIncident(incident) && IsCritical(incident.Severity));
+        string alertState = hasCritical ? "alert.critical" : openIncidents > 0 ? "alert.warning" : "alert.loaded";
+        string focusIncident = snapshot.Incidents.FirstOrDefault(IsOpenIncident)?.IncidentId ?? string.Empty;
+        IReadOnlyCollection<RolePanelStateDto> panels = snapshot.Roles
+            .Select(slot => new RolePanelStateDto(
+                slot.Role,
+                LayoutKeyFor(slot.Role),
+                slot.HasHuman,
+                slot.HasHuman || slot.HasBot,
+                focusIncident,
+                0,
+                openIncidents,
+                alertState))
+            .ToList();
+
+        int awaitingAck = _sharedActions is null
+            ? 0
+            : await _sharedActions.CountAwaitingAckAsync(sessionId, cancellationToken);
+
+        // Cisnienie miasta liczy serwer (autorytet) - klient prezentuje i adaptuje audio, nie zglasza wlasnych progow.
+        int cityPressure = CityPressurePolicy.Evaluate(snapshot, await ResolveWeightsAsync(cancellationToken));
+
+        // SLA liczy serwer (autorytet IncidentSlaPolicy) - klient prezentuje w HUD i ma tylko rezerwe offline.
+        var slaRules = await ResolveSlaRulesAsync(cancellationToken);
+        var nowUtc = DateTimeOffset.UtcNow;
+
+        // Trwale znaki naruszen SLA trafiaja do snapshotu sesji - raport koncowy ocenia te same fakty.
+        snapshot = MarkSlaBreaches(snapshot, slaRules, nowUtc);
+
+        var sla = IncidentSlaPolicy.Evaluate(snapshot.Incidents, slaRules, nowUtc);
+        int slaBreaches = IncidentSlaPolicy.CountBreaches(snapshot.Incidents);
+
+        var payload = new RoundStateDto(
+            sessionId,
+            sessionId,
+            elapsed / RoundTickSeconds,
+            elapsed,
+            PhaseFor(snapshot.State),
+            humanPlayers,
+            botPlayers,
+            openIncidents,
+            sharedActionsPending,
+            panels,
+            awaitingAck,
+            cityPressure,
+            CityPressurePolicy.BandKey(cityPressure),
+            sla.IncidentId,
+            sla.Severity,
+            sla.SlaSeconds,
+            sla.SecondsRemaining,
+            sla.Overdue,
+            slaBreaches);
+
+        return payload;
+    }
+
+    // Zapisuje trwale znaki naruszen SLA w ISessionStore (docs/implementation/53), zeby raport koncowy
+    // (SessionReportGrader) punktowal dokładnie te same naruszenia, ktore widzial gracz w HUDzie.
+    private SessionSnapshotDto MarkSlaBreaches(SessionSnapshotDto snapshot, IncidentSlaRules rules, DateTimeOffset nowUtc)
+    {
+        int before = IncidentSlaPolicy.CountBreaches(snapshot.Incidents);
+        var incidents = IncidentSlaPolicy.EvaluateMarks(snapshot.Incidents, rules, nowUtc);
+        if (IncidentSlaPolicy.CountBreaches(incidents) == before)
+        {
+            return snapshot;
+        }
+
+        var updated = snapshot with { Incidents = incidents, LastUpdatedAt = nowUtc };
+        _sessionStore.Save(updated);
+        return updated;
+    }
+
+    // Wagi skladnikow cisnienia z data/config/city_pressure_rules.json (liveops); brak pliku = defaults MVP.
+    private async Task<CityPressureWeights> ResolveWeightsAsync(CancellationToken cancellationToken)
+    {
+        var cached = _resolvedWeights;
+        if (cached is not null)
+            return cached;
+
+        CityPressureWeights resolved = new CityPressureWeights();
+        if (_configLoader is not null)
+        {
+            try
+            {
+                var rules = await _configLoader.LoadConfigAsync<CityPressureRulesFile>("city_pressure_rules.json", cancellationToken);
+                if (rules?.CityPressure is not null)
+                    resolved = rules.CityPressure;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                // Brak lub uszkodzony config nie moze zatrzymac stanu rundy - zostaja defaulty MVP.
+            }
+        }
+
+        var sanitized = resolved.Sanitize();
+        _resolvedWeights = sanitized;
+        return sanitized;
+    }
+
+    private sealed record CityPressureRulesFile(CityPressureWeights CityPressure);
+
+    // Progi SLA z data/config/incident_sla_rules.json (liveops, format z docs/data/02); brak pliku = defaults MVP.
+    private async Task<IncidentSlaRules> ResolveSlaRulesAsync(CancellationToken cancellationToken)
+    {
+        var cached = _resolvedSlaRules;
+        if (cached is not null)
+            return cached;
+
+        IncidentSlaRules resolved = new IncidentSlaRules();
+        if (_configLoader is not null)
+        {
+            try
+            {
+                var table = await _configLoader.LoadConfigAsync<IncidentSlaRulesFile>("incident_sla_rules.json", cancellationToken);
+                resolved = IncidentSlaPolicy.FromRows(table?.SlaRules);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                // Brak lub uszkodzona tabela nie moze zatrzymac stanu rundy - zostaja defaulty MVP.
+            }
+        }
+
+        var sanitized = resolved.Sanitize();
+        _resolvedSlaRules = sanitized;
+        return sanitized;
+    }
+
+    private sealed record IncidentSlaRulesFile(IReadOnlyList<IncidentSlaRuleRow> SlaRules);
+
+    // SharedActionsPending = liczba otwartych incydentow krytycznych (kazdy wymaga wspolnego potwierdzenia rol); zasada zgodna z OperationsBoardService.RequiresSharedAction.
+    private static string PhaseFor(string state) => (state ?? string.Empty).ToLowerInvariant() switch
+    {
+        "countdown" => "round.phase.alert-window",
+        "recovery" => "round.phase.resolve-window",
+        "summary" => "round.phase.report",
+        "archived" => "round.phase.report",
+        "active" => "round.phase.dispatch-window",
+        _ => "round.phase.alert-window"
+    };
+
+    private static string LayoutKeyFor(string role) => (role ?? string.Empty).ToLowerInvariant() switch
+    {
+        "role.operator" or "role.dispatcher" or "operator" or "dispatcher" => "split.panel.layout.operator-dispatcher",
+        "role.coordinator" or "role.crisis-officer" or "coordinator" or "crisis-officer" => "split.panel.layout.coordinator-crisis",
+        _ => "split.panel.layout.default"
+    };
+
+    private static bool IsOpenIncident(IncidentDto incident) => !StatusEquals(incident.Status, "resolved") && !StatusEquals(incident.Status, "failed");
+
+    private static bool IsCritical(string severity) => string.Equals(severity, "critical", StringComparison.OrdinalIgnoreCase);
+
+    private static bool StatusEquals(string status, string expected) => string.Equals(status, expected, StringComparison.OrdinalIgnoreCase);
+
+    private static RoundStateDto BuildDemoRoundState(string sessionId)
     {
         IReadOnlyCollection<RolePanelStateDto> panels = new[]
         {
@@ -77,7 +267,24 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
             new RolePanelStateDto("role.crisis-officer", "split.panel.layout.coordinator-crisis", false, true, "inc.fire.002", 0, 1, "alert.loaded")
         };
 
-        var payload = new RoundStateDto(sessionId, "round.demo.001", 12, 44, "round.phase.dispatch-window", 2, 2, 3, 1, panels);
-        return Task.FromResult(payload);
+        return new RoundStateDto(
+            sessionId,
+            "round.demo.001",
+            12,
+            44,
+            "round.phase.dispatch-window",
+            2,
+            2,
+            3,
+            1,
+            panels,
+            0,
+            DemoCityPressure,
+            CityPressurePolicy.BandKey(DemoCityPressure),
+            DemoSlaIncidentId,
+            DemoSlaSeverity,
+            DemoSlaSeconds,
+            DemoSlaSecondsRemaining,
+            false);
     }
 }

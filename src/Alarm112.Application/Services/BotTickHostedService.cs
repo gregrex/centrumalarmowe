@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Alarm112.Application.Services;
 
 /// <summary>
-/// Background service that fires bot ticks every 5 seconds for all active sessions.
+/// Background service that fires bot ticks every 2 seconds for all active sessions.
 /// </summary>
 /// <remarks>
 /// W środowisku multi-node używa <see cref="IDistributedLockService"/> do leader election —
@@ -14,9 +14,11 @@ namespace Alarm112.Application.Services;
 /// </remarks>
 public sealed class BotTickHostedService : BackgroundService
 {
-    private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(5);
+    // Okno rzadsze niż round tick (3 s) i niższe od najkrótszego cooldownMs profilu (1100 ms),
+    // dzięki czemu pacing z data/config/bot_profiles.json ma realny wpływ na reakcje ról.
+    private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);
     // Lock TTL krótszy niż interval — umożliwia failover gdy węzeł lider umrze
-    private static readonly TimeSpan LeaderLockTtl = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan LeaderLockTtl = TimeSpan.FromSeconds(1.5);
     private const string LeaderLockKey = "bottick:leader";
 
     private readonly ISessionStore _store;

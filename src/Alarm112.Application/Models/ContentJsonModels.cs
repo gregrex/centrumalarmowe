@@ -161,3 +161,16 @@ internal sealed record FullMissionUnitJson(
 // --- Mission Script ---
 internal sealed record MissionScriptJson(string MissionId, MissionScriptTimelineItemJson[] Timeline);
 internal sealed record MissionScriptTimelineItemJson(int AtSeconds, string Event);
+
+// --- Round grading (data/config/round_grading.json) ---
+internal sealed record RoundGradingConfigJson(
+    int SchemaVersion,
+    RoundGradeThresholdsJson? Grades,
+    RoundStarThresholdsJson? Stars,
+    // Kara punktowa za kazde naruszenie SLA (docs/implementation/53); null = default MVP.
+    int? SlaPenalty = null,
+    // Ile naruszen SLA nadal dopuszcza dwie gwiazdki (docs/implementation/53); null = default MVP.
+    int? SlaMaxBreachesTwoStars = null);
+
+internal sealed record RoundGradeThresholdsJson(int S, int A, int B, int C);
+internal sealed record RoundStarThresholdsJson(int Three, int Two);

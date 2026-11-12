@@ -59,6 +59,14 @@ public sealed class ContentValidationService : IContentValidationService
             {
                 issues.Add(new("Error", relativePath, $"Invalid JSON: {ex.Message}"));
             }
+            catch (IOException ex)
+            {
+                issues.Add(new("Error", relativePath, $"File unreadable: {ex.Message}"));
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                issues.Add(new("Error", relativePath, $"File unreadable: {ex.Message}"));
+            }
         }
 
         return new ContentValidationResultDto(issues.Count == 0, issues);

@@ -20,8 +20,9 @@ public static class DemoFactory
             },
             Incidents: new[]
             {
-                new IncidentDto("INC-001", "Bus driver unconscious", "Medical", "Critical", "Transit", "pending"),
-                new IncidentDto("INC-002", "Kitchen fire", "Fire", "Medium", "HousingA", "dispatched")
+                // OpenedAtUtc seeduje licznik SLA (autorytet serwera, docs/implementation/52).
+                new IncidentDto("INC-001", "Bus driver unconscious", "Medical", "Critical", "Transit", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-12)),
+                new IncidentDto("INC-002", "Kitchen fire", "Fire", "Medium", "HousingA", "dispatched", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-40))
             },
             Units: new[]
             {

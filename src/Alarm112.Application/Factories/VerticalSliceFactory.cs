@@ -44,9 +44,10 @@ public static class VerticalSliceFactory
             ],
             Incidents:
             [
-                new IncidentDto("INC-VS-001", "Bus driver unconscious", "Medical", "Critical", "Transit", "pending"),
-                new IncidentDto("INC-VS-002", "Kitchen fire in apartment", "Fire", "Medium", "HousingA", "pending"),
-                new IncidentDto("INC-VS-003", "Domestic violence call", "Police", "High", "HousingB", "pending")
+                // OpenedAtUtc seeduje licznik SLA (autorytet serwera, docs/implementation/52).
+                new IncidentDto("INC-VS-001", "Bus driver unconscious", "Medical", "Critical", "Transit", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-8)),
+                new IncidentDto("INC-VS-002", "Kitchen fire in apartment", "Fire", "Medium", "HousingA", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-30)),
+                new IncidentDto("INC-VS-003", "Domestic violence call", "Police", "High", "HousingB", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-15))
             ],
             Units:
             [
@@ -75,6 +76,7 @@ public static class VerticalSliceFactory
                 new SessionMetricDto("metric.incidents.resolved", "Rozwiązane incydenty", "3", "Up"),
                 new SessionMetricDto("metric.incidents.failed", "Porażki", "0", "Up"),
                 new SessionMetricDto("metric.incidents.escalated", "Eskalacje", "1", "Down"),
+                new SessionMetricDto("metric.incidents.sla_breaches", "Naruszenia SLA", "0", "Up"),
                 new SessionMetricDto("metric.false.dispatch", "Błędne wysłania", "0", "Up"),
                 new SessionMetricDto("metric.bot.takeovers", "Przejęcia BOT", "2", "Stable"),
                 new SessionMetricDto("metric.avg.pressure", "Średnie przeciążenie", "43", "Stable")

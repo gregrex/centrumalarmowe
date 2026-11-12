@@ -11,11 +11,13 @@ public sealed class OperationsBoardService : IOperationsBoardService
 {
     private readonly ISessionStore _store;
     private readonly IDistributedCacheService _cache;
+    private readonly ISharedActionCoordinator _sharedActions;
 
-    public OperationsBoardService(ISessionStore store, IDistributedCacheService cache)
+    public OperationsBoardService(ISessionStore store, IDistributedCacheService cache, ISharedActionCoordinator sharedActions)
     {
         _store = store;
         _cache = cache;
+        _sharedActions = sharedActions;
     }
 
     public Task<ActiveIncidentBoardDto> GetActiveIncidentsAsync(string sessionId, CancellationToken cancellationToken)
@@ -64,15 +66,12 @@ public sealed class OperationsBoardService : IOperationsBoardService
 
     public Task<SharedActionAckDto> ResolveSharedActionAsync(string sessionId, SharedActionDto action, CancellationToken cancellationToken)
     {
-        var accepted = action.AllowBotAssist || action.RequiredRoles.Count <= 1;
-        var result = new SharedActionAckDto(
-            action.SharedActionId,
-            action.RequiredRoles.FirstOrDefault() ?? action.RequestedByRole,
-            accepted,
-            action.AllowBotAssist,
-            accepted ? "shared-action.accepted" : "shared-action.pending");
+        return _sharedActions.SubmitAsync(sessionId, action, cancellationToken);
+    }
 
-        return Task.FromResult(result);
+    public Task<SharedActionQueueDto> GetSharedActionQueueAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        return _sharedActions.GetQueueAsync(sessionId, cancellationToken);
     }
 
     // ── V26: Operator intake state ────────────────────────────────────────────

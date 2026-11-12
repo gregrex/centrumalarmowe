@@ -23,10 +23,11 @@ public static class ShowcaseSessionFactory
             },
             Incidents: new[]
             {
-                new IncidentDto("INC-S01", "Niedrożność dróg oddechowych — dziecko",     "Medical", "Critical", "Śródmieście",  "pending"),
-                new IncidentDto("INC-S02", "Pożar mieszkania — ul. Lipowa 12",           "Fire",    "High",     "Wola",         "pending"),
-                new IncidentDto("INC-S03", "Kolizja tramwajowa — 3 rannych",             "Police",  "Medium",   "Praga-Południe", "pending"),
-                new IncidentDto("INC-S04", "Osoba poszkodowana pod gruzami — budowa",    "Rescue",  "Critical", "Bemowo",       "pending")
+                // OpenedAtUtc seeduje licznik SLA (autorytet serwera, docs/implementation/52).
+                new IncidentDto("INC-S01", "Niedrożność dróg oddechowych — dziecko",     "Medical", "Critical", "Śródmieście",  "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-5)),
+                new IncidentDto("INC-S02", "Pożar mieszkania — ul. Lipowa 12",           "Fire",    "High",     "Wola",         "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-20)),
+                new IncidentDto("INC-S03", "Kolizja tramwajowa — 3 rannych",             "Police",  "Medium",   "Praga-Południe", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-45)),
+                new IncidentDto("INC-S04", "Osoba poszkodowana pod gruzami — budowa",    "Rescue",  "Critical", "Bemowo",       "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-10))
             },
             Units: new[]
             {
