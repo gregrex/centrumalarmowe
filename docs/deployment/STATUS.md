@@ -5,7 +5,7 @@
 - Slug techniczny: centrum-alarmowe
 - Wybrany serwer: SERVER_2 — `gbcom2` / `51.38.129.135`
 - Aktualna faza: N — publikacja i smoke test aktualnej wersji
-- Stan: DEPLOYED_CURRENT_BUILD_SMOKE_TESTED
+- Stan: PACKAGE_READY_APPROVAL_PENDING — paczka `e732eae00923` zbudowana i sprawdzona lokalnie, a produkcyjny obraz to nadal v26 z niebootującym `/game/` (szczegóły w sekcji Recheck 2026-11-12)
 - Ostatni odczytowy preflight: na `gbcom2` działają kontenery `centrum-alarmowe-api` oraz
   `centrum-alarmowe-web` z `/opt/apps/centrum-alarmowe`; oba są zdrowe i podłączone do
   `gbcom_proxy`.
@@ -141,3 +141,34 @@ Potwierdza to działający launch klienta na PC w obu ścieżkach. Nadal brakuje
 ## Plan dokończenia (dokumentacja) — 2026-11-11
 - Uzupełniono `docs/PLAN-DOKONCZENIA-PROJEKTU.md` o warstwy, Definition of Done (slice/MVP/production), ryzyka, mapę źródeł i listę zaległości.
 - Zmiana wyłącznie dokumentacyjna; brak zmian w kodzie produkcyjnym; żadne wdrożenie na `gbcom2`.
+
+## Recheck produkcji i gotowa paczka exact-SHA — 2026-11-12 (v71)
+
+- Adres produkcyjny to `https://centrumalarmowe.gbcom.pl`; `gbcom2.pl` nie resolwuje DNS, więc nie jest używany w procedurach.
+- `GET /health` zwraca 200 i `{"ok":true,"service":"Alarm112.AdminWeb","version":"v26"}`, czyli produkcja nadal stoi na obrazie v26 (ostatnia paczka v28 z 2026-08-31).
+- `GET /game/` zwraca 200 i 370 B HTML, a ekran wisi na `ŁADOWANIE STANOWISKA…`.
+- `GET /game/_framework/icudt_no_CJK.lfu7j35m59.dat` zwraca 404, natomiast `GET /game/_framework/dotnet.js` zwraca 200 i 50 511 B, a w treści wskazuje dokładnie `icudt_CJK.tjcz0u77k5.dat`, `icudt_EFIGS.tptq2av103.dat` i `icudt_no_CJK.lfu7j35m59.dat`.
+- Wniosek: nazwy z hashami się zgadzają, w obrazie v26 brakuje plików ICU. To nie jest błędny hash ani zły link, tylko niekompletny obraz. `404 /game/_framework/blazor.boot.json` jest normalne dla .NET 10 i nie jest liczone jako błąd.
+- Lokalny bundle Release ma te zasoby: `artifacts/bin/Alarm112.AdminWeb/Release/net10.0/wwwroot/game/_framework/icudt_CJK.tjcz0u77k5.dat` 956 416 B, `icudt_EFIGS.tptq2av103.dat` 550 832 B, `icudt_no_CJK.lfu7j35m59.dat` 1 107 168 B, a ich wersje `.gz` 359 741 / 220 093 / 347 783 B.
+- CSP dla `/game/` w `src/Alarm112.AdminWeb/Program.cs:156-162` ma `unsafe-eval` i `wasm-unsafe-eval` (`:157`), `https://fonts.googleapis.com` w `style-src` (`:158`), `font-src 'self' https://fonts.gstatic.com data:` (`:159`) oraz `ws://localhost:5080` (`:160`); pełny łańcuch jest w `:162`, a `apiBase` w `:20`.
+- Limity rate limitingu AdminWeb w `src/Alarm112.AdminWeb/Program.cs:64-126`: public 120/min, contact 10/min, admin 240/min, admin-content 240/min, admin-login 30/min. Ten ostatni limit jest przyczyną flake'ów w E2E logowania, nie regresją aplikacji.
+
+### Paczka deploy gotowa do wdrożenia
+
+- Paczka: `artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz`, 23 799 710 B, sidecar `centrum-alarmowe-e732eae00923.tar.gz.sha256` z SHA-256 `249c5a90706518bb8955c2f127b656c25d6f185b3fac7e8d70e349a59f0abb47`.
+- Lista wpisu archiwum: `artifacts/ci/deploy/archive-entries.txt`, 2256 wpisów. Manifest: `artifacts/ci/release-manifest.json` z `sourceRevision = e732eae00923e53d05d8e94c1542370088aced11`, `worktreeClean: true`, `releaseStatus: "HOLD"`.
+- Rozmiar 23,8 MB wobec ~12 MB starszych paczek nie jest wadą: `git ls-tree -r -l HEAD` daje 2112 blobów i 28 663 936 B, bo doszły `Assets/Generated`, `docs/implementation/screenshots` i `assets/art/generated`.
+- Budowa paczki: `& 'C:\Program Files\Git\bin\bash.exe' tools/create-deployment-package.sh`, na końcu `centrum-alarmowe-e732eae00923.tar.gz: OK`.
+- Paczka jest zbudowana przed commitem dokumentacji v71. Commit v71 zmienia wyłącznie `docs/`, a obraz serwerowy Docker buduje z `src/`, dlatego paczka nie wymaga przebudowy.
+- Strazniki pakietu przeszły lokalnie: `tools/test-deployment-package.sh`, `tools/test-deploy-update.sh` (6 PASS) i `tools/test-backup-verifier.sh` (7 PASS plus `SKIP` dla bitow POSIX, do potwierdzenia na Linuksie).
+
+### Operacje do zatwierdzenia (wdrożenie na gbcom2)
+
+**Żadna operacja zapisu na `gbcom2` nie została wykonana.** Dozwolone były wyłącznie odczyty HTTP i SSH. Poniższa kolejność czeka na zgodę użytkownika:
+
+1. Backup na serwerze `ubuntu@51.38.129.135`, katalog `/opt/apps/centrum-alarmowe`: `bash deploy/ovh/backup.sh` (zrodla, `.env`, dump bazy).
+2. Przeslanie paczki i sidecara: `scp artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz.sha256 ubuntu@51.38.129.135:/opt/apps/centrum-alarmowe/incoming/`.
+3. Weryfikacja sumy na serwerze: `sha256sum -c centrum-alarmowe-e732eae00923.tar.gz.sha256`.
+4. Wdrożenie: `bash deploy/ovh/deploy-update.sh incoming/centrum-alarmowe-e732eae00923.tar.gz`.
+5. Smoke po wdrozeniu: `GET /health`, `GET /game/` i `GET /game/_framework/icudt_no_CJK.lfu7j35m59.dat` (oczekiwane 200), a w przegladarce boot `/game/` w oknie 390x844.
+6. Plan awaryjny: `bash deploy/ovh/rollback.sh` do kopii z kroku 1.

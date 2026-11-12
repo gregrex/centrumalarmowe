@@ -46,6 +46,7 @@ Nie zastępuje checklisty poniżej, tylko domyka to, co audyt potwierdził na dy
 `docs/deployment/STATUS.md` raportuje paczkę v28 z 2026-08-31, a publiczny `/game/` wisi na `ŁADOWANIE STANOWISKA…`, bo brakuje `icudt_no_CJK.lfu7j35m59.dat` (`404`) i CSP odcina Google Fonts. Lokalny bundle Release ma oba poprawki, więc rozjazd to produkcja v26 przeciwko źródłu v62.
 - Warunek wjazdu: skończone R0, bo dopóki praca nie jest w Git, paczka nie jest odtwarzalna z repozytorium.
 - Procedura bez zmian: backup źródeł, `.env` i dump bazy; paczka bez `.env`; `deploy/ovh/deploy-update.sh`; checksum SHA-256; smoke w przeglądarce przy 390x844 po wdrożeniu; obrazy z `org.opencontainers.image.revision`.
+- **ZROBIONE 2026-11-12 (v71, sesja 62):** paczka `artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz` (23 799 710 B) + SHA-256 `249c5a90706518bb8955c2f127b656c25d6f185b3fac7e8d70e349a59f0abb47`, smoke lokalne API 82/82 i AdminWeb 57/57 (pięć failów to wyczerpanie limitu `admin-login` 30/min, nie regresja), strażniki `tools/test-deployment-package.sh`, `tools/test-deploy-update.sh`, `tools/test-backup-verifier.sh` zielone; DIAGNOZA potwierdzona produkcyjnym `dotnet.js` (wskazuje te same hashowane pliki ICU, a one w obrazie v26 dają 404). Runbook w `docs/deployment/STATUS.md:165`. BRAKUJE ZGODY USERA NA ZAPIS NA `gbcom2` — żadna operacja zapisu nie została wykonana.
 
 ### R4 — mobilność
 - Android: CI buduje APK w `.github/workflows/ci.yml:445`, ale nie ma testu na fizycznym urządzeniu; potrzebny telefon z Androidem oraz przejście `tools/smoke-pc-client.ps1` na adb.

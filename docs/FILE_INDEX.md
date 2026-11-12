@@ -1497,3 +1497,24 @@
 - `docs/implementation/56_VFX_AND_SCENE_CONTINUITY.md` (71 linii) - profil jako zrodlo czasow i warstw, podzial odpowiedzialnosci (model nie ma progow reakcji, render ma tylko klampy bezpieczenstwa), punkty integracji i weryfikacja V70.
 - Uwaga: 14 cue nie ma producenta w kodzie (`vfx_location_ping`, `vfx_route_line`, `vfx_siren_flare`, `vfx_dispatch_confirm`, `vfx_action_fail`, `vfx_link_failure`, `vfx_bot_takeover`, `vfx_menu_card_hover_pulse`, `vfx_reward_claim_burst`, `vfx_badge_spark`, `vfx_weather_glow`, `vfx_cloud_drift`, `vfx_rain_streak`, `vfx_profile_frame_shimmer`) - to punkty integracji, nie bledy.
 - Uwaga: katalog `fx/` nie ma docelowych sprite'ow (wymaganie `docs/art/08_TEXTURES_FX_ICONS_PIPELINE.md:45-52`), wiec render rysuje proste prostokaty w odcieniu warstwy; ksztalty przy ida z asset packu Stride, tak jak pliki audio z V69.
+
+
+## V71 additions (paczka deploy exact-SHA i runbook wdrozenia)
+
+- `artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz:1` - paczka deploy dla `e732eae00923e53d05d8e94c1542370088aced11`, 23 799 710 B, 2256 wpisow; rozmiar urosl wobec ~12 MB, bo repo zawiera `Assets/Generated`, `docs/implementation/screenshots` i `assets/art/generated` (2112 blobow / 28 663 936 B w `git ls-tree -r -l HEAD`).
+- `artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz.sha256:1` - sidecar `249c5a90706518bb8955c2f127b656c25d6f185b3fac7e8d70e349a59f0abb47 *centrum-alarmowe-e732eae00923.tar.gz` do `sha256sum -c` na serwerze.
+- `artifacts/ci/deploy/archive-entries.txt:1` - 2256 wpisow archiwum (lista kontrolna zawartosci paczki).
+- `artifacts/ci/release-manifest.json:3` - `sourceRevision`, `worktreeClean: true`, `releaseStatus: "HOLD"`, `releaseLanes` (server, web-game, windows, android, ios) i `requiredGates`.
+- `tools/create-deployment-package.sh` - generator paczki i manifestu; wywolanie lokalne `& 'C:\Program Files\Git\bin\bash.exe' tools/create-deployment-package.sh`, wynik `centrum-alarmowe-e732eae00923.tar.gz: OK`.
+- `tools/test-deployment-package.sh` - straznik struktury paczki i sidecara (bez sidecara fail, z sidecarem OK).
+- `tools/test-deploy-update.sh` - straznik `deploy/ovh/deploy-update.sh`: 6 PASS (checksum, backup przed podmiana, atomowa podmiana, restart, smoke, rollback).
+- `tools/test-backup-verifier.sh` - straznik weryfikatora backupu: 7 PASS plus `SKIP` dla bitow POSIX (NTFS ich nie oddaje, do potwierdzenia na Linuksie).
+- `docs/deployment/STATUS.md:145` - sekcja `Recheck produkcji i gotowa paczka exact-SHA - 2026-11-12 (v71)`: fakty `/health` (v26), `/game/` 370 B, `404` trzech plikow ICU, `dotnet.js` 50 511 B ze wskazaniami tych samych nazw, lokalne rozmiary ICU, CSP `:156-162`, limity `:64-126`; `:156` `### Paczka deploy gotowa do wdrozenia`; `:165` `### Operacje do zatwierdzenia (wdrozenie na gbcom2)`.
+- `deploy/ovh/backup.sh`, `deploy/ovh/deploy-update.sh`, `deploy/ovh/rollback.sh` - kolejnosc runbooka: backup, `scp` paczki i sidecara, `sha256sum -c`, `deploy-update.sh`, smoke `/health` + `/game/` + `icudt_no_CJK`, `rollback.sh` jako plan awaryjny.
+- `src/Alarm112.AdminWeb/Program.cs:156-162` - CSP dla `/game/` (`:157` `unsafe-eval` i `wasm-unsafe-eval`, `:158` `fonts.googleapis.com` w `style-src`, `:159` `font-src`, `:160` `ws://localhost:5080`, `:162` pelny lancuch); `apiBase` `:20`.
+- `src/Alarm112.AdminWeb/Program.cs:64-126` - limity rate limitingu: public 120/min, contact 10/min, admin 240/min, admin-content 240/min, `admin-login` 30/min (`:116-125`) - zrodlo flake'ow E2E logowania.
+- `tests/e2e/playwright.config.ts:6` - `dotenv` ladowany z `.env` w katalogu glownym (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_PORT=5081`, `API_BASE_URL=http://localhost:5080`); lokalny AdminWeb musi miec kredencjaly zgodne z `.env`.
+- `tests/e2e/tests/admin/admin-panel.spec.ts:301` - boot `/game/` w oknie 390x844 (smoke UI po wdrozeniu); Basic auth `:17,82` i `httpCredentials` `:237,255`.
+- `docs/PLAN-DOKONCZENIA-PROJEKTU.md:45` - adnotacja `ZROBIONE 2026-11-12 (v71, sesja 62)` dla R3: paczka plus SHA, smoke lokalne 82/82 i 57/57, strazniki zielone, diagnostyka potwierdzona, brak zgody na zapis na `gbcom2`.
+- Uwaga: paczka jest zbudowana przed commitem v71; commit zmienia tylko `docs/`, a obraz serwerowy Docker buduje z `src/`, dlatego przebudowa paczki nie jest potrzebna.
+- Uwaga: zaden zapis na `gbcom2` nie zostal wykonany; R3 czeka na zgode uzytkownika.

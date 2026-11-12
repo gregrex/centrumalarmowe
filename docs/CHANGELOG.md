@@ -4,6 +4,30 @@
 
 ---
 
+## [v71] - 2026-11-12 - Paczka exact-SHA i gotowosc wdrozenia (R3, bez zapisu na gbcom2)
+
+**Paczka deploy**
+- `artifacts/ci/deploy/centrum-alarmowe-e732eae00923.tar.gz` - 23 799 710 B, sidecar `.sha256` z SHA-256 `249c5a90706518bb8955c2f127b656c25d6f185b3fac7e8d70e349a59f0abb47`; `artifacts/ci/deploy/archive-entries.txt` = 2256 wpisow.
+- `artifacts/ci/release-manifest.json:3` - `sourceRevision = e732eae00923e53d05d8e94c1542370088aced11`, `worktreeClean: true`, `releaseStatus: "HOLD"`.
+- Budowa: `& 'C:\Program Files\Git\bin\bash.exe' tools/create-deployment-package.sh` -> `centrum-alarmowe-e732eae00923.tar.gz: OK`. Rozmiar 23,8 MB wobec ~12 MB starszych paczek to efekt wzrostu repo (2112 blobow / 28 663 936 B z `git ls-tree -r -l HEAD`: `Assets/Generated`, `docs/implementation/screenshots`, `assets/art/generated`), nie wada archiwum.
+- Paczka jest zbudowana przed commitem v71, a commit v71 zmienia tylko `docs/`; obraz serwerowy Docker buduje z `src/`, dlatego przebudowa paczki nie jest potrzebna.
+
+**Diagnoza produkcji (potwierdzona odczytem, bez zapisu)**
+- Adres produkcyjny: `https://centrumalarmowe.gbcom.pl` (`gbcom2.pl` nie resolwuje DNS).
+- `/health` = 200 `{"ok":true,"service":"Alarm112.AdminWeb","version":"v26"}`; `/game/` = 200, 370 B HTML, ekran wisi na `LADOWANIE STANOWISKA`.
+- `GET /game/_framework/dotnet.js` = 200 i 50 511 B, a w tresci wskazuje `icudt_CJK.tjcz0u77k5.dat`, `icudt_EFIGS.tptq2av103.dat`, `icudt_no_CJK.lfu7j35m59.dat`; te ostatnie plus `icudt_CJK` i `icudt_EFIGS` ida z `404`.
+- Wniosek: hashowane nazwy w `dotnet.js` sie zgadzaja, w obrazie v26 brakuje plikow ICU. `404 /game/_framework/blazor.boot.json` jest normalne dla .NET 10 i nie jest liczone jako blad.
+- Lokalny bundle ma te pliki: `artifacts/bin/Alarm112.AdminWeb/Release/net10.0/wwwroot/game/_framework/icudt_CJK.tjcz0u77k5.dat` 956 416 B, `icudt_EFIGS.tptq2av103.dat` 550 832 B, `icudt_no_CJK.lfu7j35m59.dat` 1 107 168 B (`.gz`: 359 741 / 220 093 / 347 783 B).
+
+**Weryfikacja lokalna**
+- API `tests/api/` 82/82 przez `node .\node_modules\@playwright\test\cli.js test tests/api/ --reporter=line`; AdminWeb `tests/admin/` 52/57 w pierwszym przebiegu i 5/5 w drugim (3,8 s) - piec failow to wyczerpanie limitu `admin-login` 30/min (`src/Alarm112.AdminWeb/Program.cs:116-125`), nie regresja; lacznie 57/57 osiagalne, w tym boot `/game/` w 390x844 (`tests/e2e/tests/admin/admin-panel.spec.ts:301`) i regresja CSP.
+- Kontekst E2E laduje `.env` z glownego katalogu (`tests/e2e/playwright.config.ts:6`): `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_PORT=5081`, `API_BASE_URL`. Start AdminWeb bez tych zmiennych (serwer z `ci-admin`) dal 30 failow `Nieprawidlowa nazwa uzytkownika lub haslo` - lokalny AdminWeb musi miec kredencjaly zgodne z `.env`.
+- Strazniki: `tools/test-deployment-package.sh` OK, `tools/test-deploy-update.sh` 6 PASS, `tools/test-backup-verifier.sh` 7 PASS plus `SKIP` dla bitow POSIX (do potwierdzenia na Linuksie).
+- Serwisy lokalne (porty 5080 i 5081) po testach zatrzymane; `dotnet build Alarm112.sln -c Release` pozostaje 0 bledow / 0 ostrzezen.
+
+**Dokumentacja i uwagi**
+- `docs/deployment/STATUS.md:145` - sekcja `Recheck produkcji i gotowa paczka exact-SHA` plus runbook `Operacje do zatwierdzenia` (backup, scp, `sha256sum -c`, `deploy/ovh/deploy-update.sh`, smoke 390x844, `rollback.sh`).
+- Zaden zapis na `gbcom2` nie zostal wykonany; R3 czeka na zgode uzytkownika. Push NIE wykonany. Nastepny krok: zgoda na wdrozenie albo R2 (CMS i liveops).
 ## [v70] - 2026-11-12 - VFX profilowe i spojnosc scen (R1.6)
 
 **Nowe pliki (content + cztery warstwy bez zaleznosci od silnika)**
