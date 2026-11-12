@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<title>Logowanie — 112 Centrum Alarmowe</title>
+<style>
+  :root {
+    --bg: #060a11;
+    --panel: #0e1521;
+    --panel-soft: #131c2b;
+    --border: #1f2c3f;
+    --text: #eef3f9;
+    --muted: #93a3b8;
+    --accent: #e23c48;
+    --accent-soft: rgba(226, 60, 72, 0.16);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    background: radial-gradient(1100px 620px at 50% -10%, #16233a 0%, var(--bg) 62%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .login-shell { width: 100%; max-width: 420px; display: grid; gap: 18px; }
+  .login-card {
+    display: grid;
+    gap: 14px;
+    padding: 26px 22px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-soft) 100%);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .login-brand { display: flex; align-items: center; gap: 12px; }
+  .login-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 54px; height: 40px; border-radius: 10px;
+    background: var(--accent); color: #fff; font-weight: 800; letter-spacing: 1px;
+  }
+  .login-brand-name { display: grid; font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .login-brand-name small { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; }
+  .login-title { margin: 4px 0 0; font-size: 22px; font-weight: 700; }
+  .login-sub { margin: 0; color: var(--muted); font-size: 14px; }
+  .login-error {
+    margin: 0; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid rgba(226, 60, 72, 0.55); background: var(--accent-soft);
+    color: #ffd9dc; font-size: 14px; font-weight: 600;
+  }
+  .login-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .login-field input {
+    width: 100%; min-height: 48px; padding: 12px 14px;
+    border-radius: 12px; border: 1px solid var(--border);
+    background: #0a1220; color: var(--text); font-size: 16px;
+  }
+  .login-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .login-submit {
+    min-height: 50px; border: 0; border-radius: 12px; cursor: pointer;
+    background: var(--accent); color: #fff; font-size: 16px; font-weight: 700;
+  }
+  .login-submit:hover { filter: brightness(1.08); }
+  .login-help { margin: 0; color: var(--muted); font-size: 12px; }
+  .login-links { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+  .login-links a { color: var(--muted); font-size: 13px; text-decoration: none; }
+  .login-links a:hover { color: var(--text); text-decoration: underline; }
+  .login-foot { margin: 0; text-align: center; color: #61728a; font-size: 12px; }
+  @media (max-width: 420px) { .login-card { padding: 22px 16px; } }
+</style>
+</head>
+<body>
+<main class="login-shell">
+  <form class="login-card" method="post" action="/login">
+    <div class="login-brand">
+      <span class="login-badge">112</span>
+      <span class="login-brand-name">Centrum Alarmowe<small>Panel administratora</small></span>
+    </div>
+    <h1 class="login-title">Zaloguj się do panelu</h1>
+    <p class="login-sub">Dyżur, sesje coop i treści obsługujesz z jednego miejsca.</p>
+    {{errorBlock}}
+    <label class="login-field"><span>Nazwa użytkownika</span>
+      <input name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="login-field"><span>Hasło</span>
+      <input name="password" type="password" autocomplete="current-password" required></label>
+    <input type="hidden" name="next" value="{{next}}">
+    <button class="login-submit" type="submit">Zaloguj się</button>
+    <p class="login-help">Dostęp tylko dla personelu centrum alarmowego. Próby logowania są limitowane.</p>
+  </form>
+  <nav class="login-links">
+    <a href="/">Strona główna</a>
+    <a href="/regulamin">Regulamin</a>
+    <a href="/polityka-prywatnosci">Prywatność</a>
+  </nav>
+  <p class="login-foot">© {{year}} 112: Centrum Alarmowe</p>
+</main>
+</body>
+</html>

@@ -3,6 +3,7 @@ using Alarm112.AdminWeb.Advertising;
 using Alarm112.AdminWeb.Endpoints;
 using Alarm112.AdminWeb.Mail;
 using Alarm112.AdminWeb.Models;
+using Alarm112.AdminWeb.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -42,6 +43,11 @@ var adminPass = builder.Configuration["AdminAuth:Password"]
 
 if (adminPass.Length < 12)
     throw new InvalidOperationException("AdminAuth:Password must be at least 12 characters.");
+
+// Signing key for the login-form session cookie. Explicit key wins so tickets
+// stay valid across restarts and replicas; otherwise it is derived from creds.
+var adminSessionSigningKey = AdminSessionTicket.DeriveSigningKey(
+    builder.Configuration["AdminAuth:SessionSigningKey"], adminUser, adminPass);
 
 builder.Services.AddHttpClient();
 builder.Services.AddOptions<MailOptions>()
@@ -104,6 +110,19 @@ builder.Services.AddRateLimiter(options =>
                 QueueLimit = 0,
                 AutoReplenishment = true
             }));
+
+    // Login budget is deliberately small: enough for an operator and the e2e suite,
+    // still low enough to slow down credential stuffing.
+    options.AddPolicy("admin-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            GetRateLimitPartitionKey(context, "admin-login"),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 var app = builder.Build();
@@ -113,6 +132,14 @@ landingHtml = landingHtml.Replace("{{adsense}}", adsenseMarkup, StringComparison
 var dashboardHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "Dashboard.html", apiBase);
 var userDashboardHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "UserDashboard.html", apiBase);
 var operationsHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "OperationsDashboard.html", apiBase);
+var loginHtml = LoadTemplateHtml(app.Environment.ContentRootPath, "Login.html", apiBase);
+
+// Logout must invalidate the ticket for its remaining lifetime, so the deny list
+// sits next to the middleware that reads the session cookie. It is Redis-backed
+// when Redis:Url is set, so logging out on one replica logs out every replica.
+var adminSessionRevocations = AdminSessionRevocationStores.Create(
+    builder.Configuration,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("admin-session-revocation"));
 
 app.UseForwardedHeaders();
 
@@ -154,9 +181,24 @@ app.Use(async (context, next) =>
 
     if (RequiresAdminAuth(path))
     {
+        var sessionTicket = context.Request.Cookies[AdminSessionTicket.CookieName];
+        if (AdminSessionTicket.IsValid(adminSessionSigningKey, sessionTicket) &&
+            !adminSessionRevocations.IsRevoked(sessionTicket))
+        {
+            await next();
+            return;
+        }
+
         if (!context.Request.Headers.TryGetValue("Authorization", out var authHeader) ||
             !authHeader.ToString().StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
         {
+            if (IsBrowserHtmlRequest(context.Request))
+            {
+                var target = path + (context.Request.QueryString.Value ?? string.Empty);
+                context.Response.Redirect("/login?next=" + Uri.EscapeDataString(target));
+                return;
+            }
+
             context.Response.Headers["WWW-Authenticate"] = "Basic realm=\"112 Admin Panel\", charset=\"UTF-8\"";
             context.Response.StatusCode = 401;
             await context.Response.WriteAsync("Authentication required.");
@@ -219,6 +261,9 @@ app.MapGet("/health", () => Results.Ok(new { ok = true, service = "Alarm112.Admi
 // Map user and admin dashboard endpoints
 app.MapDashboardEndpoints(apiBaseUri, adminApiAuth, demoUserApiAuth);
 
+// Login/logout for operators: the form issues the cookie read by the middleware above.
+app.MapLoginEndpoints(adminUser, adminPass, adminSessionSigningKey, loginHtml, adminSessionRevocations);
+
 // Map static HTML routes
 app.MapGet("/", () => Results.Content(landingHtml, "text/html")).RequireRateLimiting("public");
 app.MapGet("/app", () => Results.Content(userDashboardHtml, "text/html")).RequireRateLimiting("public");
@@ -250,6 +295,8 @@ static bool IsPublicPath(string path) =>
     path.Equals("/", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/app", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/ops", StringComparison.OrdinalIgnoreCase) ||
+    path.Equals("/login", StringComparison.OrdinalIgnoreCase) ||
+    path.Equals("/logout", StringComparison.OrdinalIgnoreCase) ||
     path.StartsWith("/legal/", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/regulamin", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/polityka-prywatnosci", StringComparison.OrdinalIgnoreCase) ||
@@ -264,6 +311,11 @@ static bool IsPublicPath(string path) =>
     path.StartsWith("/api/public/", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/api/user/dashboard", StringComparison.OrdinalIgnoreCase) ||
     path.Equals("/api/ops/dashboard", StringComparison.OrdinalIgnoreCase);
+
+static bool IsBrowserHtmlRequest(HttpRequest request) =>
+    HttpMethods.IsGet(request.Method) &&
+    !request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase) &&
+    request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase);
 
 static bool RequiresAdminAuth(string path) =>
     path.Equals("/admin", StringComparison.OrdinalIgnoreCase) ||
