@@ -222,7 +222,6 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     /// CityPressurePolicy) i trafia tu przez SyncCityPressure(); progi audio 20/45/70
     /// sa w AdaptiveMusicDirector (docs/audio/03), bandy serwera sa prezentowane w HUD.
     /// SLA najpilniejszego zgloszenia tez leci drutem (IncidentSlaPolicy, docs/implementation/52).
-    /// Follow-up: pelna prezentacja runtime (PlayableRuntimeMapDto).
     /// </summary>
     private void ApplyMusicForState()
     {
@@ -381,6 +380,76 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         // TODO (docs/ui/20): Stride.UI Page/TextBlock + atlas fontu - literal pozostaje zrodlem prawdy.
         Fill(x, y + h * 0.2f, w, h * 0.6f, color);
     }
+    /// <summary>
+    /// Piny i trasy mapy runtime: wspolrzedne projektowane wylacznie z wezlow GET /city-map,
+    /// wiec nie ma drugiego zrodla pozycji (docs/ui/20, docs/art/23, docs/gameplay/29).
+    /// </summary>
+    private void DrawRuntimeMap(float mapX, float mapY, float mapWidth, float mapHeight)
+    {
+        var presentation = _session?.RuntimeMap;
+        if (presentation is null || !presentation.HasGeometry)
+        {
+            Text("CZEKAM NA GEOMETRIE MIASTA Z SERWERA", mapX + 16f, mapY + 16f, mapWidth - 32f, 28f, ColMuted);
+            return;
+        }
+
+        foreach (var route in presentation.Routes)
+        {
+            if (!presentation.TryProject(route.FromNodeId, mapX, mapY, mapWidth, mapHeight, out var fromX, out var fromY))
+            {
+                continue;
+            }
+
+            if (!presentation.TryProject(route.ToNodeId, mapX, mapY, mapWidth, mapHeight, out var toX, out var toY))
+            {
+                continue;
+            }
+
+            FillLine(fromX, fromY, toX, toY, route.IsCritical ? ColRed : ColCyan);
+        }
+
+        foreach (var marker in presentation.Markers)
+        {
+            if (!presentation.TryProject(marker.NodeId, mapX, mapY, mapWidth, mapHeight, out var x, out var y))
+            {
+                continue;
+            }
+
+            var isIncident = marker.MarkerKind == RuntimeMapPresentation.MarkerIncident;
+            var size = isIncident ? 24f : 18f;
+            Fill(x - size / 2f, y - size / 2f, size, size, MarkerColor(marker, isIncident));
+        }
+    }
+
+    /// <summary>Kolor pinu: incydent wg severity, jednostka wg statusu AI (autorytet drutu, bez progow w renderze).</summary>
+    private static Color4 MarkerColor(MapMarkerView marker, bool isIncident)
+    {
+        if (isIncident)
+        {
+            return marker.IsCritical ? ColRed : ColOrange;
+        }
+
+        return marker.IsCritical ? ColBlue : ColCyan;
+    }
+
+    /// <summary>Segment trasy jako kreska z prostokatow Fill (brak assetu linii = stub code-native, docs/art/23).</summary>
+    private void FillLine(float fromX, float fromY, float toX, float toY, Color4 color)
+    {
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+        var length = System.MathF.Sqrt(dx * dx + dy * dy);
+        if (length <= 1f)
+        {
+            return;
+        }
+
+        var steps = (int)(length / 12f) + 1;
+        for (var step = 0; step <= steps; step++)
+        {
+            var t = step / (float)steps;
+            Fill(fromX + dx * t - 3f, fromY + dy * t - 3f, 6f, 6f, color);
+        }
+    }
 
     private void DrawHome()
     {
@@ -514,11 +583,10 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
 
         var mapX = sideWidth + gap;
         var mapW = ViewWidth - sideWidth - rightWidth - 2f * gap;
-        // TODO (docs/art/23): mapa = Game.Content.LoadScene + atlas drug; piny zastapione Fill. G3 = RouteToMapRenderer.
+        // Piny i trasy ida z prezentacji mapy runtime (CityMapDto + PlayableRuntimeMapDto).
         Panel(mapX, railTop, mapW, railBottom - railTop, ColMap);
-        Fill(520f, 710f, 36f, 36f, ColRed);
-        Fill(360f, 1120f, 30f, 30f, ColCyan);
-        Fill(660f, 970f, 30f, 30f, ColOrange);
+        DrawRuntimeMap(mapX, railTop, mapW, railBottom - railTop);
+        // TODO (docs/art/23): mapa = Game.Content.LoadScene + atlas drug; G3 = RouteToMapRenderer.
         if (_flow.BotFillActive)
         {
             Text("Gracz rozlaczyl sie - bot przejmuje jego role.", mapX + 8f, railBottom - 44f, mapW - 16f, 28f, ColOrange);

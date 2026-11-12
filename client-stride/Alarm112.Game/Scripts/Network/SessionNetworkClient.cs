@@ -180,6 +180,62 @@ public class SessionNetworkClient : AsyncScript
         }
     }
 
+    /// <summary>Pull geometrii mapy miasta (GET /api/city-map). Null gdy niedostepne.</summary>
+    public async Task<CityMapDto?> GetCityMapAsync(CancellationToken cancellationToken = default)
+    {
+        var http = _http ??= new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        var url = $"{ResolveApiBase()}/city-map";
+        try
+        {
+            using var response = await http.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning($"city-map pull failed: {(int)response.StatusCode} {response.ReasonPhrase}");
+                return null;
+            }
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return await JsonSerializer.DeserializeAsync<CityMapDto>(stream, _pullJson, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"city-map pull error: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Pull mapy runtime (GET /api/playable-runtime-map/demo?missionId=). Null gdy niedostepne.</summary>
+    public async Task<PlayableRuntimeMapDto?> GetRuntimeMapAsync(string? missionId = null, CancellationToken cancellationToken = default)
+    {
+        var http = _http ??= new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        var query = string.IsNullOrWhiteSpace(missionId)
+            ? string.Empty
+            : $"?missionId={Uri.EscapeDataString(missionId)}";
+        var url = $"{ResolveApiBase()}/playable-runtime-map/demo{query}";
+        try
+        {
+            using var response = await http.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning($"playable-runtime-map pull failed: {(int)response.StatusCode} {response.ReasonPhrase}");
+                return null;
+            }
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return await JsonSerializer.DeserializeAsync<PlayableRuntimeMapDto>(stream, _pullJson, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"playable-runtime-map pull error: {ex.Message}");
+            return null;
+        }
+    }
     private string ResolveApiBase()
     {
         if (!string.IsNullOrWhiteSpace(ApiBaseUrl))

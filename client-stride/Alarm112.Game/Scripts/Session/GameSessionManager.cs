@@ -1,4 +1,5 @@
 using Alarm112.Game.Scripts.Network;
+using Alarm112.Game.Scripts.UI;
 using Alarm112.Contracts;
 using System.Text.Json;
 using Stride.Core;
@@ -47,6 +48,7 @@ public class GameSessionManager : AsyncScript
     private readonly RoundFlowModel _round = new(RoundBalanceRules.LoadOrDefault());
     private RoundWireBridge? _roundWire;
     private readonly CriticalIncidentClock _criticalClock = new();
+    private readonly RuntimeMapPresentation _runtimeMap = new();
     private DateTimeOffset _nextRoundPullAt;
     private DateTimeOffset _lastRoundStateAt;
     private bool _reportPulled;
@@ -59,6 +61,12 @@ public class GameSessionManager : AsyncScript
 
     /// <summary>Petla "1 pelny dyzur" (docs/gameplay/18,31; docs/ui/47,51,54). Faza napedzana session.state.changed; gate z raportu = pkt integracji.</summary>
     public RoundFlowModel Round => _round;
+
+    /// <summary>Prezentacja mapy runtime: piny i trasy projektowane wylacznie z geometrii miasta.</summary>
+    public RuntimeMapPresentation RuntimeMap => _runtimeMap;
+
+    /// <summary>Id misji dla pulla mapy runtime; null = demo domyslne serwera. Pkt integracji flow misji.</summary>
+    public string? RuntimeMissionId { get; set; }
 
     /// <summary>Cisnienie miasta (0-100) i band: autorytet serwera, klient tylko prezentuje.</summary>
     public int CityPressure => _roundWire?.CityPressure ?? 0;
@@ -136,7 +144,8 @@ public class GameSessionManager : AsyncScript
                     if (RoundPullPlanner.ShouldPullRoundState(_lastRoundStateAt, DateTimeOffset.UtcNow, RoundStateFallbackSeconds))
                         await PullRoundSnapshotAsync(sid);
                     if (RoundPullPlanner.ShouldPullReport(_roundWire?.Phase, _reportPulled))
-                        await PullRoundReportAsync(sid);
+                        await PullRoundReportAsync(sid);                    // Mapa runtime: geometria miasta (raz) + encje z drutu (co poll) = jedno zrodlo pozycji.
+                    await PullRuntimeMapAsync(sid);
                 }
                 catch (OperationCanceledException)
                 {
@@ -239,6 +248,25 @@ public class GameSessionManager : AsyncScript
         var report = await _network.GetSessionReportAsync(sessionId, CancellationToken);
         if (report is null) return;
         if (ApplyReport(report) is not null) _reportPulled = true;
+    }
+    /// <summary>
+    /// Pull prezentacji mapy: geometria z GET /city-map (jedno zrodlo wspolrzednych, pobierana raz
+    /// i ponawiana az do sukcesu) oraz encje z GET /playable-runtime-map/demo w kazdym oknie polla.
+    /// Brak odpowiedzi = brak zmian; klient nigdy nie tworzy wlasnych wezlow ani wspolrzednych.
+    /// </summary>
+    public async Task PullRuntimeMapAsync(string sessionId)
+    {
+        if (_network is null) return;
+        if (!_runtimeMap.HasGeometry)
+        {
+            var geometry = await _network.GetCityMapAsync(CancellationToken);
+            if (geometry is not null)
+                _runtimeMap.SetGeometry(geometry);
+        }
+
+        var runtime = await _network.GetRuntimeMapAsync(RuntimeMissionId, CancellationToken);
+        if (runtime is not null)
+            _runtimeMap.SetRuntime(runtime);
     }
 
     // ── Envelope router ───────────────────────────────────────────────────────
@@ -376,6 +404,5 @@ public record IncidentEntry(
     string Priority,           // Critical | High | Medium | Low
     string Title,
     string Address,
-    float MapX,
-    float MapY,
+    string? Zone,
     string Status);
