@@ -1444,3 +1444,16 @@
 - `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:387,425,436,588` - `DrawRuntimeMap`, `MarkerColor`, `FillLine` (stub kreski bez assetu VFX) i wywolanie w renderze HUD; trzy zamaloowane piny usuniete, follow-up `pelna prezentacja runtime` usuniety.
 - `tests/Alarm112.Game.UI.Tests/RuntimeMapPresentationTests.cs:13,34,58,75,97,117,136,148,164,180,197` - jedenaście fakto w o spinaniu prezentacji z geometria; `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:24,55` - `ProjectReference` do kontraktow i jawny `<Compile Include>`.
 - Uwaga: `data/content/playable-runtime-map.v1.json` rozjedza sie nazewniczo z `data/content/city-map.v1.json` i swiadomie nie zostal przepisany (kaskada contentu) - zadanie wpisane do `docs/PLAN-DOKONCZENIA-PROJEKTU.md` w R2.
+
+
+## V68 additions (panel ustawien spiety z audio)
+- `client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs:9` - NOWY plik engine-free: `record AudioSettingsSnapshot(double Volume, bool Muted)` jako intencja audio panelu.
+- `client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs:17,18,22,24,27,29` - stale `DefaultVolume` 1.0 i `VolumeStep` 0.1; `Muted`, `Volume`, `EffectiveGain` (mute = 0.0, zero progow w renderze), `VolumePercent`.
+- `client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs:31,36,41,46,52,54,59` - `SetVolume` z `Math.Clamp` 0..1, `StepVolume`, `ToggleMute` (nie kasuje objetosci), `Apply`, `Snapshot`, `StatusText` i `MuteLabel` (etykiety PL bez diakrytykow).
+- `client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs:11,13,14,16,20,25` - NOWY plik: preferencje miedzy sesjami; stale `DirectoryName` / `FileName` (`centrumalarmowe/client-settings.json`), `SchemaVersion` 1, ctor z opcjonalna sciezka, `FilePath`.
+- `client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs:27,46,64,66,74` - `Load` fail-open (brak pliku / zla wersja / `IOException` / `UnauthorizedAccessException` / `JsonException` = `DefaultSnapshot`), `Save` zwraca `false` zamiast rzucac, `DefaultFilePath` w `LocalApplicationData`, `record SettingsFile(Version, Volume, Muted)`.
+- `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs:262,264,270,276` - `AudioSettings`, `ToggleMute`, `AdjustVolume`, `ApplyAudioPreferences`; flow nie zna miksera, gate klawiszy zostaje w renderze.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:48,106-109` - `ClientSettingsStore` w polu i ladowanie preferencji w `LoadContent`, skad `EffectiveGain` trafia do `AudioMixController.SetMasterGain` (`client-stride/Alarm112.Game/Scripts/Audio/AudioMixController.cs:103`).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:131,136,141,767-771,793,794` - klauzule `M` / `LEWO` / `PRAWO` tylko w `MenuOverlay.Settings`, helper `PushAudioSettings` (mikser + zapis pliku) oraz wiersze panelu z objetoscia, mute i skrotem.
+- `tests/Alarm112.Game.UI.Tests/AudioSettingsOverlayTests.cs:15,30,44,58,75,88,104,115,134,156,173,197` - dwanaascie faktow o intencji audio i pliku preferencji; `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:56,57` - jawne `<Compile Include>` dla obu nowych plikow.
+- Uwaga: preferencje sa lokalne dla klienta (plik w `LocalApplicationData`), a stan sesji pozostaje w backendzie - to dwa osobne strumienie zgodnie z podzialem warstw.

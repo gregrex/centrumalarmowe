@@ -4,6 +4,32 @@
 
 ---
 
+## [v68] - 2026-11-12 - Panel ustawien spiety z audio: mute to master gain 0, preferencje w pliku lokalnym (R1.4)
+
+**Nowe pliki (klient UI)**
+- client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs:9 - kontrakt `AudioSettingsSnapshot(Volume, Muted)`; `:17,18` stale `DefaultVolume` 1.0 i `VolumeStep` 0.1; `:22,24` `Muted` i `Volume`; `:27` `EffectiveGain`, czyli mute = 0.0 bez osobnych progow w renderze; `:29` `VolumePercent`; `:31` `SetVolume` z `Math.Clamp` 0..1; `:36` `StepVolume`; `:41` `ToggleMute` niewalujacy objetosci; `:46` `Apply`; `:52` `Snapshot`; `:54,59` etykiety PL bez diakrytykow (`AUDIO: WYCISZONE`, `AUDIO: GLOSNOSC <n>%`, `MUTE: WLACZONY` / `MUTE: WYLACZONY`).
+- client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs:11 - preferencje miedzy sesjami: stale katalogu i pliku `:13,14` (`centrumalarmowe/client-settings.json`), `SchemaVersion` 1 `:16`, opcje JSON `:17,18`, `FilePath` `:25`, `DefaultFilePath` w `LocalApplicationData` `:66`, `SettingsFile(Version, Volume, Muted)` `:74`.
+- client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs:27,46,64 - `Load` fail-open (brak pliku, zla `Version`, `IOException` / `UnauthorizedAccessException` / `JsonException` = `DefaultSnapshot` `:64`), `Save` tworzy katalog i zwraca `false` zamiast rzucac; `Volume` klampowany przy odczycie i zapisie.
+
+**Zmieniono (klient UI)**
+- client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs:258-279 - `AudioSettings` `:262`, `ToggleMute` `:264`, `AdjustVolume` `:270`, `ApplyAudioPreferences` `:276`; status overlayu idzie przez `StatusText`, a gate klawiszy zostaje w renderze (`MenuOverlay.Settings`), wiec flow nie zna miksera.
+- client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:48,106-109 - `ClientSettingsStore` w renderze: `LoadContent` wczytuje preferencje, naklada je na flow i pcha `EffectiveGain` do `AudioMixController.SetMasterGain` (`client-stride/Alarm112.Game/Scripts/Audio/AudioMixController.cs:103`), czyli mute to master gain 0 zgodnie z `docs/audio/47`.
+- client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:131,136,141,767-771 - trzy nowe klauzule tylko w overlayu ustawien: `M` = mute, `LEWO` i `PRAWO` = krok objetosci; kazda wywoluje `PushAudioSettings`, ktora aktualizuje mikser i zapisuje plik; panel `:793,794` pokazuje `GLOSNOSC <n>%`, `MUTE: ...` i skrot klawiszy.
+
+**Testy**
+- tests/Alarm112.Game.UI.Tests/AudioSettingsOverlayTests.cs:15,30,44,58,75,88,104 - siedem faktow o intencji: mute daje `EffectiveGain` 0 i `MasterGain` 0 w mikserze, unmute przywraca objetosc, clamp 0..1, krok 0.1 z granicami, statusy `AUDIO: ...`, wczytana preferencja `muted=true` nie kasuje objetosci, etykiety bez diakrytykow.
+- tests/Alarm112.Game.UI.Tests/AudioSettingsOverlayTests.cs:115,134,156,173,197 - piec faktow o pliku: round-trip objetosci i mute, tworzenie katalogu i nazwa pliku, brak pliku = default, uszkodzony JSON oraz nieznana `Version` = default, zapis w zla sciezke = `false` bez wyjatkow i odczyt fail-open.
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:56,57 - jawne `<Compile Include>` dla `AudioSettingsModel.cs` i `ClientSettingsStore.cs`, bo projekt testowy nie globuje katalogu klienta.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Game/Alarm112.Game.csproj -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen (ten projekt nie jest w `Alarm112.sln`, budowany osobno).
+- `dotnet test tests/Alarm112.Api.Tests -c Release` = 460/460 (bez zmian); `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 294/294 (282 + 12 nowych).
+- Naprawione po drodze: `savedAudio.EffectiveGain` nie istnieje w kontrakcie `AudioSettingsSnapshot` (blad `CS1061`); gain jest brany z `flow.AudioSettings` po `ApplyAudioPreferences`.
+- push NIE wykonany (origin/master nie ruszony); R1.4 zamkniete. Redukcja animacji i jakosc obrazu w panelu zostaja bez implementacji. Nastepny krok: R1.5 (katalog `client-stride/Alarm112.Windows/Assets/Audio` nie istnieje, `client-stride/Alarm112.Game/Scripts/Audio/AudioAssetManifest.cs:97` `MissingCueIds` raportuje wszystkie cue).
+
+---
+
+
 ## [v67] - 2026-11-12 - Prezentacja mapy runtime w kliencie Stride: piny i trasy z drutu, zero drugiego ukladu wspolrzednych (R1.1 krok 2)
 
 **Zmieniono (serwer/content)**
