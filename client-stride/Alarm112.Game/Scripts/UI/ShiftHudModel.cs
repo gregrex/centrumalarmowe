@@ -28,17 +28,11 @@ public sealed class ShiftHudModel
     // Cisnienie miasta: autorytet serwera (CityPressurePolicy), tu tylko prezentacja (docs/ui/22, docs/gameplay/37).
     public int CityPressure { get; private set; }
 
-    public string CityPressureBand { get; private set; } = "pressure.stable";
+    public string CityPressureBand { get; private set; } = CityPressurePresentation.BandStable;
 
-    public string CityPressureLabel => CityPressureBand switch
-    {
-        "pressure.elevated" => "PODWYZSZONE",
-        "pressure.critical" => "KRYTYCZNE",
-        "pressure.collapse_risk" => "KRYSYS",
-        _ => "STABILNE",
-    };
+    public string CityPressureLabel => CityPressurePresentation.Label(CityPressureBand);
 
-    public string CityPressureText => "MIASTO: " + CityPressureLabel + " " + CityPressure + "%";
+    public string CityPressureText => CityPressurePresentation.Badge(CityPressure, CityPressureBand);
 
     // SLA najpilniejszego otwartego zgloszenia: liczy serwer (IncidentSlaPolicy, docs/implementation/52),
     // tu tylko prezentacja. null = serwer nie policzył jeszcze SLA (brak otwartych albo tryb offline).
@@ -72,8 +66,8 @@ public sealed class ShiftHudModel
 
     public void SetCityPressure(int pressure, string? band)
     {
-        CityPressure = pressure < 0 ? 0 : pressure > 100 ? 100 : pressure;
-        CityPressureBand = string.IsNullOrEmpty(band) ? "pressure.stable" : band;
+        CityPressure = CityPressurePresentation.Clamp(pressure);
+        CityPressureBand = CityPressurePresentation.Normalize(band);
     }
 
     public void SetIncidentSla(int? secondsRemaining, bool overdue, string? severity, int breaches = 0)

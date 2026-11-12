@@ -108,9 +108,6 @@ public sealed class LiveRouteRenderer
     /// <summary>Overlay must not cover incident cards, so the visible route count is bounded.</summary>
     public const int MaxVisibleRoutes = 4;
 
-    /// <summary>City pressure at/above which the top-bar badge turns red (docs/ui/49).</summary>
-    public const int CityPressureCritical = 80;
-
     /// <summary>Below this remaining time the timer escalates visually and audibly (docs/ui/49).</summary>
     public const int TimerThresholdSeconds = 60;
 
@@ -125,6 +122,8 @@ public sealed class LiveRouteRenderer
     public string CurrentPhase { get; private set; } = "Przydzial";
 
     public int CityPressure { get; private set; }
+
+    public string CityPressureBand { get; private set; } = CityPressurePresentation.BandStable;
 
     public bool IsRoundRunning { get; private set; }
 
@@ -152,16 +151,7 @@ public sealed class LiveRouteRenderer
 
     public string PhaseLabel => "FAZA: " + CurrentPhase;
 
-    public string CityPressureBadge
-    {
-        get
-        {
-            var qualifier = CityPressure >= CityPressureCritical
-                ? "KRYTYCZNE"
-                : CityPressure >= 50 ? "PODVYZSZONE" : "STABILNE";
-            return "MIASTO: " + qualifier + " " + CityPressure + "%";
-        }
-    }
+    public string CityPressureBadge => CityPressurePresentation.Badge(CityPressure, CityPressureBand);
 
     public string TopBarText => MissionTitle + "  " + TimerText + "  " + CityPressureBadge;
 
@@ -208,7 +198,11 @@ public sealed class LiveRouteRenderer
         }
     }
 
-    public void SetCityPressure(int pressure) => CityPressure = Math.Clamp(pressure, 0, 100);
+    public void SetCityPressure(int pressure, string? band = null)
+    {
+        CityPressure = CityPressurePresentation.Clamp(pressure);
+        CityPressureBand = CityPressurePresentation.Normalize(band);
+    }
 
     /// <summary>Records a hard failure (docs/ui/43: timer zero takes the fail branch).</summary>
     public void RegisterFailCondition(string reason)
