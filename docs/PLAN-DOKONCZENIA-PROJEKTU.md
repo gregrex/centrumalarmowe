@@ -5,17 +5,17 @@ Zakres dotyczy `112: Centrum Alarmowe`; repozytorium nie zawiera projektu AI Rel
 endpointów `/api/v1/jobs`, dlatego integracja jest wyłącznie backendowym adapterem klienta
 do zewnętrznej usługi i pozostaje nieaktywna bez sekretu.
 
-## Plan dokończenia — aktualizacja 2026-11-12 (stan po v62)
+## Plan dokończenia — aktualizacja 2026-11-12 (stan po v72)
 
-Poniższa sekcja jest bieżącą kolejnością prac wynikającą ze stanu faktycznego po sesjach v48–v62.
+Poniższa sekcja jest bieżącą kolejnością prac wynikającą ze stanu faktycznego po sesjach v48-v72.
 Nie zastępuje checklisty poniżej, tylko domyka to, co audyt potwierdził na dysku i w historii Git.
 
 ### Baza zweryfikowana 2026-11-12
 - `dotnet build Alarm112.sln -c Release` — 0 błędów, 0 ostrzeżeń.
 - `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` — 0 błędów, 0 ostrzeżeń.
-- `dotnet test tests/Alarm112.Api.Tests -c Release` — 451/451.
-- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` — 265/265.
-- HEAD `9315f94`, `docs/CHANGELOG.md` ma `[v62]`; w `docs/11_POSTEP_PRAC.md` brakowało wpisu Sesji 52 — domknięte.
+- `dotnet test tests/Alarm112.Api.Tests -c Release` — 463/463.
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` — 378/378.
+- HEAD `3edac03`, `docs/CHANGELOG.md` ma `[v72]`; `docs/11_POSTEP_PRAC.md` ma wpis Sesji 63; `docs/FILE_INDEX.md` ma sekcje V72.
 
 ### R0 — higiena repozytorium i bezpieczeństwo (P0, 0,5–1 dnia) — zamknięte 2026-11-12
 - 234 wpisy `git status` (63 zmienione, 171 nieśledzone) rozłożone na 19 commitów warstwami w zakresie `9315f94..151dbd1`: kontrakty, application, infrastructure, api, adminweb, content, narzędzia assetów, art, klient gameplay, klient UI, klient audio, assety klienta, build Web, testy backend, testy modeli klienta, e2e, CI, dokumentacja.
@@ -39,7 +39,7 @@ Nie zastępuje checklisty poniżej, tylko domyka to, co audyt potwierdził na dy
 - Event catalog jest `PARTIAL` (`docs/REQUIREMENTS_COVERAGE_MATRIX.md:100`): odczyt i walidacja są, brakuje edytora oraz cyklu Draft → Validation → Playtest → Approved → Released → Archived.
 - Zarządzanie rolami i botami jest `PARTIAL` (`docs/REQUIREMENTS_COVERAGE_MATRIX.md:101`): brak edycji polityk bota, czyli AI fallback pozostaje konfigurowany wyłącznie przez pliki.
 - Versioning API jest `PARTIAL` (`docs/REQUIREMENTS_COVERAGE_MATRIX.md:62`): stare `/api/` współistnieją ze ścieżkami wersjonowanymi, więc potrzebna decyzja o deprecacji i okno migracji.
-- Rozjazd idow mapy w contencie: `data/content/playable-runtime-map.v1.json` opisuje strefy `zone.center`, `zone.west_bridge` i `zone.mall`, natomiast rodzina `data/content/city-map.v1.json` (takze `data/content/active-incidents.v1.json`, `data/content/route-preview-demo.v1.json`, `data/content/unit-cooldowns.v1.json`) uzywa wezlow `zone.central` 0.5/0.36, `zone.residential.north` 0.32/0.18, `zone.industrial.east` 0.78/0.42, `station.medical.1` 0.44/0.52, `station.fire.1` 0.67/0.56, `station.police.1` 0.58/0.22 z polaczeniami `c1`..`c5` i `cityId = city.nowogrod`, `presetId = map.v1.quickplay`. Swiadomie nieprzepisane w v67, bo zmiana id ciagnie `tools/content-verify.sh:111`, `tools/smoke-v15.sh` i `tools/smoke-v15.ps1`; serwisy demo nie czytaja tego pliku (`src/Alarm112.Application/Services/PlayableRuntimeService.cs:75-111` kotwiczy na `CityMapDto`), wiec klient nie widzi pustej mapy. Do domkniecia w R2 razem z edytorem i publikacją contentu.
+- Rozjazd idow mapy w contencie. **ZROBIONE 2026-11-12 (v72, sesja 63):** `data/content/playable-runtime-map.v1.json` jest przepisany na kanoniczne wezly `data/content/city-map.v1.json` (strefy `zone.central`, `zone.residential.north`, `zone.industrial.east`; incydenty `inc.med.010`, `inc.fire.011`, `inc.pol.012`), a `zone.risk` to najwyzszy priorytet incydentu w danej strefie. NOWY straznik `tests/Alarm112.Api.Tests/PlayableRuntimeMapContentTests.cs` (3 fakty): kazda strefa istnieje w geometrii i bierze `type` z `typeId` wezla, plik jest lustrem `/api/playable-runtime-map/demo` (`zoneId` = `nodeId`, `type` = `incidentTypeId`, `priority` = `severity`, ta sama misja i `currentZoneId`), a `zone.risk` zgadza sie z incydentami w strefie. Sprostowanie wczesniejszej notki o kaskadzie: `tools/content-verify.sh` sprawdza istnienie i parsowanie JSON, a duplikaty id weryfikuje tylko dla `reference-data.*`; `tools/smoke-v15.sh:19` i `tools/smoke-v15.ps1:10` robia tylko `require_file`, wiec zmiana id wewnatrz pliku nie psuje zadnego narzedzia. Swiadomie nietkniete pozostaja fixtury nieczytane przez API: `data/content/route-overlay.v1.json`, `data/content/unit-cooldowns.v1.json` oraz hotspoty misji 01.04 w `data/content/full-mission-runtime.v1.json`, `data/content/mission-briefing.v1.json` i `data/content/mission-script.01.full.json:26`, bo to rejestr narracyjny level designu, nie geometria miasta; zasada opisana w `docs/data/01_ENUMS_KEYS_AND_IDS.md`.
 - Kolejność: edytor JSON z walidacją kontraktów, publikacja i rollback w PostgreSQL z audytem operacji, a dopiero potem edytor misji z `docs/implementation/steps/PHASE_20.md`.
 
 ### R3 — wdrożenie aktualnego builda na gbcom2 (2–3 dni plus zgoda)
@@ -74,8 +74,8 @@ Nie zastępuje checklisty poniżej, tylko domyka to, co audyt potwierdził na dy
 - Decyzja: czyszczenie historii Git po usunięciu sekretów, czy tylko rotacja kluczy.
 
 ### Kolejność i szacunek
-- R0 → R1 → R3 → R2 → R4 → R5 → R6. R3 wyprzedza R2, bo publiczny `/game/` jest zepsuty, a panel CMS tego nie naprawi.
-- Do wydawniczego RC (PC plus web plus CI Android, bez blokerów): około 13–20 dni roboczych, w tym 0,5–1 dnia na R0.
+- Kolejność robocza 2026-11-12: R0 -> R1 -> R2 -> R3 -> R4 -> R5 -> R6. R3 jest gotowy do wdrozenia (paczka exact-SHA i runbook w `docs/deployment/STATUS.md:165`), ale zapis na `gbcom2` wymaga zgody uzytkownika, wiec jedyna pelna os postepu bez zgody to R2. R4 i R5 pozostaja zablokowane sprzetowo i decyzyjnie.
+- Szacunek 2026-11-12: R0 i caly R1 (R1.1-R1.6) sa zamkniete lokalnie. Do wydawniczego RC (PC, web, CI Android) zostaje R2 (4-6 dni) oraz wdrozenie R3 (2-3 dni plus zgoda na zapis), czyli okolo 6-9 dni roboczych. R4 i R5 nie sa do nadrobienia lokalnie: wymagaja urzadzen, danych operatora i konfiguracji reklam.
 - R0, R1, R2 oraz porządki są wykonalne lokalnie i nie wymagają żadnej zgody.
 - Historyczne podsumowania v48–v62 i mierniki zostają w sekcjach poniżej. Niniejsza sekcja jest jedyną bieżącą kolejnością prac; sekcja `Co pozostało (zaległości)` pozostaje spisem faktów, nie planem.
 

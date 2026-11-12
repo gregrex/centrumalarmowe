@@ -2,38 +2,38 @@
   "missionId": "mission.01.05",
   "zones": [
     {
-      "id": "zone.center",
-      "type": "downtown",
-      "risk": "high"
-    },
-    {
-      "id": "zone.west_bridge",
-      "type": "bridge",
+      "id": "zone.central",
+      "type": "district.center",
       "risk": "critical"
     },
     {
-      "id": "zone.mall",
-      "type": "commercial",
+      "id": "zone.residential.north",
+      "type": "residential.cluster",
       "risk": "medium"
+    },
+    {
+      "id": "zone.industrial.east",
+      "type": "industrial.site",
+      "risk": "high"
     }
   ],
   "incidents": [
     {
       "id": "inc.med.010",
       "type": "medical",
-      "zoneId": "zone.west_bridge",
+      "zoneId": "zone.central",
       "priority": "critical"
     },
     {
       "id": "inc.fire.011",
       "type": "fire",
-      "zoneId": "zone.mall",
+      "zoneId": "zone.industrial.east",
       "priority": "high"
     },
     {
       "id": "inc.pol.012",
       "type": "police",
-      "zoneId": "zone.center",
+      "zoneId": "zone.central",
       "priority": "medium"
     }
   ]

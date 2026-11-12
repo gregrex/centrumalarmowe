@@ -1443,7 +1443,7 @@
 - `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:51,66,69,148,257-269,407` - `RuntimeMapPresentation` w menedzerze sesji, `RuntimeMissionId` (punkt integracji flow misji), `PullRuntimeMapAsync` w petli `Execute()`, `Zone` incydentu zamiast martwych `MapX` / `MapY`.
 - `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:387,425,436,588` - `DrawRuntimeMap`, `MarkerColor`, `FillLine` (stub kreski bez assetu VFX) i wywolanie w renderze HUD; trzy zamaloowane piny usuniete, follow-up `pelna prezentacja runtime` usuniety.
 - `tests/Alarm112.Game.UI.Tests/RuntimeMapPresentationTests.cs:13,34,58,75,97,117,136,148,164,180,197` - jedenaście fakto w o spinaniu prezentacji z geometria; `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:24,55` - `ProjectReference` do kontraktow i jawny `<Compile Include>`.
-- Uwaga: `data/content/playable-runtime-map.v1.json` rozjedza sie nazewniczo z `data/content/city-map.v1.json` i swiadomie nie zostal przepisany (kaskada contentu) - zadanie wpisane do `docs/PLAN-DOKONCZENIA-PROJEKTU.md` w R2.
+- Uwaga (V72): `data/content/playable-runtime-map.v1.json` jest juz spiety nazewniczo z `data/content/city-map.v1.json` - patrz sekcja V72 na koncu tego pliku.
 
 
 ## V68 additions (panel ustawien spiety z audio)
@@ -1518,3 +1518,20 @@
 - `docs/PLAN-DOKONCZENIA-PROJEKTU.md:45` - adnotacja `ZROBIONE 2026-11-12 (v71, sesja 62)` dla R3: paczka plus SHA, smoke lokalne 82/82 i 57/57, strazniki zielone, diagnostyka potwierdzona, brak zgody na zapis na `gbcom2`.
 - Uwaga: paczka jest zbudowana przed commitem v71; commit zmienia tylko `docs/`, a obraz serwerowy Docker buduje z `src/`, dlatego przebudowa paczki nie jest potrzebna.
 - Uwaga: zaden zapis na `gbcom2` nie zostal wykonany; R3 czeka na zgode uzytkownika.
+
+## V72 additions (domkniecie dryfu id mapy runtime)
+
+- `data/content/playable-runtime-map.v1.json:1` - content mapy runtime lustrujacy geometrie miasta: strefy `zone.central` (`type: district.center`, `risk: critical`), `zone.residential.north` (`residential.cluster`, `medium`), `zone.industrial.east` (`industrial.site`, `high`); incydenty `inc.med.010`, `inc.fire.011`, `inc.pol.012` z kotwicami `zoneId` w tych strefach.
+- `data/content/city-map.v1.json:1` - JEDYNE zrodlo wezlow i wspolrzednych (`cityId = city.nowogrod`, `presetId = map.v1.quickplay`); `typeId` wezla jest slowem dla pola `type` w strefach runtime.
+- `tests/Alarm112.Api.Tests/PlayableRuntimeMapContentTests.cs:1` - NOWY straznik contentu (127 linii, 3 fakty) spinajacy plik z geometria i z payloadem dema.
+- `tests/Alarm112.Api.Tests/PlayableRuntimeMapContentTests.cs:20,45,86` - fakty `RuntimeMapContent_EveryZoneResolvesInCityMapGeometry`, `RuntimeMapContent_MirrorsRuntimeDemoPayload`, `RuntimeMapContent_ZoneRiskMatchesHighestIncidentPriorityInZone`.
+- `tests/Alarm112.Api.Tests/PlayableRuntimeMapContentTests.cs:100,108,120` - helper `ParseContent`, `FindSolutionRoot` (marsz w gore do `Alarm112.sln`) i `PriorityRank` (`low`, `medium`, `high`, `critical`) do porownan priorytetow.
+- `src/Alarm112.Application/Services/PlayableRuntimeService.cs:75-111` - payload dema budowany na `CityMapDto`; plik contentu jest jego lustrem, nie zrodlem.
+- `src/Alarm112.Api/Endpoints/SessionEndpoints.cs:231,285` - `/api/sessions/{id}/active-incidents` i `/api/sessions/{id}/route-overlay` brane ze storeu sesji, nie z fixtur `data/content`, dlatego stare id w tych fixturach nie sa bledem kodu.
+- `src/Alarm112.Application/Services/ContentValidationService.cs:1-74` - walidacja contentu to istnienie pliku i parsowanie JSON; brame referencji do geometrii miasta to slot na R2.2 (edytor i publikacja).
+- `tools/content-verify.sh:111` - weryfikacja contentu to `exists` i `json.loads`, a duplikaty id tylko dla `reference-data.*`; `tools/smoke-v15.sh:19` i `tools/smoke-v15.ps1:10` robia tylko `require_file`. Wczesniejsza notka o kaskadzie contentu byla nieaktualna.
+- `docs/data/01_ENUMS_KEYS_AND_IDS.md` - NOWA sekcja: geometria miasta to `city-map.v1.json`, a hotspoty misji (briefing, `mission-script.01.full.json:26`) to rejestr narracyjny - nie wolno ich mieszac.
+- `docs/backend/12_PLAYABLE_RUNTIME_MAP_API.md` - adnotacja, ze plik contentu jest lustrem dema i ze kotwice musza istniec w mapie (straznik: testy V72).
+- `docs/PLAN-DOKONCZENIA-PROJEKTU.md:42` - punkt R2 o rozjezdzie id zamkniety adnotacja `ZROBIONE 2026-11-12 (v72, sesja 63)`.
+- Uwaga: `docs/CHANGELOG.md` 1118 -> 1136 linii; `docs/FILE_INDEX.md` dostaje te sekcje V72; `docs/11_POSTEP_PRAC.md` dostaje Sesje 63.
+- Uwaga: swiadomie nietkniete fixtury ze starymi id to `data/content/route-overlay.v1.json`, `data/content/unit-cooldowns.v1.json` i hotspoty w `data/content/full-mission-runtime.v1.json` plus `data/content/mission-briefing.v1.json`.

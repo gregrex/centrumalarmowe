@@ -4,6 +4,24 @@
 
 ---
 
+## [v72] - 2026-11-12 - Domkniecie dryfu id mapy w contencie runtime (R2.1)
+
+**Content i testy**
+- `data/content/playable-runtime-map.v1.json` - przepisany na kanoniczne wezly `data/content/city-map.v1.json`: strefy `zone.central` (`district.center`, `critical`), `zone.residential.north` (`residential.cluster`, `medium`), `zone.industrial.east` (`industrial.site`, `high`); incydenty `inc.med.010` (`zone.central`, `critical`), `inc.fire.011` (`zone.industrial.east`, `high`), `inc.pol.012` (`zone.central`, `medium`). Regula: `zone.risk` = najwyzszy priorytet incydentu w strefie, brak incydentu daje `medium`; `zone.type` = `typeId` wezla mapy.
+- `tests/Alarm112.Api.Tests/PlayableRuntimeMapContentTests.cs:1` - NOWY plik (127 linii, 3 fakty): `RuntimeMapContent_EveryZoneResolvesInCityMapGeometry` (kazda strefa istnieje w geometrii i bierze typ z `typeId`), `RuntimeMapContent_MirrorsRuntimeDemoPayload` (plik = lustro `/api/playable-runtime-map/demo`: `zoneId` = `nodeId`, `type` = `incidentTypeId`, `priority` = `severity`, ta sama misja i `currentZoneId`), `RuntimeMapContent_ZoneRiskMatchesHighestIncidentPriorityInZone`.
+- Helpery testu: `ParseContent`, `FindSolutionRoot` (marsz w gore do `Alarm112.sln`) i tabela `PriorityRank` (`low`, `medium`, `high`, `critical`).
+- Weryfikacja: filtr `PlayableRuntimeMapContent` 3/3, `dotnet test tests/Alarm112.Api.Tests -c Release` 463/463 (baza 460), `dotnet build Alarm112.sln -c Release` 0 bledow / 0 ostrzezen. Testy klienta nietkniete (378/378) - plik contentu nie jest tam czytany.
+
+**Uwagi**
+- Sprostowanie wczesniejszego zalozenia o kaskadzie contentu: `tools/content-verify.sh` sprawdza istnienie plikow i `json.loads`, a duplikaty id weryfikuje tylko dla `reference-data.*`; `tools/smoke-v15.sh:19` i `tools/smoke-v15.ps1:10` robia tylko `require_file`. Zmiana id wewnatrz pliku nie psuje zadnego narzedzia, wiec wczesniejsza obawa byla nieaktualna.
+- Zaden plik w `data/art`, `data/ui`, `data/audio` i `data/reference` nie uzywal `zone.center`, `zone.mall`, `zone.west_bridge` ani `mall_block` (grep = 0 trafien).
+- Fixtury prompt-packow ze starymi id pozostaja swiadomie nietkniete: `data/content/route-overlay.v1.json`, `data/content/unit-cooldowns.v1.json`, `data/content/full-mission-runtime.v1.json`. Nie sa czytane przez API - `/api/sessions/{id}/active-incidents` i `/api/sessions/{id}/route-overlay` buduja payload ze storeu sesji (`src/Alarm112.Api/Endpoints/SessionEndpoints.cs:231,285`).
+- Hotspoty misji 01.04 w `data/content/mission-briefing.v1.json`, `data/content/full-mission-runtime.v1.json` i `data/content/mission-script.01.full.json:26` (`west_bridge`, `mall_block`, `hospital_corridor`, `stadium_perimeter`) to rejestr narracyjny level designu, nie geometria miasta. Decyzja: nie mapowac na `city-map.v1.json`; zasada zapisana w `docs/data/01_ENUMS_KEYS_AND_IDS.md`.
+- `src/Alarm112.Application/Services/ContentValidationService.cs:1-74` nadal tylko sprawdza istnienie i parsuje JSON. Brame referencji do geometrii miasta dodamy w R2.2 razem z edytorem i publikacja contentu.
+- Push NIE wykonany (origin/master nie ruszony). Nastepny krok: R2.2 event catalog lifecycle w AdminWeb (Draft -> Validation -> Playtest -> Approved -> Released -> Archived).
+
+---
+
 ## [v71] - 2026-11-12 - Paczka exact-SHA i gotowosc wdrozenia (R3, bez zapisu na gbcom2)
 
 **Paczka deploy**
