@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\RoleConstants.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\MenuFlowController.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\SceneRouter.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\FtueStepSequence.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\BottomSheetModel.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\ShiftHudModel.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\ViewportScaleModel.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\DesignTokens.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/BotFillTracker.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/ObjectiveTracker.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/RoundBalanceRules.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/CriticalIncidentClock.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/RoundReportModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioCue.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioCueTable.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioBridge.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AdaptiveMusicDirector.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/MenuMusicDirector.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioCoordinator.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioMixController.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioAssetManifest.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/FeedAudioRouter.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/SfxVoiceBudget.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs" />
+  </ItemGroup>
+
+</Project>
