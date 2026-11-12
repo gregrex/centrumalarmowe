@@ -46,3 +46,14 @@ build_*.txt
 *.booproj
 *.strideproj
 *.csproj.bak
+
+# Build output / local publish profiles
+publish/
+
+# Local scratch files
+*.tmp_*
+codex-start.ps1
+
+# Local credentials (tracked by mistake; must stay out of the index)
+Dane serwera.txt
+reklamakey.txt
