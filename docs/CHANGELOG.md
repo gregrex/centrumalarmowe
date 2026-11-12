@@ -4,6 +4,33 @@
 
 ---
 
+## [v67] - 2026-11-12 - Prezentacja mapy runtime w kliencie Stride: piny i trasy z drutu, zero drugiego ukladu wspolrzednych (R1.1 krok 2)
+
+**Zmieniono (serwer/content)**
+- src/Alarm112.Application/Services/PlayableRuntimeService.cs:29,31-33 - konstruktor przyjmuje opcjonalna zaleznosc `ICityMapService? cityMap = null`; DI w `src/Alarm112.Api/ServiceCollectionExtensions.cs:102` rejestruje `ICityMapService` przed `:116 AddSingleton<IPlayableRuntimeService, PlayableRuntimeService>()`, wiec demo kotwiczy sie na prawdziwej geometrii miasta.
+- src/Alarm112.Application/Services/PlayableRuntimeService.cs:36-40 - `GetPlayableRuntimeMapAsync` najpierw prosi o kotwice, a liczba encji demo jest `Math.Min(DemoSlotCatalog.Length, anchors.Count)`, czyli trzy sloty (`:19 DemoSlotCatalog`) tylko gdy mapa je daje.
+- src/Alarm112.Application/Services/PlayableRuntimeService.cs:75-111 - NOWE `ResolveAnchorsAsync`: kotwica to realne polaczenie `station.* -> zone.*` z `map.Connections` (`:86-91`, dedup stacji `:88`), MVP fallback `:99-108` paruje stacje i strefy po koleji, a brak serwisu mapy (`:77-78`) daje payload bez encji - serwer nie wymysla identyfikatorow wezlow.
+
+**Zmieniono (klient UI)**
+- client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs:184,211 - NOWE `GetCityMapAsync` (GET `/api/city-map`) i `GetRuntimeMapAsync(string? missionId)` (GET `/api/playable-runtime-map/demo?missionId=`) w tym samym wzorcu co `GetRoundStateAsync`: `_http` z timeoutem 8 s, `_pullJson`, `OperationCanceledException` idzie w gore, kazny inny blad to `Log.Warning` i `null`.
+- client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs:10,21,37 - NOWY helper engine-free: `MapMarkerView`, `MapRouteView`, `RuntimeMapPresentation`; `:39-40` stale `MarkerIncident` / `MarkerUnit`, `:48,50,53` `Markers` / `Routes` / `UnresolvedEntityIds`, `:55,57,61` `HasGeometry` / `HasRuntime` / `CurrentZoneIsResolved`, `:64` `SetGeometry` i `:77` `SetRuntime` przebudowuja oba zbiory, wiec kolejosc docierania payloadow nie ma znaczenia.
+- client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs:84,97,165,246 - `TryGetNode`, `TryProject` (wspolrzedne 0..1 razy wymiary panelu), `Rebuild` odrzuca encje wskazujace na nieznany wezel i notuje je w `UnresolvedEntityIds` (`:246`), etykiety PL bez diakrytykow `:110-163`, a nieznany key to fallback uppercase z `.` i `-` zastapionym `_`.
+- client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:51,66,69,148,257-269 - pole i wlasnosc `RuntimeMap`, `RuntimeMissionId` jako punkt integracji flow misji (`null` = demo serwera), wywolanie `PullRuntimeMapAsync` w petli `Execute()` `:148`; geometria pobierana raz i ponawiana az do `HasGeometry`, encje odswiezane w kazdym oknie polla. Martwe `MapX` / `MapY` incydentu zastapione `Zone` (`:407`), ktora serwer realnie wysyla.
+- client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:387-434,425,436,588 - trzy zamaloowane prostokaty pinow zastapione `DrawRuntimeMap` (geometria, trasy, piny), `MarkerColor` (incydent critical czerwony, jednostka bot-AI niebieska) i `FillLine` (kreska z `Fill`-y, stub bez assetu VFX); brak geometrii = komunikat `CZEKAM NA GEOMETRIE MIASTA Z SERWERA`, follow-up `pelna prezentacja runtime` usuniety, `// TODO (docs/art/23)` przeniesiony za wywolanie.
+
+**Testy**
+- tests/Alarm112.Api.Tests/PlayableRuntimeMapCoherenceTests.cs:15,47 - NOWE dwa fakty: `RuntimeMapDemo_AnchorsEveryEntityToCityMapGeometry` rowna kazdy `nodeId`, `currentNodeId` i kazdy koniec trasy z wezlami `/api/city-map`; `RuntimeMapServiceWithoutCityMap_EmitsNoInventedNodes` dowodzi, ze serwis bez mapy zwraca zero encji.
+- tests/Alarm112.Game.UI.Tests/RuntimeMapPresentationTests.cs:13,34,58,75,97,117,136,148,164,180,197 - jedenaście nowych fakto w: piny tylko ze znanych wezlow, trasa z nieznanym koncem odrzucona i odnotowana, brak geometrii = zero encji i same unresolvedy, `SetRuntime(null)` czysci encje i zostawia geometrie, kolejnosc setow bez znaczenia, wymiana geometrii odrzuca stare wezly, nieznany `CurrentZoneId` raportowany bez wymyslania, `TryProject` skaluje do panelu, bot-AI jako piny critical z badge `AI`, etykiety PL, fallback etykiet.
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:24,55 - `ProjectReference` do `src/Alarm112.Contracts/Alarm112.Contracts.csproj` i jawny `<Compile Include>` dla `RuntimeMapPresentation.cs`, bo projekt testowy nie globuje katalogu klienta.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Game/Alarm112.Game.csproj -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen (ten projekt nie jest w `Alarm112.sln`, budowany osobno).
+- `dotnet test tests/Alarm112.Api.Tests -c Release` = 460/460 (458 + 2 nowe); `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 282/282 (271 + 11 nowych).
+- push NIE wykonany (origin/master nie ruszony); R1.1 zamkniete krokami 1/2 (v66) i 2/2 (v67).
+
+---
+
+
 ## [v66] - 2026-11-12 - Geometria mapy miasta z content bundle: serwer bez drugiego ukladu wspolrzednych (R1.1 krok 1)
 
 **Zmieniono (serwer/content)**

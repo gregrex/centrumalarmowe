@@ -1434,3 +1434,13 @@
 - `tests/Alarm112.Api.Tests/CityMapContentTests.cs:16,36` - dwa nowe fakty: geometria `/api/city-map` rowna plikowi contentu; fallback bez loadera rowny plikowi contentu.
 - Uwaga: `data/content/city-map.v1.json` pozostaje jedynym zrodlem geometrii mapy; prezentacja runtime w kliencie (R1.1 krok 2) zaplanowana na v67.
 
+
+## V67 additions (prezentacja mapy runtime w kliencie)
+- `client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs:10,21,37` - NOWY plik engine-free: `MapMarkerView` (typ, etykieta, wezel, status, critical, badge bota), `MapRouteView` (para wezlow, styl, critical), `RuntimeMapPresentation` jako jedyne zrodlo pozycji pinow.
+- `client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs:39-40,48,50,53,55,57,61` - stale `MarkerIncident` / `MarkerUnit`, `Markers`, `Routes`, `UnresolvedEntityIds`, `HasGeometry`, `HasRuntime`, `CurrentZoneIsResolved`.
+- `client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs:64,77,84,97,165,246` - `SetGeometry` i `SetRuntime` przebudowuja oba zbiory (kolejnosc payloadow bez znaczenia), `TryGetNode`, `TryProject` (wspolrzedne 0..1 razy panel), `Rebuild` odrzuca encje z nieznanym wezlem, `TrackUnresolved` dedup `StringComparer.Ordinal`, etykiety PL `:110-163`.
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs:184,211` - `GetCityMapAsync` (GET `/api/city-map`) i `GetRuntimeMapAsync(string? missionId)` (GET `/api/playable-runtime-map/demo?missionId=`), timeout 8 s, blad = `Log.Warning` i `null`.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:51,66,69,148,257-269,407` - `RuntimeMapPresentation` w menedzerze sesji, `RuntimeMissionId` (punkt integracji flow misji), `PullRuntimeMapAsync` w petli `Execute()`, `Zone` incydentu zamiast martwych `MapX` / `MapY`.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:387,425,436,588` - `DrawRuntimeMap`, `MarkerColor`, `FillLine` (stub kreski bez assetu VFX) i wywolanie w renderze HUD; trzy zamaloowane piny usuniete, follow-up `pelna prezentacja runtime` usuniety.
+- `tests/Alarm112.Game.UI.Tests/RuntimeMapPresentationTests.cs:13,34,58,75,97,117,136,148,164,180,197` - jedenaście fakto w o spinaniu prezentacji z geometria; `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:24,55` - `ProjectReference` do kontraktow i jawny `<Compile Include>`.
+- Uwaga: `data/content/playable-runtime-map.v1.json` rozjedza sie nazewniczo z `data/content/city-map.v1.json` i swiadomie nie zostal przepisany (kaskada contentu) - zadanie wpisane do `docs/PLAN-DOKONCZENIA-PROJEKTU.md` w R2.
