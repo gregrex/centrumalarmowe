@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Stride.Core;
 using Stride.Engine;
 using System.Text.Json;
+using System.Net.Http;
 using Alarm112.Game.Scripts.Telemetry;
 
 namespace Alarm112.Game.Scripts.Network;
@@ -24,6 +25,7 @@ public class SessionNetworkClient : AsyncScript
     [DataMember(40)] public string TelemetryUrl = "https://api.centrumalarmowe.gbcom.pl/api/telemetry/events";
     [DataMember(50)] public string ClientBuildId = "client-dev";
     [DataMember(60)] public bool TelemetryConsentGranted = false;
+    [DataMember(70)] public string? ApiBaseUrl;   // optional; derived from HubUrl (.../hubs/session -> .../api)
 
     // ── Public events (subscribed by other scripts) ───────────────────────────
     public event Action<SessionEnvelopeDto>? OnEnvelope;
@@ -33,6 +35,7 @@ public class SessionNetworkClient : AsyncScript
     public event Action<JsonElement>? OnActionAcknowledged;
     public event Action<JsonElement>? OnActionRejected;
     public event Action<string>? OnSessionError;
+    public event Action<RoundStateDto>? OnRoundState;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
     public string? CurrentSessionId { get; private set; }
@@ -44,6 +47,11 @@ public class SessionNetworkClient : AsyncScript
     private string? _claimedRole;
     private bool _roleClaimed;
     private DateTimeOffset _nextHeartbeatAt;
+    private HttpClient? _http;
+    private static readonly JsonSerializerOptions _pullJson = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
 
     public override async Task Execute()
     {
@@ -115,6 +123,77 @@ public class SessionNetworkClient : AsyncScript
         _ = TrackAsync("client.action.sent", action.Role, "session", action.ActionType);
     }
 
+    // -- Server-authoritative round pull (round lifecycle = PULL GET, brak envelope w katalogu) --
+    /// <summary>Pull stanu rundy (GET /api/sessions/{id}/round-state). Null gdy niedostepne.</summary>
+    public async Task<RoundStateDto?> GetRoundStateAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId)) return null;
+        var http = _http ??= new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        var url = $"{ResolveApiBase()}/sessions/{Uri.EscapeDataString(sessionId)}/round-state";
+        try
+        {
+            using var response = await http.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning($"round-state pull failed: {(int)response.StatusCode} {response.ReasonPhrase}");
+                return null;
+            }
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return await JsonSerializer.DeserializeAsync<RoundStateDto>(stream, _pullJson, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"round-state pull error: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Pull raportu/oceny (GET /api/sessions/{id}/report). Null gdy niedostepne.</summary>
+    public async Task<SessionReportDto?> GetSessionReportAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId)) return null;
+        var http = _http ??= new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        var url = $"{ResolveApiBase()}/sessions/{Uri.EscapeDataString(sessionId)}/report";
+        try
+        {
+            using var response = await http.GetAsync(url, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                Log.Warning($"report pull failed: {(int)response.StatusCode} {response.ReasonPhrase}");
+                return null;
+            }
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            return await JsonSerializer.DeserializeAsync<SessionReportDto>(stream, _pullJson, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning($"report pull error: {ex.Message}");
+            return null;
+        }
+    }
+
+    private string ResolveApiBase()
+    {
+        if (!string.IsNullOrWhiteSpace(ApiBaseUrl))
+            return ApiBaseUrl.TrimEnd('/');
+        if (Uri.TryCreate(HubUrl, UriKind.Absolute, out var uri))
+        {
+            var path = uri.AbsolutePath;
+            var hubs = path.IndexOf("/hubs/", StringComparison.OrdinalIgnoreCase);
+            var apiPath = hubs >= 0 ? path.Substring(0, hubs).TrimEnd('/') + "/api" : "/api";
+            return $"{uri.Scheme}://{uri.Authority}{apiPath}";
+        }
+        return "/api";
+    }
+
     /// <summary>Called by the platform consent flow after UMP/CMP has resolved.</summary>
     public void SetTelemetryConsent(bool granted) => TelemetryConsentGranted = granted;
 
@@ -155,6 +234,9 @@ public class SessionNetworkClient : AsyncScript
                 OnSessionError?.Invoke(message ?? "Błąd połączenia z sesją.");
                 return Task.CompletedTask;
             }));
+
+        _connection.On<RoundStateDto>("round.state", dto =>
+            Script.Scheduler.Add(() => { OnRoundState?.Invoke(dto); return Task.CompletedTask; }));
 
         _connection.Reconnecting += _ =>
         {
@@ -217,6 +299,7 @@ public class SessionNetworkClient : AsyncScript
     public override void Cancel()
     {
         _cts.Cancel();
+        _http?.Dispose();
         _telemetry?.Dispose();
         _connection?.DisposeAsync().AsTask().Wait(500);
         base.Cancel();
