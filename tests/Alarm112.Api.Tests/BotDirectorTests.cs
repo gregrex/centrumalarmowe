@@ -252,7 +252,7 @@ public class BotDirectorTests
     }
 
     [Fact]
-    public async Task ExecuteBotTick_SecondCallAfterDispatch_ResolvesIncident()
+    public async Task ExecuteBotTick_SecondCallAfterCooldownExpires_ResolvesIncident()
     {
         var store = CreateStore();
         var svc = CreateSessionService(store);
@@ -263,7 +263,10 @@ public class BotDirectorTests
         await bot.ExecuteBotTickAsync("sess-multi", CancellationToken.None);
         Assert.Equal("dispatched", store.TryGet("sess-multi")!.Incidents.First().Status);
 
-        // Second tick: bot can now resolve the dispatched incident
+        // Drugi tick po cooldownie: rola odzyskuje prawo do akcji i domyka zdispensowany incydent.
+        // Realne bot_profiles.json mają cooldownMs 1100-2500, więc czekamy powyżej górnego pułapu.
+        await Task.Delay(TimeSpan.FromMilliseconds(2600));
+
         await bot.ExecuteBotTickAsync("sess-multi", CancellationToken.None);
         Assert.Equal("resolved", store.TryGet("sess-multi")!.Incidents.First().Status);
         Assert.Equal("available", store.TryGet("sess-multi")!.Units.First().Status);
@@ -402,13 +405,13 @@ public class BotDirectorTests
     }
 
     [Fact]
-    public async Task CrisisBot_ThreeBotRoles_IssuesHighBotBackfillAlert()
+    public async Task CrisisBot_ThreeBotRoles_StabilizesInsteadOfEscalating()
     {
         var store = CreateStore();
         var svc = CreateSessionService(store);
         var bot = CreateBotDirectorReal(store, svc);
 
-        // 3 roles filled by bots — CrisisBot should see high_bot_backfill_alert condition
+        // 3 bot-run roles of 4 - session runs in stabilization mode (no backfill escalation alert)
         var roles = new List<RoleSlotDto>
         {
             new("CrisisOfficer",          HasHuman: false, HasBot: true,  OccupantId: null),
@@ -430,12 +433,484 @@ public class BotDirectorTests
 
         await bot.ExecuteBotTickAsync("sess-crisis-backfill", CancellationToken.None);
 
-        // CrisisBot issues backfill alert; Dispatcher dispatches the incident
+        // Bot-majority session enters stabilization: no escalation-style backfill alert,
+        // just the coordination marker written by the CrisisBot.
         var after = store.TryGet("sess-crisis-backfill");
         Assert.NotNull(after);
-        // Dispatcher bot will have dispatched the incident
-        Assert.Equal("dispatched", after!.Incidents.First().Status);
+        Assert.DoesNotContain(after!.Alerts, alert => alert.Message.Contains("high_bot_backfill_alert", StringComparison.Ordinal));
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("stabilization_hold", StringComparison.Ordinal));
     }
+
+    // ---- Stabilizacja slabszej sesji (docs/ai/06 reg.5, docs/gameplay/07 reg.4) ----
+
+    [Fact]
+    public async Task CrisisBot_ThresholdMet_WithHumanMajority_ActivatesProtocol()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+
+        // Only CrisisOfficer is filled by a bot - human majority keeps the session out of
+        // stabilization, so five critical fires trigger the mass fire protocol as before.
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer",         HasHuman: false, HasBot: true,  OccupantId: null),
+            new("Dispatcher",            HasHuman: true,  HasBot: false, OccupantId: "player-2"),
+            new("OperationsCoordinator", HasHuman: true,  HasBot: false, OccupantId: "player-3"),
+            new("CallOperator",          HasHuman: true,  HasBot: false, OccupantId: "player-4")
+        };
+        var incidents = new List<IncidentDto>();
+        for (var index = 1; index <= 5; index++)
+            incidents.Add(new IncidentDto($"inc-stab-a-{index}", $"Critical fire {index}", "Fire", "Critical", "Zone-A", "pending"));
+        var units = new List<DispatchUnitDto> { new("unit-a1", "FireTruck", "available", "Zone-A") };
+        var snapshot = new SessionSnapshotDto("sess-stab-human-majority", "CRS2", "Active", roles, incidents, units, []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-stab-human-majority", CancellationToken.None);
+
+        var after = store.TryGet("sess-stab-human-majority");
+        Assert.NotNull(after);
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("mass_fire_protocol", StringComparison.Ordinal));
+        Assert.DoesNotContain(after!.Alerts, alert => alert.Message.Contains("stabilization_hold", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CrisisBot_ThresholdMet_WithBotMajority_StabilizesInsteadOfEscalating()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+
+        // Three bot-run roles out of four put the session in stabilization mode: the
+        // CrisisBot marks a stabilization hold instead of escalating the critical fire.
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer",         HasHuman: false, HasBot: true,  OccupantId: null),
+            new("Dispatcher",            HasHuman: false, HasBot: true,  OccupantId: null),
+            new("OperationsCoordinator", HasHuman: false, HasBot: true,  OccupantId: null),
+            new("CallOperator",          HasHuman: true,  HasBot: false, OccupantId: "player-1")
+        };
+        var incidents = new List<IncidentDto> { new("inc-stab-b-1", "Critical fire 1", "Fire", "Critical", "Zone-A", "pending") };
+        var units = new List<DispatchUnitDto> { new("unit-b1", "FireTruck", "available", "Zone-A") };
+        var snapshot = new SessionSnapshotDto("sess-stab-bot-majority", "CRS2", "Active", roles, incidents, units, []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-stab-bot-majority", CancellationToken.None);
+
+        var after = store.TryGet("sess-stab-bot-majority");
+        Assert.NotNull(after);
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("stabilization_hold", StringComparison.Ordinal));
+        Assert.DoesNotContain(after!.Alerts, alert => alert.Message.Contains("mass_fire_protocol", StringComparison.Ordinal));
+        // Stabilization only changes CrisisBot behaviour - the Dispatcher bot still works normally.
+    }
+
+    [Fact]
+    public async Task CrisisBot_BotMajority_AboveRaisedThreshold_StillActivatesProtocol()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorReal(store, svc);
+
+        // Stabilization raises the activation threshold by one but must not paralyze the
+        // session: five critical fires exceed even the conservative profile threshold+1.
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer",         HasHuman: false, HasBot: true,  OccupantId: null),
+            new("Dispatcher",            HasHuman: false, HasBot: true,  OccupantId: null),
+            new("OperationsCoordinator", HasHuman: false, HasBot: true,  OccupantId: null),
+            new("CallOperator",          HasHuman: true,  HasBot: false, OccupantId: "player-1")
+        };
+        var incidents = new List<IncidentDto>();
+        for (var index = 1; index <= 5; index++)
+            incidents.Add(new IncidentDto($"inc-stab-c-{index}", $"Critical fire {index}", "Fire", "Critical", "Zone-A", "pending"));
+        var units = new List<DispatchUnitDto> { new("unit-c1", "FireTruck", "available", "Zone-A") };
+        var snapshot = new SessionSnapshotDto("sess-stab-bot-strong", "CRS2", "Active", roles, incidents, units, []);
+        store.Save(snapshot);
+
+        await bot.ExecuteBotTickAsync("sess-stab-bot-strong", CancellationToken.None);
+
+        var after = store.TryGet("sess-stab-bot-strong");
+        Assert.NotNull(after);
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("mass_fire_protocol", StringComparison.Ordinal));
+    }
+
+    // ── Pasma riskTolerance (docs/ai/BOT_TUNING.md, v55) ────────────────────────
+
+    private static BotDirector CreateBotDirectorWithProfileJson(
+        InMemorySessionStore store,
+        SessionService svc,
+        string profilesJson,
+        out string configRoot,
+        InMemoryBotActionLog? sharedLog = null,
+        IDistributedCacheService? sharedCache = null)
+    {
+        configRoot = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var configDir = Path.Combine(configRoot, "config");
+        Directory.CreateDirectory(configDir);
+        File.WriteAllText(Path.Combine(configDir, "bot_profiles.json"), profilesJson);
+        return new BotDirector(
+            store,
+            svc,
+            new JsonContentBundleLoader(configRoot),
+            sharedLog ?? new InMemoryBotActionLog(),
+            sharedCache ?? new InMemoryDistributedCacheService(
+                NullLogger<InMemoryDistributedCacheService>.Instance),
+            NullLogger<BotDirector>.Instance);
+    }
+
+    [Fact]
+    public async Task CrisisBot_LowRiskTolerance_RequiresMoreCriticalBeforeProtocol()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorWithProfileJson(store, svc,
+            "{ \"profiles\": [ { \"id\": \"band-cautious\", \"style\": \"balanced\", \"cooldownMs\": 1500, \"riskTolerance\": 0.10 } ] }",
+            out var configRoot);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-band-a-1", "Critical fire 1", "Fire", "Critical", "Zone-A", "pending"),
+            new("inc-band-a-2", "Critical fire 2", "Fire", "Critical", "Zone-B", "pending")
+        };
+        var units = new List<DispatchUnitDto> { new("unit-a1", "FireTruck", "available", "Zone-A") };
+        store.Save(new SessionSnapshotDto("sess-band-crisis-cautious", "BND1", "Active", roles, incidents, units, []));
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-band-crisis-cautious", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Ostrożne pasmo podnosi próg do 3 — dwa krytyczne pożary nie uruchamiają procedury.
+        var after = store.TryGet("sess-band-crisis-cautious");
+        Assert.NotNull(after);
+        Assert.DoesNotContain(after!.Alerts, alert => alert.Message.Contains("protocol", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CrisisBot_HighRiskTolerance_ActivatesOnSingleCritical()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorWithProfileJson(store, svc,
+            "{ \"profiles\": [ { \"id\": \"band-aggressive\", \"style\": \"balanced\", \"cooldownMs\": 1500, \"riskTolerance\": 0.90 } ] }",
+            out var configRoot);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-band-b-1", "Critical fire 1", "Fire", "Critical", "Zone-A", "pending")
+        };
+        var units = new List<DispatchUnitDto> { new("unit-b1", "FireTruck", "available", "Zone-A") };
+        store.Save(new SessionSnapshotDto("sess-band-crisis-aggressive", "BND2", "Active", roles, incidents, units, []));
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-band-crisis-aggressive", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Agresywne pasmo schodzi do progu 1 - jeden krytyczny pozar wystarczy.
+        var after = store.TryGet("sess-band-crisis-aggressive");
+        Assert.NotNull(after);
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("mass_fire_protocol", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CrisisBot_MissingRiskTolerance_FallsBackToStyleThreshold()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorWithProfileJson(store, svc,
+            "{ \"profiles\": [ { \"id\": \"band-default\", \"style\": \"balanced\", \"cooldownMs\": 1500 } ] }",
+            out var configRoot);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("CrisisOfficer", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-band-c-1", "Critical fire 1", "Fire", "Critical", "Zone-A", "pending"),
+            new("inc-band-c-2", "Critical fire 2", "Fire", "Critical", "Zone-B", "pending")
+        };
+        var units = new List<DispatchUnitDto> { new("unit-c1", "FireTruck", "available", "Zone-A") };
+        store.Save(new SessionSnapshotDto("sess-band-crisis-default", "BND3", "Active", roles, incidents, units, []));
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-band-crisis-default", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Brak wartosci w profilu = standardowe pasmo, wiec próg stylu (balanced = 2).
+        var after = store.TryGet("sess-band-crisis-default");
+        Assert.NotNull(after);
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("mass_fire_protocol", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task OpsBot_LowRiskTolerance_WaitsForMoreCriticalBeforeCoordinating()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorWithProfileJson(store, svc,
+            "{ \"profiles\": [ { \"id\": \"band-ops-cautious\", \"style\": \"balanced\", \"cooldownMs\": 1500, \"riskTolerance\": 0.10 } ] }",
+            out var configRoot);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("OperationsCoordinator", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-band-d-1", "Critical fire 1", "Fire", "Critical", "Zone-A", "pending"),
+            new("inc-band-d-2", "Critical medical 1", "Medical", "Critical", "Zone-B", "pending")
+        };
+        var units = new List<DispatchUnitDto> { new("unit-d1", "FireTruck", "available", "Zone-A") };
+        store.Save(new SessionSnapshotDto("sess-band-ops-cautious", "BND4", "Active", roles, incidents, units, []));
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-band-ops-cautious", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Ostrożne pasmo podnosi próg koordynacji do trzech incydentów krytycznych.
+        var after = store.TryGet("sess-band-ops-cautious");
+        Assert.NotNull(after);
+        Assert.DoesNotContain(after!.Alerts, alert => alert.Message.Contains("multi_critical", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task OpsBot_HighRiskTolerance_CoordinatesOnSingleCritical()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var bot = CreateBotDirectorWithProfileJson(store, svc,
+            "{ \"profiles\": [ { \"id\": \"band-ops-aggressive\", \"style\": \"balanced\", \"cooldownMs\": 1500, \"riskTolerance\": 0.90 } ] }",
+            out var configRoot);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("OperationsCoordinator", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-band-e-1", "Critical fire 1", "Fire", "Critical", "Zone-A", "pending")
+        };
+        var units = new List<DispatchUnitDto> { new("unit-e1", "FireTruck", "available", "Zone-A") };
+        store.Save(new SessionSnapshotDto("sess-band-ops-aggressive", "BND5", "Active", roles, incidents, units, []));
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-band-ops-aggressive", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Agresywne pasmo koordynuje priorytety już przy jednym incydencie krytycznym.
+        var after = store.TryGet("sess-band-ops-aggressive");
+        Assert.NotNull(after);
+        Assert.Contains(after!.Alerts, alert => alert.Message.Contains("multi_critical", StringComparison.Ordinal));
+    }
+
+    // ── Pacing cooldownMs (docs/ai/BOT_TUNING.md, reg.5 w docs/ai/03) ───────────
+
+    private const string LongCooldownProfileJson =
+        "{ \"profiles\": [ { \"id\": \"pace-long\", \"style\": \"balanced\", \"cooldownMs\": 5000 } ] }";
+
+    private static void SavePendingDispatchSession(
+        InMemorySessionStore store, string sessionId, string sessionCode, string category = "Fire")
+    {
+        var roles = new List<RoleSlotDto>
+        {
+            new("Dispatcher", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new($"inc-{sessionId}", $"{category} at Depot", category, "High", "Zone-A", "pending")
+        };
+        var units = new List<DispatchUnitDto>
+        {
+            new($"unit-{sessionId}", category == "Fire" ? "FireTruck" : "Ambulance", "available", "Zone-A")
+        };
+        store.Save(new SessionSnapshotDto(sessionId, sessionCode, "Active", roles, incidents, units, []));
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_CooldownActive_BlocksSecondActionForSameRole()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var log = new InMemoryBotActionLog();
+        var bot = CreateBotDirectorWithProfileJson(
+            store, svc, LongCooldownProfileJson, out var configRoot, log);
+
+        SavePendingDispatchSession(store, "sess-pace-blocked", "PAC1");
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-pace-blocked", CancellationToken.None);
+            await bot.ExecuteBotTickAsync("sess-pace-blocked", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Drugi tick wpada w cooldown roli, więc incydent wciąż czeka na domknięcie.
+        var after = store.TryGet("sess-pace-blocked");
+        Assert.NotNull(after);
+        Assert.Equal("dispatched", after!.Incidents.First().Status);
+        Assert.Single(await log.GetRecentAsync("sess-pace-blocked"));
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_CooldownIsPerRole_EveryBotRoleActsInOneTick()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var log = new InMemoryBotActionLog();
+        var bot = CreateBotDirectorWithProfileJson(
+            store, svc, LongCooldownProfileJson, out var configRoot, log);
+
+        var roles = new List<RoleSlotDto>
+        {
+            new("CallOperator", HasHuman: false, HasBot: true, OccupantId: null),
+            new("Dispatcher", HasHuman: false, HasBot: true, OccupantId: null)
+        };
+        var incidents = new List<IncidentDto>
+        {
+            new("inc-pace-roles", "Collapse at Mall", "Medical", "High", "Zone-B", "pending")
+        };
+        var units = new List<DispatchUnitDto> { new("unit-pace-roles", "Ambulance", "available", "Zone-B") };
+        store.Save(new SessionSnapshotDto("sess-pace-roles", "PAC2", "Active", roles, incidents, units, []));
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-pace-roles", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Ten sam tick: cooldown CallOperatora nie może zablokować Dispatchera.
+        var entries = await log.GetRecentAsync("sess-pace-roles");
+        Assert.Equal(2, entries.Count);
+        Assert.Contains(entries, entry => entry.Role == "CallOperator");
+        Assert.Contains(entries, entry => entry.Role == "Dispatcher");
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_CooldownIsPerSession_OtherSessionStillActs()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var log = new InMemoryBotActionLog();
+        var bot = CreateBotDirectorWithProfileJson(
+            store, svc, LongCooldownProfileJson, out var configRoot, log);
+
+        SavePendingDispatchSession(store, "sess-pace-a", "PAC3");
+        SavePendingDispatchSession(store, "sess-pace-b", "PAC4");
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-pace-a", CancellationToken.None);
+            await bot.ExecuteBotTickAsync("sess-pace-b", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Cooldown jest per sesja (docs/business-rules.md BR-DISPATCH-002, docs/00_assumptions.md):
+        // akcja w sesji A nie zamraża tej samej roli w sesji B.
+        Assert.Equal("dispatched", store.TryGet("sess-pace-a")!.Incidents.First().Status);
+        Assert.Equal("dispatched", store.TryGet("sess-pace-b")!.Incidents.First().Status);
+        Assert.Single(await log.GetRecentAsync("sess-pace-a"));
+        Assert.Single(await log.GetRecentAsync("sess-pace-b"));
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_CooldownZero_DisablesPacing()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var log = new InMemoryBotActionLog();
+        var bot = CreateBotDirectorWithProfileJson(
+            store, svc,
+            "{ \"profiles\": [ { \"id\": \"pace-off\", \"style\": \"balanced\", \"cooldownMs\": 0 } ] }",
+            out var configRoot, log);
+
+        SavePendingDispatchSession(store, "sess-pace-off", "PAC5");
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-pace-off", CancellationToken.None);
+            await bot.ExecuteBotTickAsync("sess-pace-off", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // cooldownMs zero = brak pacingu: rola działa w każdym ticku i domyka incydent.
+        Assert.Equal("resolved", store.TryGet("sess-pace-off")!.Incidents.First().Status);
+        Assert.Equal(2, (await log.GetRecentAsync("sess-pace-off")).Count);
+    }
+
+    [Fact]
+    public async Task ExecuteBotTick_CooldownBelowAdminRange_StillPacesRole()
+    {
+        var store = CreateStore();
+        var svc = CreateSessionService(store);
+        var log = new InMemoryBotActionLog();
+        var bot = CreateBotDirectorWithProfileJson(
+            store, svc,
+            "{ \"profiles\": [ { \"id\": \"pace-tiny\", \"style\": \"balanced\", \"cooldownMs\": 5 } ] }",
+            out var configRoot, log);
+
+        SavePendingDispatchSession(store, "sess-pace-tiny", "PAC6");
+
+        try
+        {
+            await bot.ExecuteBotTickAsync("sess-pace-tiny", CancellationToken.None);
+            await bot.ExecuteBotTickAsync("sess-pace-tiny", CancellationToken.None);
+        }
+        finally
+        {
+            Directory.Delete(configRoot, recursive: true);
+        }
+
+        // Wartości poniżej progu walidacji admina (100 ms) podnosimy do progu, a nie wyłączamy:
+        // uszkodzony plik konfiguracyjny nie może zamienić bota w maszynkę do akcji.
+        Assert.Equal("dispatched", store.TryGet("sess-pace-tiny")!.Incidents.First().Status);
+        Assert.Single(await log.GetRecentAsync("sess-pace-tiny"));
+    }
+
 }
 
 /// <summary>

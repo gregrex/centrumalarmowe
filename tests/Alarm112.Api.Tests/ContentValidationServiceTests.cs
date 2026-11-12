@@ -76,6 +76,34 @@ public sealed class ContentValidationServiceTests
         }
     }
 
+    [Fact]
+    public async Task ValidateAsync_UnreadableFile_IsReportedInsteadOfThrowing()
+    {
+        var dataRoot = CreateTempDataRoot();
+
+        try
+        {
+            WriteBaselineBundles(dataRoot);
+            var lockedPath = Path.Combine(dataRoot, "content", "locked.json");
+            File.WriteAllText(lockedPath, "{}");
+
+            using var handle = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+            var loader = new JsonContentBundleLoader(dataRoot);
+            var service = new ContentValidationService(loader);
+
+            var result = await service.ValidateAsync(default);
+
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Issues, issue => issue.Source == "content/locked.json");
+            Assert.Contains(result.Issues, issue => issue.Message.StartsWith("File unreadable:", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(dataRoot, recursive: true);
+        }
+    }
+
     private static string CreateTempDataRoot()
     {
         var root = Path.Combine(Path.GetTempPath(), "alarm112-content-" + Guid.NewGuid().ToString("N"));

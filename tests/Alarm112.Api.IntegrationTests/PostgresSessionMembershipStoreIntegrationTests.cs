@@ -25,24 +25,32 @@ public sealed class PostgresSessionMembershipStoreIntegrationTests
             Assert.True(store.RegisterOwner(sessionId, "owner", "CallOperator"));
             var inviteResults = await Task.WhenAll(
                 Task.Run(() => store.CreateInvite(sessionId, "owner", "Dispatcher", tokenHash, now.AddHours(24))),
-                Task.Run(() => store.CreateInvite(sessionId, "owner", "dispatcher", tokenHash + "x", now.AddHours(24))));
+                Task.Run(() => store.CreateInvite(sessionId, "owner", "dispatcher", "F" + tokenHash[1..], now.AddHours(24))));
             Assert.Single(inviteResults, result => result is not null);
             var invite = inviteResults.Single(result => result is not null);
             Assert.NotNull(invite);
             Assert.Null(store.AcceptInvite(sessionId, tokenHash, "role-mismatch", "CrisisOfficer", now));
 
             var results = await Task.WhenAll(
-                Task.Run(() => store.AcceptInvite(sessionId, tokenHash, "member-a", "Dispatcher", DateTimeOffset.UtcNow)),
-                Task.Run(() => store.AcceptInvite(sessionId, tokenHash, "member-b", "Dispatcher", DateTimeOffset.UtcNow)));
+                Task.Run(() => store.AcceptInvite(sessionId, invite!.TokenHash, "member-a", invite.Role, DateTimeOffset.UtcNow)),
+                Task.Run(() => store.AcceptInvite(sessionId, invite.TokenHash, "member-b", invite.Role, DateTimeOffset.UtcNow)));
 
             Assert.Single(results, result => result is not null);
             var accepted = results.Single(result => result is not null)!;
-            Assert.True(store.IsActiveMember(sessionId, accepted.SubjectId, "Dispatcher"));
-            var retry = store.AcceptInvite(sessionId, tokenHash, accepted.SubjectId, "Dispatcher", DateTimeOffset.UtcNow);
-            Assert.Equal(accepted, retry);
+            Assert.True(store.IsActiveMember(sessionId, accepted.SubjectId, invite.Role));
+            var retry = store.AcceptInvite(sessionId, invite.TokenHash, accepted.SubjectId, invite.Role, DateTimeOffset.UtcNow);
+            Assert.NotNull(retry);
+            var storedMember = store.GetMember(sessionId, accepted.SubjectId);
+            Assert.NotNull(storedMember);
+            Assert.Equal(storedMember, retry);
+            Assert.Equal(accepted.SessionId, retry!.SessionId);
+            Assert.Equal(accepted.SubjectId, retry.SubjectId);
+            Assert.Equal(accepted.Role, retry.Role);
+            Assert.False(retry.IsOwner);
+            Assert.Null(retry.RevokedAt);
             Assert.True(store.RevokeMember(sessionId, accepted.SubjectId, "owner", DateTimeOffset.UtcNow));
             Assert.Null(store.GetMember(sessionId, accepted.SubjectId));
-            Assert.False(store.IsActiveMember(sessionId, accepted.SubjectId, "Dispatcher"));
+            Assert.False(store.IsActiveMember(sessionId, accepted.SubjectId, invite.Role));
 
             var revokedTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("N"))));
             var revokedInvite = store.CreateInvite(sessionId, "owner", "Dispatcher", revokedTokenHash, DateTimeOffset.UtcNow.AddHours(1));
