@@ -45,6 +45,7 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     private bool _feedAudioBound;
     // Muzyka adaptacyjna i mikser: StrideAudioBridge to punkt integracji assetow Assets/Audio.
     private AudioMixController _audio = new();
+    private readonly ClientSettingsStore _settings = new();
     private StrideAudioBridge? _bridge;
     private AudioCoordinator? _music;
     private GameSessionManager? _session;
@@ -102,6 +103,10 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         _hud.SetIncidents(1);
         _hud.SetRole(RoleType.CallOperator);
         _flow.InitializeSlots(coop: false);
+        // Preferencje audio z pliku lokalnego: mute to master gain 0 (docs/audio/47).
+        var savedAudio = _settings.Load();
+        _flow.ApplyAudioPreferences(savedAudio);
+        _audio.SetMasterGain((float)_flow.AudioSettings.EffectiveGain);
         _router.RequestNavigate(nameof(MenuFlowState.Home));
     }
 
@@ -122,6 +127,21 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             else if (input.IsKeyPressed(Stride.Input.Keys.O))
             {
                 _flow.ToggleSettings();
+            }
+            else if (_flow.Overlay == MenuOverlay.Settings && input.IsKeyPressed(Stride.Input.Keys.M))
+            {
+                _flow.ToggleMute();
+                PushAudioSettings();
+            }
+            else if (_flow.Overlay == MenuOverlay.Settings && input.IsKeyPressed(Stride.Input.Keys.Left))
+            {
+                _flow.AdjustVolume(-AudioSettingsModel.VolumeStep);
+                PushAudioSettings();
+            }
+            else if (_flow.Overlay == MenuOverlay.Settings && input.IsKeyPressed(Stride.Input.Keys.Right))
+            {
+                _flow.AdjustVolume(AudioSettingsModel.VolumeStep);
+                PushAudioSettings();
             }
             else if (input.IsKeyPressed(Stride.Input.Keys.Down))
             {
@@ -744,6 +764,12 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         Text(_flow.ActiveStateKey, 56f, 560f, 968f, 32f, ColBlue);
     }
 
+    private void PushAudioSettings()
+    {
+        _audio.SetMasterGain((float)_flow.AudioSettings.EffectiveGain);
+        _settings.Save(_flow.AudioSettings.Snapshot());
+    }
+
     private void DrawOverlay()
     {
         Fill(0f, 0f, ViewWidth, ViewHeight, new Color4(0f, 0f, 0f, 0.55f));
@@ -763,6 +789,9 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             Text("USTAWIENIA", 160f, 460f, 760f, 48f, ColWhite);
             Text("REDUKCJA RUCHU", 160f, 560f, 760f, 40f, ColMuted);
             Text("JEZYK: PL", 160f, 620f, 760f, 40f, ColMuted);
+            var audio = _flow.AudioSettings;
+            Text("GLOSNOSC " + audio.VolumePercent + "%  •  " + audio.MuteLabel(), 160f, 680f, 760f, 40f, ColWhite);
+            Text("M WYCISZ  •  LEWO I PRAWO GLOSNOSC", 160f, 740f, 760f, 32f, ColMuted);
             Text("O — ZAMKNAC", 160f, 1240f, 760f, 32f, ColMuted);
         }
         if (_flow.StatusMessage is not null)

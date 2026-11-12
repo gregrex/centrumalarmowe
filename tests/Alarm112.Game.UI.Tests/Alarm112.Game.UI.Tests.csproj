@@ -53,6 +53,8 @@
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CityPressurePresentation.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs" />
   </ItemGroup>
 
 </Project>

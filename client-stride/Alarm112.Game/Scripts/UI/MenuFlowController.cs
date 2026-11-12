@@ -255,6 +255,29 @@ public sealed class MenuFlowController
         StatusMessage = Overlay == MenuOverlay.Settings ? "USTAWIENIA — redukcja animacji, audio, jakość." : null;
     }
 
+    /// <summary>
+    /// Audio intent behind the settings overlay. Mute is master gain 0 in the mixer, so
+    /// the renderer only ever pushes AudioSettingsModel.EffectiveGain (docs/audio/47).
+    /// </summary>
+    public AudioSettingsModel AudioSettings { get; } = new();
+
+    public void ToggleMute()
+    {
+        AudioSettings.ToggleMute();
+        StatusMessage = AudioSettings.StatusText();
+    }
+
+    public void AdjustVolume(double delta)
+    {
+        AudioSettings.StepVolume(delta);
+        StatusMessage = AudioSettings.StatusText();
+    }
+
+    public void ApplyAudioPreferences(AudioSettingsSnapshot snapshot)
+    {
+        AudioSettings.Apply(snapshot);
+    }
+
     /// <summary>Starts the five step FTUE overlay (docs/ui/56).</summary>
     public void StartFtue()
     {
