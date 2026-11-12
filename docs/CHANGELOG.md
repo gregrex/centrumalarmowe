@@ -4,6 +4,28 @@
 
 ---
 
+## [v66] - 2026-11-12 - Geometria mapy miasta z content bundle: serwer bez drugiego ukladu wspolrzednych (R1.1 krok 1)
+
+**Zmieniono (serwer/content)**
+- src/Alarm112.Application/Services/CityMapService.cs:11,13-18 - NOWE stale `CityMapContentFile = "city-map.v1.json"`, opcjonalna zaleznosc `IContentBundleLoader? _contentLoader` (`CityMapService(IContentBundleLoader? contentLoader = null)`) i cache `CityMapDto? _cachedMap`; DI w `src/Alarm112.Api/ServiceCollectionExtensions.cs:24` rejestruje loader przed `:102 AddSingleton<ICityMapService, CityMapService>()`, wiec API czyta content.
+- src/Alarm112.Application/Services/CityMapService.cs:21-42 - `GetCityMapAsync` jest `async`: geometry bierze z `data/content/city-map.v1.json`, a `IOException` / `InvalidOperationException` / `JsonException` (brak albo uszkodzony content) nie wylacza mapy - zostaje lustro MVP; wynik trafia do cache (`:41`).
+- src/Alarm112.Application/Services/CityMapService.cs:47-87 - NOWE `ToCityMapDto`: wspolrzedne `x` / `y` ida wylacznie z pliku, wezel bez `nodeId` jest pomijany, polaczenie wskazujace na nieznany wezel jest odrzucane (`:72`), brak `connectionId` = `c<n>`, brak `typeId` polaczenia = `road.primary`, brak `labelKey` = `nodeId`, puste `cityId` / `presetId` = `city.nowogrod` / `map.v1.quickplay`.
+- src/Alarm112.Application/Services/CityMapService.cs:89-118 - `FallbackCityMap` to swiadome lustro pliku (szesc wezlow, piec polaczen) dla MVP bez content bundle; prywatne rekordy `CityMapDocument` / `CityMapNodeFile` / `CityMapConnectionFile` bez publicznego DTO contentu.
+- `data/content/city-map.v1.json`, `src/Alarm112.Contracts/CityMapDto.cs` i kontrakt `GET /api/city-map` w `src/Alarm112.Api/Endpoints/ContentEndpoints.cs:31` bez zmian - klient nie widzi roznicy; `GetTimelineAsync` i `DispatchAsync` bez zmian.
+
+**Testy (tests/Alarm112.Api.Tests)**
+- tests/Alarm112.Api.Tests/CityMapContentTests.cs:16,36 - NOWE dwa fakty: `CityMapEndpoint_ServesGeometryFromContentBundle` rowna odpowiedz `/api/city-map` z plikiem (cityId, presetId, liczba wezlow, `typeId` i wspolrzedne kazdego wezla, pary `fromNodeId` / `toNodeId` polaczen), `CityMapServiceWithoutLoader_MirrorsContentBundle` pilnuje, iz `FallbackCityMap` jest lustrzem pliku.
+- tests/Alarm112.Api.Tests/CityMapContentTests.cs:50,63,68,80,90 - helpery `AssertWireNodesMatchFile` / `AssertWireConnectionsMatchFile` / `AssertTypedNodesMatchFile` / `AssertTypedConnectionsMatchFile` / `EndpointsOf` oraz `FindSolutionRoot` (`:107`) w wzorcu `CityPressurePolicyTests`; plik contentu czytany jawnie, bez globowania katalogu klienta.
+- `tests/Alarm112.Api.Tests/Alarm112ApiFactory.cs` bez zmian: `ContentBundles:DataRoot` wskazuje na `data/` repo, wiec endpoint w tescie realnie czyta `data/content/city-map.v1.json`.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen (poprawka po first patchu: stale i rekord o tej samej nazwie `CityMapContentFile` dawaly blad `CS0102`, rekord przemianowany na `CityMapDocument`).
+- `dotnet test tests/Alarm112.Api.Tests -c Release` = 458/458 (456 + 2 nowe); `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 271/271 (bez zmian, klient Stride nie ruszony).
+- push NIE wykonany (origin/master nie ruszony); R1.1 krok 2 (prezentacja `PlayableRuntimeMapDto` w kliencie) pozostaje do dowiezienia w v67.
+
+---
+
+
 ## [v65] - 2026-11-12 - Jedno zrodlo prezentacji cisnienia miasta w kliencie: band z drutu, zero progow w renderze (R1.2)
 
 **Zmieniono (klient UI)**

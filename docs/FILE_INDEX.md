@@ -1425,3 +1425,12 @@
 - `tests/Alarm112.Game.UI.Tests/CityPressurePresentationTests.cs:7,16,26,34,47,58` - szesc nowych fakto w: mapa bandow, nieobecny lub nieznany band, clamp, badge z bandu (nie z wartosci), domyslne stable, parity `ShiftHudModel` i `LiveRouteRenderer`.
 - `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:49` - jawnie `<Compile Include>` dla `CityPressurePresentation.cs`, bo projekt testowy nie globuje katalogu klienta.
 - Uwaga: progi muzyki adaptacyjnej 20/45/70 w `client-stride/Alarm112.Game/Scripts/Audio/AdaptiveMusicDirector.cs` swiadomie pozostaja osobna sciezka (docs/audio/03) i nie sa scalane z bandem cisnienia.
+
+## V66 additions (geometria mapy z content bundle)
+- `src/Alarm112.Application/Services/CityMapService.cs:11,13-18` - stale `CityMapContentFile = "city-map.v1.json"`, `IContentBundleLoader? _contentLoader` w konstruktorze (`CityMapService(IContentBundleLoader? contentLoader = null)`), cache `CityMapDto? _cachedMap`.
+- `src/Alarm112.Application/Services/CityMapService.cs:21-42` - `GetCityMapAsync` czyta `data/content/city-map.v1.json`; `IOException` / `InvalidOperationException` / `JsonException` = lustro MVP; wynik w cache.
+- `src/Alarm112.Application/Services/CityMapService.cs:47-87` - `ToCityMapDto`: wspolrzedne wylacznie z pliku, wezel bez `nodeId` pomijany, polaczenie do nieznanego wezla odrzucane, domysly `c<n>` / `road.primary` / `labelKey = nodeId` / `city.nowogrod` / `map.v1.quickplay`.
+- `src/Alarm112.Application/Services/CityMapService.cs:89-118` - `FallbackCityMap` (lustro pliku) i prywatne rekordy `CityMapDocument` / `CityMapNodeFile` / `CityMapConnectionFile`.
+- `tests/Alarm112.Api.Tests/CityMapContentTests.cs:16,36` - dwa nowe fakty: geometria `/api/city-map` rowna plikowi contentu; fallback bez loadera rowny plikowi contentu.
+- Uwaga: `data/content/city-map.v1.json` pozostaje jedynym zrodlem geometrii mapy; prezentacja runtime w kliencie (R1.1 krok 2) zaplanowana na v67.
+
