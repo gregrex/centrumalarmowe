@@ -5,4 +5,5 @@ public sealed record SharedActionAckDto(
     string Role,
     bool Accepted,
     bool IsBot,
-    string ResultCode);
+    string ResultCode,
+    bool Duplicate = false);
