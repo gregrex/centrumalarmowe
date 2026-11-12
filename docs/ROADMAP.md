@@ -14,7 +14,7 @@
 - [ ] Panel zmiany hasła i odzyskiwania konta dla graczy.
 
 ## Faza 3: Rozbudowa Gameplay (Q3 2026)
-- [ ] Pełny klient Stride 3D (obecnie w fazie scaffold).
+- [ ] Pełny klient Stride 3D (zakres PC po M4: flow menu, HUD, mapa runtime, raport, stuby audio v69, VFX i spojnosc scen v70; zostaje asset pack Stride i pelny dyzur sieciowy).
 - [ ] System dynamicznej pogody i pory dnia wpływającej na czas dotarcia jednostek.
 - [ ] Edytor misji (UI dla adminów do tworzenia nowych scenariuszy bez dotykania JSON).
 - [ ] Rozszerzone AI BotDirector (uczenie maszynowe dla optymalizacji dysponowania).

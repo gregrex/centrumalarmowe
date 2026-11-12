@@ -55,6 +55,10 @@
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/VfxMotionProfile.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/VisualEffectModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/FeedVfxRouter.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/SceneContinuityRules.cs" />
   </ItemGroup>
 
 </Project>

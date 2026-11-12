@@ -54,6 +54,13 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     private bool _criticalOverdue;
     private bool _roundEnded;
     private MenuFlowState _lastFlowState = MenuFlowState.Home;
+    // Warstwa efektow wizualnych: alfa, czas i wspolbieznosc ida wylacznie z
+    // data/config/vfx-motion-profiles.v1.json, render nie ma wlasnych progow (R1.6, docs/implementation/56).
+    private readonly VisualEffectModel _vfx = new();
+    private MenuFlowState _lastVfxState = MenuFlowState.Home;
+    // Prostokat mapy z biezacego klatki DrawActiveShift: efekt warstwy mapy rysuje sie na prawdziwej
+    // mapie, a nie na drugim, zmyslonym ukladzie (docs/ui/20, docs/art/23).
+    private Stride.Core.Mathematics.RectangleF? _mapRect;
     private readonly IServiceRegistry _services;
 
     private static readonly Color4 ColNavy = new(0.039f, 0.086f, 0.149f, 1f);
@@ -191,6 +198,15 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         _bridge?.Advance(elapsed * 1000.0);
         _router.RequestNavigate(_flow.ActiveStateKey);
         _router.Update(elapsed);
+
+        // Scena zna juz swoj styl przejscia, wiec warstwa VFX pyta o niego dopiero tutaj.
+        // Liczby pozostaja w profilu: render nie ma wlasnych progow (R1.6, docs/implementation/56).
+        _vfx.ReducedMotion = _router.ReducedMotion;
+        // Efekt przejscia trzyma SceneRouter: jego profil ma durationMs = 0 celowo, wiec
+        // SetTransitionCue nadaje tylko tozsamosc (docs/ui/21, docs/art/41).
+        _vfx.SetTransitionCue(_router.IsAnimating ? SceneContinuityRules.TransitionCueIdFor(_router.ActiveStyle) : null);
+        SyncContinuityEffects();
+        _vfx.Advance(elapsed * 1000.0);
     }
 
     protected override void UnloadContent()
@@ -310,6 +326,7 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             DrawOverlay();
         }
 
+        DrawVisualEffects();
         DrawTransition();
         _sprites.End();
     }
@@ -604,6 +621,8 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         var mapX = sideWidth + gap;
         var mapW = ViewWidth - sideWidth - rightWidth - 2f * gap;
         // Piny i trasy ida z prezentacji mapy runtime (CityMapDto + PlayableRuntimeMapDto).
+        // Zapamietaj geometrie mapy: dzieki temu efekt warstwy mapy nie ma drugiej prawdy o ukladzie.
+        _mapRect = new Stride.Core.Mathematics.RectangleF(mapX, railTop, mapW, railBottom - railTop);
         Panel(mapX, railTop, mapW, railBottom - railTop, ColMap);
         DrawRuntimeMap(mapX, railTop, mapW, railBottom - railTop);
         // TODO (docs/art/23): mapa = Game.Content.LoadScene + atlas drug; G3 = RouteToMapRenderer.
@@ -731,20 +750,31 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     }
 
     /// <summary>
-    /// Feed sesji jest jedynym zrodlem alarmow: to, co gracz slyszy, nie moze rozjechac sie
-    /// z tym, co pokazuje lista zdarzen (docs/audio/02, docs/audio/28, docs/implementation/55).
+    /// Feed sesji jest jedynym zrodlem alarmow: to, co gracz slyszy i widzi, nie moze rozjechac sie
+    /// od listy zdarzen na HUD (docs/audio/02, docs/audio/28, docs/art/08, docs/implementation/55, 56).
+    /// Audio i VFX sa od niezalezne: brak miksera nie gasi efektu na ekranie i odwrotnie.
     /// </summary>
     private void HandleSessionFeedEntry(Alarm112.Game.Scripts.Session.EventFeedEntry entry)
     {
-        if (_music is null || entry is null)
+        if (entry is null)
         {
             return;
         }
 
-        var key = FeedAudioRouter.ResolveSfxKey(entry.RefId, entry.Priority == ObjectivePriority.Critical);
-        if (key is not null)
+        var isCritical = entry.Priority == ObjectivePriority.Critical;
+        if (_music is not null)
         {
-            _music.Trigger(key);
+            var key = FeedAudioRouter.ResolveSfxKey(entry.RefId, isCritical);
+            if (key is not null)
+            {
+                _music.Trigger(key);
+            }
+        }
+
+        var cueId = FeedVfxRouter.ResolveVfxCueId(entry.RefId, isCritical);
+        if (cueId is not null)
+        {
+            _vfx.Trigger(cueId);
         }
     }
 
@@ -797,6 +827,75 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         if (_flow.StatusMessage is not null)
         {
             Text(_flow.StatusMessage, 120f, 1380f, 840f, 40f, ColOrange);
+        }
+    }
+
+    /// <summary>
+    /// Ciecie przy zmianie sceny: zwolnij ambient starej sceny, odpal efekt ciaglosci,
+    /// podtrzymaj ambient nowej sceny. Kolejnosc ma znaczenie - vfx_coop_ready_glow jest
+    /// jednoczesnie efektem CoopSelect -> RoleSelection i ambientem CoopSelect (docs/art/41, 30, 65).
+    /// </summary>
+    private void SyncContinuityEffects()
+    {
+        if (_lastVfxState == _flow.State)
+        {
+            return;
+        }
+
+        foreach (var cueId in SceneContinuityRules.AmbientCueIdsFor(_lastVfxState))
+        {
+            _vfx.ReleaseAmbient(cueId);
+        }
+
+        var continuityCue = SceneContinuityRules.ContinuityCueId(_lastVfxState, _flow.State);
+        if (continuityCue is not null)
+        {
+            _vfx.Trigger(continuityCue);
+        }
+
+        foreach (var cueId in SceneContinuityRules.AmbientCueIdsFor(_flow.State))
+        {
+            _vfx.EnsureAmbient(cueId);
+        }
+
+        _lastVfxState = _flow.State;
+    }
+
+    /// <summary>
+    /// Rysowanie zywych efektow: odcien, alfa i skad ida wprost z profilu, bez progow po stronie
+    /// rendera (R1.6). Warstwa mapy jest przycieta do prawdziwego prostokata mapy z biezacej
+    /// klatki, pozostale warstwy to pelny ekran. Docelowe sprite'y i VFX weida z asset packu
+    /// Stride (docs/art/23) - ponizsze prostokaty to punkt integracji, nie finalna grafika.
+    /// </summary>
+    private void DrawVisualEffects()
+    {
+        Stride.Core.Mathematics.RectangleF? mapRect = _flow.State == MenuFlowState.ActiveShift ? _mapRect : null;
+        foreach (var effect in _vfx.ActiveEffects)
+        {
+            if (effect.RendererOwnsMotion || effect.Alpha <= 0d)
+            {
+                // Przejscie sterowane przez SceneRouter rysuje DrawTransition, nie ta petli.
+                continue;
+            }
+
+            var alpha = (float)System.Math.Clamp(effect.Alpha, 0d, 1d);
+            var tint = effect.Profile.Layer switch
+            {
+                VfxLayer.Background => new Color4(0.10f, 0.28f, 0.42f, alpha),
+                VfxLayer.Map => new Color4(0.18f, 0.34f, 0.50f, alpha),
+                VfxLayer.Overlay => new Color4(0.86f, 0.16f, 0.18f, alpha),
+                _ => new Color4(0.92f, 0.74f, 0.32f, alpha),
+            };
+
+            if (effect.Profile.Layer != VfxLayer.Map)
+            {
+                Fill(0f, 0f, ViewWidth, ViewHeight, tint);
+                continue;
+            }
+
+            var rect = mapRect ?? new Stride.Core.Mathematics.RectangleF(0f, ViewHeight * 0.30f, ViewWidth, ViewHeight * 0.40f);
+            var scale = (float)System.Math.Clamp(effect.Scale, 0.5d, 2d);
+            Fill(rect.X, rect.Y + (float)effect.OffsetYPx, rect.Width, rect.Height * scale, tint);
         }
     }
 

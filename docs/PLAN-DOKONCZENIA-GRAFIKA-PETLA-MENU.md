@@ -182,7 +182,7 @@ Szacunek: 3–5 dni roboczych.
    `UIComponent` w `StrideLocalGame.cs` przechodzą do M3
 3. M3 (koniec G3): jeden pełny dyżur + raport + retry.
 4. M4 (koniec G4): polish/continuity i stuby audio; aktualizacja `docs/ROADMAP.md`
-   (Faza 3 „Pełny klient Stride 3D” → status ukończony dla zakresu PC).
+   (Faza 3 „Pełny klient Stride 3D” → status ukończony dla zakresu PC). **ZROBIONE 2026-11-12 (v70, sesja 61):** stuby audio v69 oraz VFX i spojnosc scen v70; `docs/ROADMAP.md:17` NIE odhaczony - zostaje asset pack Stride (`.sda`) i M3 (pelny dyzur sieciowy).
 
 ## 6. Ryzyka
 
