@@ -4,6 +4,32 @@
 
 ---
 
+## [v69] - 2026-11-12 - Assety audio: deterministyczne stuby WAV dla kazdego cue (R1.5)
+
+**Nowe pliki (narzedzie + assety)**
+- tools/generate-audio-stubs.ps1:24-28 - `-Verify` (audyt katalogu, `exit 1` przy luce `:194`) i `-Force` (nadpisanie); `SourceRoot` liczony od `tools/`, wiec generator dziala z kazdego CWD.
+- tools/generate-audio-stubs.ps1:42-64 - ids cue parsowane z `client-stride/Alarm112.Game/Scripts/Audio/AudioCueTable.cs` (sekcja `MusicCue` plus `new AudioCue("...")` w `SfxCueTable`), dedup z zachowaniem kolejnosci: tabela C# pozostaje jedynym zrodlem prawdy, a generator nie ma wlasnej listy.
+- tools/generate-audio-stubs.ps1:66-69 - hash cue id przez SHA-256 i `BitConverter.ToUInt32` (pierwsza proba FNV-1a na `UInt64` promowala `Uint64 -band Int64` do `Double` i przepebnala przy drugim znaku); `:71-87` ksztalt dzwieku (`music_*` i `*_loop` = 1.0 s, `*_sting` = 0.6 s, reszta 0.35 s; `alarm|blackout|sla|role_lost|last_minute|critical|breach` = trojdzwiek alarmowy), `:89-117` generuje sinus z envelope 0.35 i skalem 196..784 Hz.
+- tools/generate-audio-stubs.ps1:119-157 - zapis RIFF/WAVE PCM mono 16-bit 16000 Hz wraz z chunkiem `LIST/INFO/ICMT = alarm112 stub cue=<id>` i parzysta padka, czyli plik jest czytelny dla kazdego dekodera i identyczny bajtowo przy powtorce; `:159-169` `Test-StubWav`, `:179-195` raport `MISSING` / `INVALID` / `ORPHAN`, `:198` tworzenie katalogu.
+- client-stride/Alarm112.Windows/Assets/Audio/ - 27 stubow (11 muzyki + 16 SFX), ~0,5 MB lacznie; dwukrotne `-Force` dawalo identyczne SHA-256, wiec assety ida do repo bez szumu w diffie.
+
+**Zmieniono (klient Windows)**
+- client-stride/Alarm112.Windows/Alarm112.Windows.csproj:22 - `<Content Include="Assets\Audio\*.wav" CopyToOutputDirectory="PreserveNewest" />`; bez tego mostek patrzy w `AppContext.BaseDirectory` (`client-stride/Alarm112.Windows/StrideAudioBridge.cs:32`) i plik by nie istnial. Po buildzie w `bin/Release/net10.0-windows7.0/Assets/Audio` lezy 27 plikow `.wav`.
+- client-stride/Alarm112.Windows/StrideAudioBridge.cs:123-133 - `Game.Content.Load<Sound>` w `try/catch`: plik na dysku to nadal nie asset pack Stride, wiec brak adresu jest logowany jako `audio: file present but not in content pipeline: <url> (<ExceptionType>)` (`:130`) z `MissingAssetCount++` i powrotem bez glosu (AGENTS.md rule 7); komentarz integracyjny `:6-13` mowi teraz, ze pliki istnieja jako stuby z generatora.
+- docs/implementation/50_AUDIO_BRIDGE_AND_MIX_IMPLEMENTATION.md - synchronizacja stanu: 16 id SFX zamiast stalej liczby 12 (`:20`, `:76`), podwojne strzezenie `Content.Load<Sound>` (manifest plus `try/catch`), punkty integracji o assetach i pipeline Stride przerobione pod V69, mute i glosnosc master oznaczone jako wystawione w V68; dopisane sekcje `Aktualizacja V69` i `Weryfikacja V69` (plik 80 -> 112 linii).
+
+**Testy**
+- tests/Alarm112.Game.UI.Tests/AudioAssetStubTests.cs:19,25,33,47,62,73,86 - siedem faktow: katalog istnieje, `AudioAssetManifest.MissingCueIds` zwraca puste, `ResolveExisting` oddaje `.wav` dla kazdego cue, kazdy plik to POPRAWNY RIFF/WAVE PCM mono 16-bit 16000 Hz z niepustym `data`, kazdy stub ma probeke niezerowa, kazde cue ma inne bajty (distinct SHA-256), brak plikow osieroconych i liczba plikow rowna liczbie cue.
+- tests/Alarm112.Game.UI.Tests/AudioAssetStubTests.cs:99-116,134-207 - helper katalogu repo (marsz w gore od `AppContext.BaseDirectory` do `Alarm112.sln`) i wlasny parser chunkow WAV (`fmt `/`data` z padem) plus `PeakAmplitude`; test nie wymaga bibliotek audio ani silnika.
+
+**Weryfikacja**
+- `pwsh -NoProfile -File tools/generate-audio-stubs.ps1` = `Cues: 27, written: 27, skipped: 0`; `-Verify` = `Cues: 27, missing: 0, invalid: 0, orphans: 0` i `exit 0`; powtorka z `-Force` nie zmienila hashy plikow (determinizm).
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Game/Alarm112.Game.csproj -c Release` i `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` (ten projekt poza solution) = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 301/301 (294 + 7 nowych); `dotnet test tests/Alarm112.Api.Tests -c Release --no-build` = 460/460 (bez zmian).
+- push NIE wykonany (origin/master nie ruszony); R1.5 zamkniete po stronie plikow na dysku. Otwarte pozostaje: rejestracja cue w pipeline Stride (`.sda` / asset pack, wzorzec `docs/art/23`) - bez tego glos w grze nie leci, mimo ze pliki sa; licencjonowany pakiet audio podstawiamy pozniej. Nastepny krok: R1.6 (VFX i spojnosc scen) albo R3 (gbcom2, wymaga zgody).
+
+---
+
 ## [v68] - 2026-11-12 - Panel ustawien spiety z audio: mute to master gain 0, preferencje w pliku lokalnym (R1.4)
 
 **Nowe pliki (klient UI)**

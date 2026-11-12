@@ -19,6 +19,7 @@
   <ItemGroup>
     <Content Include="Assets\Generated\operations-center-background.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Generated\city-map-background.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Audio\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
