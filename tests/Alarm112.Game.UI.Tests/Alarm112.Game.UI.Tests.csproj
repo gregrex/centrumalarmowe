@@ -46,6 +46,7 @@
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/AudioAssetManifest.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/FeedAudioRouter.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/Audio/SfxVoiceBudget.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CityPressurePresentation.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs" />
   </ItemGroup>
 
