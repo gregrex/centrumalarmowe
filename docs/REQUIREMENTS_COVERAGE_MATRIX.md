@@ -70,8 +70,9 @@
 | Wymaganie | Komponent | Status | Pliki / kod | Test | Uwagi |
 |-----------|-----------|--------|-------------|------|-------|
 | Bot fallback dla każdej roli | Application | ✅ DONE | `BotDirector.cs` | BotDirectorTests | strategie dla 4 ról i realne akcje sesji |
-| BotTick hosted service | API | ✅ DONE | `BotTickHostedService.cs` | brak | cykl 5s |
-| Profil bota z JSON | Application | ✅ DONE | `BotDirector.cs` | brak | ładuje bot_profiles.json |
+| BotTick hosted service | API | ✅ DONE | `BotTickHostedService.cs` | BotTickHostedServiceTests | cykl 2 s, leader lock 1,5 s, odporność na błąd store |
+| Profil bota z JSON | Application | ✅ DONE | `BotDirector.cs` | BotDirectorTests | ładuje bot_profiles.json; `style`, `cooldownMs` i `riskTolerance` sterują akcjami |
+| Pacing ról po cooldownie (`cooldownMs`) | Application | ✅ DONE | `BotDirector.cs:ApplyRoleCooldownAsync` | BotDirectorTests | klucz `bot:cooldown:{sessionId}:{role}`, per sesja i per rola, `0` wyłącza pacing |
 | AI takeover po disconnectcie gracza | Application | ✅ DONE | `SessionService`, `SessionHub`, `IConnectionRegistry` | BotDirectorTests, SignalRHubTests | takeover, marker cache i okno ochronne po reconnect |
 | Bot wykonuje realne akcje na sesji | Application | ✅ DONE | `BotDirector.cs:ExecuteBotTickAsync` | BotDirectorTests | akcje przechodzą przez `SessionService.ApplyActionAsync` |
 

@@ -31,6 +31,9 @@ Selekcja: jeśli `Redis:Url` lub `REDIS_URL` skonfigurowane → Redis, w przeciw
 dispatch:idem:{sessionId}:{correlationId}  TTL: 5 minut
 dispatch:cooldown:{sessionId}:{unitId}     TTL: 25 sekund
 session:idem:{sessionId}:{actionId}  TTL: 5 minut
+bot:takeover:{sessionId}:{role}      TTL: 2 godziny (flaga przejęcia roli przez bota)
+bot:protected:{sessionId}:{role}     TTL: 10 sekund (okno ochronne po reconnect gracza)
+bot:cooldown:{sessionId}:{role}      TTL: = cooldownMs profilu bota (V56 — pacing akcji bota per rola, 0 = brak klucza)
 ```
 
 ---

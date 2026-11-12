@@ -577,3 +577,32 @@ TASK-012 rollback exact-tree restore (2026-10-21): `rollback.sh` overlaid the ar
 TASK-009 hosted exact-SHA CI (run `39595341566`, SHA `cb6ccf2b9454dfdb7c42ef496988715329200486`, 2026-10-21): Git history secret scan, NuGet audit, backend build, Web bundle verification, API tests, Windows validation lane and Android validation lane passed. The main job then failed because PowerShell 7 on Linux unwrapped a single `Where-Object` result, so `.Count` was unavailable in `client-contract-check.ps1`; reproducing the gate with only a Release bundle confirmed the failure shape, and the collection is now explicitly wrapped as an array. The iOS simulator job installed latest iOS workload `27.1.10018`, which requires Xcode 27.1 while the hosted macOS runner has Xcode 26.6. The workflow now pins workload set `10.0.401`; installed local metadata maps it to iOS `26.5.10318`, whose official .NET release notes require Xcode 26.6. The failed job prevented downstream Docker, API/Admin E2E, PostgreSQL and attestations from running. Local CI-equivalent validation passes; a new hosted exact-SHA run is pending. The run did not deploy or publish a release.
 
 TASK-009 hosted exact-SHA CI follow-up (run `39596144923`, SHA `e80f46d90d67b8370db1a0999a1bd5aeca5808ac`, 2026-10-21): secret scan, Windows, Android and earlier backend checks passed, but package creation rejected the worktree because coverage was written to the unignored root `coverage/` directory. CI now directs coverage output/upload to ignored `artifacts/ci/coverage/`. iOS workload pinning succeeded, then native linking failed because Stride 4.3 `.ssdeps` metadata resolves `runtimes/...` under `lib/net10.0-ios26.0`, while NuGet stores those static archives at package-root `runtimes/...`; failures cover Audio, Graphics and VirtualReality. This is recorded as an unresolved upstream/package metadata issue pending a justified fix. Downstream Docker, E2E API/Admin, PostgreSQL and attestations were skipped. No deployment or release publication occurred.
+
+Exact-SHA run `39665862551` on `9315f9432fd85bbfdf5528f82f95cd1258d59844` confirmed the coverage path fix: main build/test and deployment package creation passed, as did Windows, Android, Docker and Admin E2E. Its PostgreSQL tests exposed a concurrent `GetOrAdd` commit while a reader was active and an invalid 65-character duplicate token in the regression test; both are corrected locally. All 82 API E2E tests failed to connect because Playwright resolved `localhost` to `::1`; the CI API URL, health probe and base URL now consistently use `127.0.0.1`. iOS simulator build remained in progress at the time of this update; the exact run is still being monitored. No deploy occurred.
+
+<!-- AUDYT_KOMPLETNOSCI_2026-10-22_START -->
+## Audyt kompletności — 2026-10-22
+
+**Ocena: 65% — produkcja aplikacji/komponentu.** Status: W TRAKCIE; wydanie/uczenie nieodebrane.
+
+Procent jest ostrożnym szacunkiem opartym na lokalnych artefaktach. Dla aplikacji wskaźniki struktury: kod 25, manifest 5, README 5, testy 15, CI 10, wdrożenie 10, bezpieczeństwo 5, operacje 5, specyfikacja 10, świeży odbiór 10. Ponieważ testy i działanie większości aplikacji nie były w tej iteracji odbierane, sumę strukturalną mnożono przez 0,75 i zaokrąglano do 5 punktów. Obecność pliku nie oznacza PASS. Dla danych i narzędzi szkoleniowych procent jest oceną przygotowania do nauczania z naciskiem na pochodzenie, walidację, holdout i przegląd ekspercki; nie jest skutecznością modelu.
+
+### Dowody z bieżącego katalogu
+
+- kod: 395 plików w skanie do głębokości 8
+- manifest: tak
+- testy: wykryte
+- CI: wykryte
+- wdrożenie: artefakty wykryte
+- suma wskaźników struktury: 85/100; współczynnik niezweryfikowania: 0,75
+
+### Kroki do zamknięcia
+
+1. [ ] Uruchomić pełne testy na aktualnym commicie, zapisać polecenia, liczbę testów i błędy w planie.
+2. [ ] Przećwiczyć backup, odtworzenie lub rollback z pomiarem czasu i utraty danych.
+3. [ ] Wykonać świeży build, test uruchomienia i odbiór głównego scenariusza na docelowej platformie; dopiero po tym podnieść procent za bieżący odbiór.
+
+**Bramka weryfikacji:** `dotnet build; dotnet test`
+
+Po wykonaniu kroków zapisać datę, commit/hash danych, rzeczywiste polecenia, wyniki i osobę odbierającą. Nie przenosić historycznych PASS na bieżący stan bez ponownego sprawdzenia.
+<!-- AUDYT_KOMPLETNOSCI_2026-10-22_END -->

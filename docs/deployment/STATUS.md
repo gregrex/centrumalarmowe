@@ -106,3 +106,38 @@ The auth middleware now leaves only the exact `/health`, `/health/live` and `/he
 ## Hosted CI result and fixes — 2026-10-21
 
 Exact-SHA run `39595341566` on `cb6ccf2b9454dfdb7c42ef496988715329200486` passed Gitleaks, NuGet audit, backend build/tests, Web bundle check and Windows/Android validation builds. It failed the Linux PowerShell client-contract gate because a one-item pipeline result was unwrapped before `.Count`, and failed iOS because the latest workload required Xcode 27.1 while the runner had 26.6. The client checker now forces array semantics and the iOS workflow pins workload set `10.0.401`, whose installed iOS SDK 26.5.10318 targets Xcode 26.6. Docker, E2E, PostgreSQL and attestation jobs were skipped as downstream dependencies. Fixes are committed/pushed separately; a new hosted run must verify them. No deployment occurred.
+
+## Hosted CI follow-up — run 39665862551
+
+The corrected coverage location allowed the `build-and-test` job, source-package fixture/upload, Windows, Android, Docker and Admin E2E jobs to pass. PostgreSQL runtime integration surfaced two failures: `PostgresSessionStore.GetOrAdd` committed with an active reader under the existing-row race, and the membership test constructed a 65-character token for a `char(64)` column. The implementation now closes the reader before committing; the test now uses a distinct fixed-width hash. API E2E tests all failed because Chromium resolved `localhost` to IPv6 `::1` while the CI process did not accept that address. The API bind, health check and Playwright base URL now explicitly use IPv4 loopback. The iOS simulator compile was still running when these failures were triaged. These follow-up fixes require a new exact-SHA run; no deployment occurred.
+
+## Local build and test recheck — 2026-11-07
+
+Testy backendu uruchomiono lokalnie w `Release`: `dotnet test tests/Alarm112.Api.Tests` dał wynik 344/344, a `dotnet test tests/Alarm112.Api.IntegrationTests` dał 3/3 przy kontenerze PostgreSQL `alarm112-it-pg` z mapowaniem portu 5433→5432 i zmienną `ALARM112_TEST_POSTGRES`. Poprawka `PostgresSessionStore` (zamknięcie readera przed commitem) oraz testu członkostwa (porównanie przez `store.GetMember`, bo `timestamptz` zaokrągla do 1 µs) pozostały wymagane i są obecne w drzewie roboczym.
+
+Build solution `Alarm112.sln` przeszedł bez błędów i ostrzeżeń. Solution `client-stride/Alarm112.Stride.sln` również zbudował się bez błędów, z 24 ostrzeżeniami platformowymi: `XA0141` i `XA4301` dla projektów Androida oraz `CA1416` w `client-stride/Alarm112.iOS/AppDelegate.cs`. Wynikowy assembly klienta Windows to `client-stride\Alarm112.Windows\bin\Release\net10.0-windows7.0\Alarm112.Windows.dll`. Docker Desktop 29.8.0 jest dostępny i działa; kontenery należące do innych projektów nie były dotykane.
+
+Utworzono plan dokończenia prac `docs/PLAN-DOKONCZENIA-GRAFIKA-PETLA-MENU.md` (fazy G1-G4: grafika menu i keyart, router scen i flow menu→runtime w Stride, pętla rozgrywki z HUD, audio i polish) wraz z kamieniami milowymi M1-M4 i ryzykami. W tej turze nie zmieniano kodu produkcyjnego ani treści assetów; żadne wdrożenie na serwer `gbcom2` nie zostało wykonane.
+
+## PC client launch smoke — 2026-11-07
+
+Utworzono `tools/smoke-pc-client.ps1`, który uruchamia binarkę `client-stride\Alarm112.Windows\bin\Release\net10.0-windows7.0\Alarm112.Windows.exe` (162 304 bajtów, data 2026-11-07 10:41:52) w dwóch wariantach, czeka na pojawienie się okna głównego, obserwuje proces i zamyka go wymuszenie weryfikując brak pozostałości.
+
+Wariant `stride` (domyślny): PASS, okno główne `Stride Game`, proces odpowiada, working set 134,5 MB, 83 wątki, czas życia 9,1 s, czyste zamknięcie. Wariant `winforms-fallback` (argument `--fallback`): PASS, okno główne `112: Centrum Alarmowe`, proces odpowiada, working set 85 MB, 12 wątków, czas życia 6,5 s, czyste zamknięcie. Łączny wynik: `PC client smoke PASS (2 launch variants)`.
+
+Potwierdza to działający launch klienta na PC w obu ścieżkach. Nadal brakuje routeru scen i flow menu w warstwie Stride (`client-stride/Alarm112.Windows/StrideLocalGame.cs` dodaje tylko `StrideHudRenderSystem`), dlatego pełne przejście menu to fazy G2-G3 z `docs/PLAN-DOKONCZENIA-GRAFIKA-PETLA-MENU.md`. Żadne wdrożenie na serwer `gbcom2` nie zostało wykonane.
+
+## Testy flow menu (Stride) — 2026-11-09
+
+- `dotnet test tests/Alarm112.Game.UI.Tests`: 79/79 (44 `MenuFlowControllerTests` + `SceneRouterTests`, 11 `ShiftHudModelTests`, 8 `ViewportScaleModelTests`, 7 `BottomSheetModelTests`, 9 `FtueStepSequenceTests`).
+- `dotnet test Alarm112.sln`: UI 79/79 i API 344/344.
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release`: 0 błędów, 0 ostrzeżeń. Pełny `client-stride/Alarm112.Stride.sln` failuje `error MSB6006: java.exe` przy pakowaniu APK — ograniczenie środowiska (brak Android SDK/Java), nie regresja kodu.
+- G2/M2: logika flow `Home` → `Briefing` → `Aktywny dyżur` → `Raport` (`MenuFlowController`, `SceneRouter`, `RoleConstants`) pokryta testami bez zależności od silnika; bot-fill dla brakujących graczy wg `docs/ui/30` (AGENTS.md zasada 8).
+- Flow menu jest podłączone runtime w `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` (`MenuFlowController` + `SceneRouter`, skróty klawiszowe, skalowanie 1080x1800 do backbuffera z letterboxem i clipem); `--fallback` WinForms pozostaje certyfikowaną ścieżką awaryjną PC.
+- Modele HUD engine-free w `client-stride/Alarm112.Game/Scripts/UI/`: `ViewportScaleModel`, `ShiftHudModel`, `BottomSheetModel`, `FtueStepSequence`; delegują do nich kontrolery `UIScaleManager`, `RoleHudController`, `BottomSheetController`, `FtueOnboardingController`.
+- Prezentacja HUD: wysokość projektowa 1800 px z letterboxem i clipem, tick HUD 16 ms, skrót `S` otwiera i zamyka bottom sheet; animacje przejścia z limitem 0,25 s i obsługą `ReducedMotion`.
+- Brak zmian w kodzie produkcyjnym backendu; żadne wdrożenie na serwer `gbcom2` nie zostało wykonane.
+
+## Plan dokończenia (dokumentacja) — 2026-11-11
+- Uzupełniono `docs/PLAN-DOKONCZENIA-PROJEKTU.md` o warstwy, Definition of Done (slice/MVP/production), ryzyka, mapę źródeł i listę zaległości.
+- Zmiana wyłącznie dokumentacyjna; brak zmian w kodzie produkcyjnym; żadne wdrożenie na `gbcom2`.

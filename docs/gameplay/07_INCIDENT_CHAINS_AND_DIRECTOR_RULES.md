@@ -19,6 +19,10 @@ Director ma sterować rytmem bez niszczenia sprawczości gracza.
 3. Jeśli bot zastępuje człowieka, director zmniejsza tempo wymiany informacji i komplikuje decyzje mniej agresywnie.
 4. Jeśli dwóch graczy jest offline, sesja dostaje tryb stabilizacji, nie tryb kary.
 5. Event chain ma być czytelny: gracz widzi źródło, rozwój i skutek.
+Implementacja (v54, `BotDirector`): próg stabilizacji = ≥2 role bez gracza i ≥ połowa ról;
+w stabilizacji CrisisBot podnosi próg procedur o 1 i przy ≥3 rolach botowych zapisuje
+marker `coordinate(signal='stabilization_hold')` (bez eskalacji incydentów); marker trafia
+do logu audytu bota. Szczegóły: `docs/ai/BOT_POLICIES.md` §2 i `docs/ai/06`.
 
 ## Szablon łańcucha
 - trigger początkowy,

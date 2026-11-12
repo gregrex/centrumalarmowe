@@ -14,7 +14,8 @@ Bot nie ma być wszechwiedzącym cheatem. Ma być poprawnym zastępcą brakując
 2. Zidentyfikuj akcje legalne.
 3. Nadaj wagę akcji wg roli i priorytetu.
 4. Odrzuć akcje wysokiego ryzyka bez potwierdzenia, jeśli bot jest conservative.
-5. Wykonaj najwyżej ocenioną akcję po cooldownie.
+5. Wykonaj najwyżej ocenioną akcję po cooldownie (od v56 egzekwowane w `BotDirector` przez klucz
+   `bot:cooldown:{sessionId}:{role}` z TTL równym `cooldownMs` profilu; szczegóły w `docs/ai/BOT_TUNING.md`).
 
 ## Cele jakości
 - bot ma być przewidywalny,

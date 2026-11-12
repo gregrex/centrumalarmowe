@@ -71,7 +71,7 @@ Nowy skrypt = nowy numer. Nigdy nie modyfikuj istniejącego skryptu.
 
 - **EF Core Migrations** — odrzucony: wymaga model-first podejścia, niezgodne z Npgsql-native projektem
 - **Flyway** — odrzucony: wymaga JVM, brak natywnej integracji z .NET lifecycle
-- **Ручne skrypty SQL** — odrzucony: brak trackingu co zostało zastosowane, błędy przy wielokrotnym uruchomieniu
+- **Ręczne skrypty SQL** — odrzucony: brak trackingu co zostało zastosowane, błędy przy wielokrotnym uruchomieniu
 - **Liquibase** — odrzucony: XML/YAML format jest mniej czytelny niż czysty SQL, wymaga Java
 
 ---

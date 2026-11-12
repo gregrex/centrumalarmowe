@@ -12,6 +12,7 @@ Boty działają wyłącznie jako **fallback** — nigdy nie zastępują gracza, 
 |---|---|
 | Bot nie ingeruje gdy gracz jest obecny | `HasHuman=true` → rola pomijana w pętli `ExecuteBotTickAsync` |
 | Okno ochronne po reconnect | 10 s po `ClaimRole` — klucz `bot:protected:{sessionId}:{role}` w cache (TTL 10s) |
+| Pacing ról (cooldown) | Po przyjętej akcji `BotDirector` stawia klucz `bot:cooldown:{sessionId}:{role}` z TTL równym `cooldownMs` profilu; rola w cooldownie jest pomijana w kolejnym ticku |
 | Bot nie blokuje reconnect | `HandlePlayerReconnectAsync` ustawia `HasHuman=true, HasBot=false` **przed** botem |
 | Boty nie widzą stanu innych botów | Każda rola przetwarza swój wycinek snapshot niezależnie |
 
@@ -40,18 +41,22 @@ inne     → pierwsza dostępna jednostka
 ```
 
 ### OperationsCoordinator Bot (OpsBot)
-- `≥2 critical` jednocześnie → sygnał `multi_critical`
+- `≥2 critical` jednocześnie → sygnał `multi_critical`; od v55 próg zależy od pasma `riskTolerance`: ostrożne `< 0.3` → 3, standardowe `0.3–0.7` → 2, agresywne `> 0.7` → 1
 - incydent `escalated` → sygnał `escalation_ack`
 - brak wolnych jednostek + pending → sygnał `resource_exhausted`
 - Akcja `coordinate` przechodzi przez `SessionService` i wymaga payloadu z polem `signal`;
   zapisuje alert koordynacyjny bez sztucznej zmiany statusu incydentu
 
 ### CrisisOfficer Bot (CrisisBot)
-Próg aktywacji procedur (zależny od profilu bota):
+Próg aktywacji procedur (od pasma riskTolerance; w paśmie standardowym od stylu profilu):
 ```
 aggressive   → ≥1 critical
 balanced     → ≥2 critical
 conservative → ≥3 critical
+(W trybie stabilizacji — co najmniej połowa ról bez gracza i min. 2 role offline —
+próg rośnie o 1: aggressive 2, balanced 3, conservative 4.)
+Pasma riskTolerance (v55) zastępują próg stylu: ostrożne <0.3 → 3, standardowe 0.3-0.7 → próg stylu,
+agresywne >0.7 → 1; brak wartości w profilu = pasmo standardowe.
 ```
 Procedury per dominująca kategoria:
 ```
@@ -62,7 +67,10 @@ inne    → general_crisis_protocol
 ```
 - Akcja `crisis_activate` przechodzi przez `SessionService` i wymaga `procedureType`;
   eskaluje nierozwiązane incydenty krytyczne oraz zapisuje alert procedury.
-Dodatkowy trigger: `≥3` ról obsadzonych botami → `high_bot_backfill_alert`
+Dodatkowy trigger: `≥3` ról obsadzonych botami → `high_bot_backfill_alert`;
+w trybie stabilizacji (patrz wyżej) ten trigger zamiast eskalacyjnego alertu zapisuje
+koordynacyjny marker `coordinate(signal='stabilization_hold')` — alert informacyjny,
+bez zmiany statusów incydentów; marker trafia do logu audytu (§5).
 
 ---
 
@@ -84,7 +92,7 @@ W trybie safe: boty **nie wykonują żadnych akcji** i nie logują błędów (si
 | `bot_profiles.json` brakuje lub pusty | `GetProfilesAsync` zwraca `[]` → pętla się nie uruchamia |
 | Snapshot usunięty przez GC podczas ticku | `TryGet` zwraca `null` → skip bez wyjątku |
 | SessionService zwraca error na `ApplyActionAsync` | Log entry nie jest dodawany; następna rola jest przetwarzana normalnie |
-| Redis niedostępny (InMemory fallback) | `bot:protected:*` key zawsze nie istnieje → okno ochronne nie działa, ale tick przechodzi |
+| Redis niedostępny (InMemory fallback) | Cache żyje w obrębie jednego procesu: `bot:protected:*` i `bot:cooldown:*` działają, ale nie są współdzielone między węzłami → przy dwóch węzłach ta rola może zagrać dwa razy. Podwójną akcję i tak odcina `dispatch:cooldown:{sessionId}:{unitId}` (TTL 25 s) oraz `SharedActionCoordinator`; tick zawsze przechodzi. |
 
 ---
 

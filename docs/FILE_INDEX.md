@@ -16,6 +16,9 @@
 - `assets/art/placeholders/scene_blackout.svg`
 - `assets/art/placeholders/scene_city_day.svg`
 - `assets/art/placeholders/scene_city_night.svg`
+- `assets/art/placeholders/scene_city_evening.svg`
+- `assets/art/placeholders/scene_city_rain.svg`
+- `assets/art/placeholders/scene_city_winter.svg`
 - `assets/ui/icons/placeholders/icon_alert_critical.svg`
 - `assets/ui/icons/placeholders/icon_alert_warning.svg`
 - `assets/ui/icons/placeholders/icon_bootstrap_confirm.svg`
@@ -1139,3 +1142,258 @@
 - docs/backend/22_FINAL_HANDOFF_PACKAGE_API.md
 - src/Alarm112.Application/Services/FinalHandoffService.cs
 - tools/smoke-v25.sh
+
+## V28 additions
+- client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs
+- client-stride/Alarm112.Game/Scripts/UI/SceneRouter.cs
+- client-stride/Alarm112.Game/Scripts/UI/RoleConstants.cs
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj
+- tests/Alarm112.Game.UI.Tests/MenuFlowControllerTests.cs
+- tests/Alarm112.Game.UI.Tests/SceneRouterTests.cs
+- client-stride/Alarm112.Windows/StrideHudRenderSystem.cs
+
+## V29 additions
+- client-stride/Alarm112.Game/Scripts/UI/ViewportScaleModel.cs
+- client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs
+- client-stride/Alarm112.Game/Scripts/UI/BottomSheetModel.cs
+- client-stride/Alarm112.Game/Scripts/UI/FtueStepSequence.cs
+- tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs
+- tests/Alarm112.Game.UI.Tests/ViewportScaleModelTests.cs
+- tests/Alarm112.Game.UI.Tests/BottomSheetModelTests.cs
+- tests/Alarm112.Game.UI.Tests/FtueStepSequenceTests.cs
+
+## V30 additions
+- client-stride/Alarm112.Game/Scripts/UI/DesignTokens.cs
+- tools/render-svg.mjs
+- tools/generate-placeholder-assets.ps1
+- tools/generate-scene-placeholder-svgs.cjs
+- assets/art/generated/assets.manifest.json
+- tests/Alarm112.Game.UI.Tests/DesignTokensTests.cs
+
+## V31 additions
+- client-stride/Alarm112.Game/Scripts/Session/BotFillTracker.cs
+- client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs
+- tests/Alarm112.Game.UI.Tests/BotFillTrackerTests.cs
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj
+
+## V32 additions
+- client-stride/Alarm112.Game/Scripts/Session/ObjectiveTracker.cs
+- client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs
+- tests/Alarm112.Game.UI.Tests/ObjectiveTrackerTests.cs
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj
+
+## V33 additions
+- client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs
+- client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs
+- tests/Alarm112.Game.UI.Tests/RoundFlowModelTests.cs
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj
+
+## V34 additions
+- client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs
+- client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs
+- client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs
+- tests/Alarm112.Game.UI.Tests/RoundWireBridgeTests.cs
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj
+
+
+## V35 additions
+- client-stride/Alarm112.Game/Scripts/UI/RoundReportModel.cs
+- tests/Alarm112.Game.UI.Tests/RoundReportModelTests.cs
+
+## V36 additions
+- `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs` — spięcie raportu: `ReportView`, `BindRound`, `ChooseReportCta`, `BuildReportFromRound`, `ResetReport`
+- `tests/Alarm112.Game.UI.Tests/MenuFlowControllerTests.cs` — 23 → 29 testów flow (raport z prawdziwego wyniku, fallback, CTA raportu)
+
+## V37 additions
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` — leniwy bind raportu z `GameSessionManager.Round` (SceneSystem.RootScene) + klawisze CTA R/P/N w stanie Report + `ReportAccent`.
+- `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs` — `RefreshReport()` dla poznej resolucji wyniku z serwera.
+- `tests/Alarm112.Game.UI.Tests/MenuFlowControllerTests.cs` — 29 → 31 testow flow (RefreshReport); lacznie 137/137 w UI.Tests.
+
+## V38 additions
+- `data/config/round_grading.json` — progi ocen/gwiazdek jako content (fallback liveops).
+- `client-stride/Alarm112.Game/Scripts/Session/RoundBalanceRules.cs` — `RoundBalanceThresholds` + loader `RoundBalanceRules` (Parse/LoadOrDefault/LocateConfigPath, fail-safe defaults MVP).
+- `client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs` — ctor z `RoundBalanceThresholds`; progi liter/gwiazdek z `_balance`.
+- `tests/Alarm112.Game.UI.Tests/RoundBalanceRulesTests.cs` — 7 testow; UI.Tests 137 -> 144/144.
+
+## V39 additions
+- `src/Alarm112.Application/Services/SessionReportGrader.cs` — internal static grader raportu serwera (ResolveThresholds/Grade, wagi MVP, kara za utrate jednostek) + records GradingThresholds/ServerReportGrade.
+- `src/Alarm112.Application/Models/ContentJsonModels.cs` — RoundGradingConfigJson/RoundGradeThresholdsJson/RoundStarThresholdsJson (progi ocen i gwiazdek).
+- `src/Alarm112.Application/Services/QuickPlayService.cs` — GetReportAsync liczy ocene z telemetrii snapshotu + fallback; ctor + IContentBundleLoader.
+- `src/Alarm112.Api/Alarm112.Api.csproj` — SignalR.StackExchangeRedis 10.0.13 -> 10.0.15 (fix NU1903).
+- `tests/Alarm112.Api.Tests/SessionReportGraderTests.cs` — 9 testow; Api.Tests 344 -> 353/353.
+
+## V40 additions
+- `src/Alarm112.Application/Services/RoundRuntimeService.cs` - GetRoundStateAsync liczone z ISessionStore.TryGet (faza/elapsed/tick/gracze human-bot/otwarte incydenty/alert/panele rol) + fallback BuildDemoRoundState; helpery PhaseFor/LayoutKeyFor/IsOpenIncident/IsCritical; ctor ISessionStore.
+- `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs` - 4 testy; Api.Tests 353 -> 357/357.
+
+## V41 additions
+- `src/Alarm112.Api/Services/RoundStateBroadcastHostedService.cs` - BackgroundService co 3 s rozglasza RoundStateDto do grupy SignalR `round.state`; filtr State==Active, per-sesja try/catch, blad store => skip; BroadcastAsync(sendAsync, ct) dla testow; reuse GetRoundStateAsync.
+- `tests/Alarm112.Api.Tests/RoundStateBroadcastHostedServiceTests.cs` - 3 testy; Api.Tests 357 -> 360/360.
+- `src/Alarm112.Api/ServiceCollectionExtensions.cs:160` - AddHostedService<RoundStateBroadcastHostedService>().
+
+## V42 additions
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs` - event `OnRoundState` + handler SignalR `_connection.On<RoundStateDto>("round.state")` (marshalling na Script.Scheduler); typ zgodny z rozgloszaniem v41.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs` - push round.state PRIMARY (subskrypcja OnRoundState -> ApplyRoundState); PULL /round-state jako fallback (gate `RoundPullPlanner.ShouldPullRoundState`); inspektor `RoundStateFallbackSeconds` (6 s); pole `_lastRoundStateAt`.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs` - `RoundPullPlanner.ShouldPullRoundState(last, now, fallback)` + const `RoundStateFallbackSeconds = 6.0`.
+- `tests/Alarm112.Game.UI.Tests/RoundWireBridgeTests.cs` - 2 testy fallbacku (bootstrap / stale); UI.Tests 144 -> 146/146.
+
+## V43 additions
+- `src/Alarm112.Application/Services/RoundRuntimeService.cs` - GetRoundStateAsync: sharedActionsPending = Count(IsOpenIncident && IsCritical); payload.SharedActionsPending zamiast stale 0; usunieto marker MVP.
+- `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs` - 1 test nowy (CountsPendingSharedActions) + aktualizacja LIVE-01 (SharedActionsPending 0 -> 1); Api.Tests 360 -> 361/361.
+## V44 additions
+- `src/Alarm112.Application/Services/ContentValidationService.cs` - catch JsonException + IOException + UnauthorizedAccessException; nieczytelny plik-kandydat => issue File unreadable, skan nie przerwany.
+- `tests/Alarm112.Api.Tests/ContentValidationServiceTests.cs` - test UnreadableFile (FileShare.None => IOException); Api.Tests 361 -> 362/362.
+
+## V45 additions
+- (docs-only) docs/PLAN-DOKONCZENIA-PROJEKTU.md - korekta zaleglosci i roadmapy pkt 3/4 wg stanu faktycznego.
+- Weryfikacja e2e (bez zmian plikow): tests/e2e/tests/api/*.spec.ts + tests/e2e/tests/admin/*.spec.ts - 127 testow, 9 plikow (playwright test --list).
+
+## V46 additions
+- (docs-only) tests/e2e/README.md - sekcja Uruchomienie stacku lokalnie (srodowisko + --no-launch-profile + kolejnosc startu), sekcja Znane ograniczenia lokalne (403 przy braku JWT_SIGNING_KEY, Failed to fetch przy hostcie 127.0.0.1, 429 limitera przy wspolnym rownoleglym przebiegu); tabela zmiennych o ADMIN_USERNAME/ADMIN_PASSWORD/JWT_SIGNING_KEY; struktura o admin/auth.spec.ts.
+- Weryfikacja lokalna (bez zmian plikow testowych): tests/api/ 82/82 PASS + tests/admin/ 45/45 PASS = 127/127 (Chromium, http://localhost:5080 + http://localhost:5081).
+
+## V47 additions
+- `src/Alarm112.AdminWeb/Endpoints/LoginEndpoints.cs` - GET/POST /login i POST /logout; SafeTarget (next tylko same-site), porownanie kredensow FixedTimeEquals, limiter admin-login.
+- `src/Alarm112.AdminWeb/Services/AdminSessionTicket.cs` - signed bilet sesji (unix expiry + HMAC-SHA256 base64url), DeriveSigningKey z AdminAuth:SessionSigningKey lub kredensow.
+- `src/Alarm112.AdminWeb/Services/AdminSessionRevocationTracker.cs` - rewokacja biletow po logout (ConcurrentDictionary, limit 4096, pruning).
+- `src/Alarm112.AdminWeb/Templates/Login.html` - formularz logowania operatora (dark karta <= 420 px, inputy 48 px / 16 px, noindex, hidden next, .login-error).
+- `src/Alarm112.AdminWeb/Program.cs` - middleware: cookie biletu lub Basic-Auth; IsBrowserHtmlRequest (GET + text/html, wylaczone /api/*) => redirect /login?next=; polityka rate admin-login.
+- `src/Alarm112.AdminWeb/Templates/Dashboard.html` - form POST /logout w naglowku panelu.
+- `src/Alarm112.AdminWeb/wwwroot/js/i18n.js` - klucz admin.nav.logout (pl/en/de/es/fr/cs/uk).
+- `tests/e2e/tests/admin/login.spec.ts` - 12 testow formularza, biletu, rewokacji i flow przegladarki; tests/admin/ 45 -> 57; e2e razem 139/139.
+
+
+## V48 additions
+- `assets/art/placeholders/scene_city_evening.svg` - zrodlo SVG presetu evening amber (docs/art/27), viewBox 1080x1920.
+- `assets/art/placeholders/scene_city_rain.svg` - zrodlo SVG presetu heavy rain (320 smug deszczu + kazaluce), viewBox 1080x1920.
+- `assets/art/placeholders/scene_city_winter.svg` - zrodlo SVG presetu winter fog (14 pasm mgly), viewBox 1080x1920.
+- `tools/generate-scene-placeholder-svgs.cjs` - proceduralny generator szesciu scen miasta (skyline, okna, SHR/FIRE/POLICE, drogi, swiatla uprzywilejowane, warstwa pogody, gradient nieba, winieta); seed z nazwy presetu.
+- Nadpisane zrodla (tracked): `assets/art/placeholders/scene_city_day.svg`, `assets/art/placeholders/scene_city_night.svg`, `assets/art/placeholders/scene_blackout.svg` - viewBox 1024x1024 => 1080x1920.
+- Zmienione narzedzia: `tools/generate-placeholder-assets.ps1` (`$named` +3, usunety blok `$stubs`), `tools/render-svg.mjs` (strip BOM przed `JSON.parse`, praca pod PowerShell 5).
+- Usuniete: art_scene_city_evening_1080x1920_amber_STUB.png, art_scene_city_rain_1080x1920_heavy_STUB.png, art_scene_city_winter_1080x1920_fog_STUB.png (po jednej kopii w assets/art/generated i client-stride/Alarm112.Windows/Assets/Generated).
+- Manifest: `assets/art/generated/assets.manifest.json` - 99 wpisow, zero `stub=true`, szesc scen 1080x1920 (clear/amber/calm/heavy/fog/storm).
+
+## V49 additions
+- `src/Alarm112.Contracts/SharedActionQueueDto.cs` - kontrakt kolejki potwierdzen coop: SharedActionQueueItemDto i SharedActionQueueDto (liczniki awaitingAck/resolved/conflict/expired + items + timeline).
+- `src/Alarm112.Application/Interfaces/ISharedActionCoordinator.cs` - Submit / GetQueue / CountAwaitingAck.
+- `src/Alarm112.Application/Services/SharedActionCoordinator.cs` - lock in-memory per sharedActionId, stany pending/resolved/conflict/expired, timeout 20 s (cap 45 s), retencja 120 s, sweep leniwy, konflikt per IncidentId, retry idempotentny, risk gate bota (whitelist MVP) z kodami bot-assist.*.
+- `tests/Alarm112.Api.Tests/SharedActionCoordinatorTests.cs` - 10 testow koordynatora (MutableTimeProvider).
+- `tests/Alarm112.Api.Tests/SharedActionEndpointTests.cs` - 2 testy HTTP POST/GET /api/sessions/{id}/shared-actions.
+- Zmienione (tracked): `src/Alarm112.Contracts/SharedActionAckDto.cs` (+Duplicate), `src/Alarm112.Contracts/RoundStateDto.cs` (+SharedActionsAwaitingAck), `src/Alarm112.Application/Interfaces/IOperationsBoardService.cs` i `src/Alarm112.Application/Services/OperationsBoardService.cs` (GetSharedActionQueueAsync), `src/Alarm112.Application/Services/RoundRuntimeService.cs` (opcjonalna zaleznosc + licznik awaitingAck), `src/Alarm112.Api/ServiceCollectionExtensions.cs` (singleton ISharedActionCoordinator), `src/Alarm112.Api/Endpoints/SessionEndpoints.cs` (envelope per stan + GET kolejki).
+- Zmienione (klient Stride): `client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs` (+SharedActionsAwaitingAck, wspolny sygnal rise/fall), `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs` (mapowanie DTO).
+- Zmienione (testy): `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs` (+FillsAwaitingAckCounter), `tests/Alarm112.Game.UI.Tests/.../RoundWireBridgeTests.cs` (+SharedActionsAwaitingAck_RaisesAndClearsCombinedSignal).
+
+## V50 additions
+- `src/Alarm112.AdminWeb/Services/AdminSessionRevocationStores.cs` - kontrakt `IAdminSessionRevocationStore` (Revoke / IsRevoked), factory `AdminSessionRevocationStores.Create(IConfiguration, ILogger)` (Redis gdy `Redis:Url` albo `REDIS_URL`, w przeciwnym razie i przy bladach store lokalny), `CompositeAdminSessionRevocationStore` (lokalnie plus store udostepniony), `RedisAdminSessionRevocationStore` (klucz `adminweb:revoked:` plus sha256 biletu, TTL do naturalnego wygasniecia biletu).
+- Zmienione (AdminWeb): `src/Alarm112.AdminWeb/Services/AdminSessionTicket.cs` (+ publiczny statyczny `TryReadFutureExpiry`), `src/Alarm112.AdminWeb/Services/AdminSessionRevocationTracker.cs` (realizuje kontrakt rewokacji), `src/Alarm112.AdminWeb/Endpoints/LoginEndpoints.cs` (zaleznosc od kontraktu), `src/Alarm112.AdminWeb/Program.cs` (store tworzy factory po `builder.Build`), `src/Alarm112.AdminWeb/Alarm112.AdminWeb.csproj` (+ `StackExchange.Redis` 2.9.32).
+- Zmienione (Api / siec): `src/Alarm112.Api/Services/RoundStateBroadcastHostedService.cs` - opcjonalna zaleznosc `IDistributedLockService` plus publiczny `WithLeaderLockAsync`; klucz locka `roundstate:leader`, TTL 2 s przy intervalu nadawania 3 s.
+- Zmienione (testy): `tests/Alarm112.Api.Tests/RoundStateBroadcastHostedServiceTests.cs` - +3 testy (inny wezel trzyma leader-lock, leader nadaje i uwalnia lock, blad locka nie wywala petli tla) plus fake `IDistributedLockService` i `FakeReleaser`; Alarm112.Api.Tests 375 => 378.
+- Bez zmian swiadomie: `src/Alarm112.Application/Services/SharedActionCoordinator.cs` pozostaje in-memory (uproszczenie MVP wg `docs/network/08`), mimo ze broadcast round.state ma juz leader-lock.
+
+## V52 additions
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioCue.cs` - model cue: `AudioKind`, `MixPriority` (1 critical alert .. 5 ambience wg docs/audio/03), `record AudioCue(Id, Kind, Priority, FadeInMs, FadeOutMs, OneShot, Vibrate)` + `Loop`/`Sting`/`StopMarker`.
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioCueTable.cs` - `MusicCue` (idy bedow docs/audio/01 + docs/audio/09) i `SfxCueTable` (matrix SFX docs/audio/02 + `Resolve`/`KnownKeys`).
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioBridge.cs` - `IAudioBridge` (PlaySfx/SwitchMusic/StopAll) + `AudioStub` kolejkujacy `AudioRequest` (stub wg AGENTS.md pkt 7; punkt integracji = StrideHudRenderSystem.cs).
+- `client-stride/Alarm112.Game/Scripts/Audio/AdaptiveMusicDirector.cs` - `RuntimeMusicState` + `Evaluate(cityPressure, criticalOverdue, roundEnded)` wg progow docs/audio/03; `CueFor`.
+- `client-stride/Alarm112.Game/Scripts/Audio/MenuMusicDirector.cs` - `MenuMusicState` + `Evaluate(...)` (coop lobby >=2 graczy) wg docs/audio/07 + docs/audio/09; `CueFor`.
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioCoordinator.cs` - fasada: `ApplyMenu`/`ApplyRuntime`/`Trigger`/`StopAll`, dedup biezacej pety (`CurrentMusicCueId`).
+- Zmienione (klient/prezentacja): `client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs` (+`HasCriticalRoute`, `AudioMusicCueId`, `AudioSfxCueId`), `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs` (+`MusicCueId`).
+- Zmienione (testy): `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` (+6 plikow Audio + LiveRouteRenderer do `Compile`); nowe `AdaptiveMusicDirectorTests.cs` (11), `MenuMusicDirectorTests.cs` (8), `AudioRoutingTests.cs` (6), `AudioClientWiringTests.cs` (3); suite UI 147 => 175.
+- Bez zmian swiadomie: `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` - mostek Stride.Audio + finalne assety dzwiekowe (wav/mp3/ogg) jako osobny krok produkcyjny.
+## V53 additions
+- `src/Alarm112.Application/Services/SharedActionCoordinator.cs` - risk gate czyta riskTolerance z `data/config/bot_profiles.json` przez opcjonalny `IContentBundleLoader configLoader`; `ResolveRiskTolerancesAsync` (primat jawnej listy -> cache -> config filtr 0<rT<=1 -> fallback 0.25/0.5/0.8).
+- `tests/Alarm112.Api.Tests/SharedActionCoordinatorTests.cs` - +3 testy (config-back dozwala/blokuje, fallback-gdy-brak-pliku); helpery `CreateWithConfigLoader`, `CreateTempConfigRoot`; 392/392.
+## V54 additions
+- src/Alarm112.Application/Services/BotDirector.cs - tryb stabilizacji: IsStabilizationMode (offline>=2 i offline*2>=totalRoles), flaga stabilizing w CreateBotAction/CreateCrisisBotAction (prog procedur +1; >=3 role botowe -> coordinate(signal=stabilization_hold) zamiast crisis_activate(high_bot_backfill_alert)).
+- 	ests/Alarm112.Api.Tests/BotDirectorTests.cs - +3 testy stabilizacji (ludzka wiekszosc / bot-majority / podwyzszony prog) + przemianowany CrisisBot_ThreeBotRoles_StabilizesInsteadOfEscalating; 395/395.
+## V55 additions
+- src/Alarm112.Application/Services/BotDirector.cs - pasma riskTolerance w progach botow: `ResolveRiskBand` (Cautious ponizej 0.3 / Standard / Aggressive powyzej 0.7), `BandAdjustedCrisisThreshold` (prog procedury CrisisBot zalezny od stylu i pasma), `OpsCriticalThreshold` (koordynacja multi_critical 3/2/1), private enum `RiskBand`.
+- tests/Alarm112.Api.Tests/BotDirectorTests.cs - +5 testow pasm riskTolerance (CrisisBot low/high/brak pola, OpsBot low/high); helper `CreateBotDirectorWithProfileJson` (temp katalog config/bot_profiles.json + `JsonContentBundleLoader`); suite 400/400.
+## V56 additions
+- src/Alarm112.Application/Services/BotDirector.cs - pacing akcji bota z `cooldownMs` profilu: gate cooldownu po gate'cie okna ochronnego (klucz `bot:cooldown:{sessionId}:{role}` w `IDistributedCacheService`, istnieje => rola pominieta w ticku), helper `ApplyRoleCooldownAsync` (zapis po `AppendAsync`, `0` = brak klucza i brak pacingu, clamp 100-60000 ms).
+- src/Alarm112.Application/Services/BotTickHostedService.cs - okno hosta `TickInterval` 5 s -> 2 s, `LeaderLockTtl` 4 s -> 1,5 s; cooldowny z profilow (1100-2500 ms) staja sie realnie odczuwalne.
+- tests/Alarm112.Api.Tests/BotDirectorTests.cs - +5 testow cooldownu (blokada drugiej akcji roli, per rola, per sesja, `cooldownMs = 0`, clamp ponizej zakresu panelu); stale `LongCooldownProfileJson`, helper `SavePendingDispatchSession`, udostepniony `CreateBotDirectorWithProfileJson`; test `ExecuteBotTick_SecondCallAfterCooldownExpires_ResolvesIncident` (byl SecondCallAfterDispatch); suite 405/405.
+- Zmienione (dokumentacja): `docs/adr/003-redis-distributed-cache.md` (klucze `bot:takeover:*`, `bot:protected:*`, `bot:cooldown:*`), `docs/ai/BOT_POLICIES.md` (pacing ról + zachowanie przy InMemory cache), `docs/ai/03_BOT_DECISION_MODELS.md` (reg.5 o cooldownie), `docs/ai/BOT_TUNING.md` (sekcja `cooldownMs`), `docs/REQUIREMENTS_COVERAGE_MATRIX.md` (cykl 2 s, pacing ról).
+
+## V57 additions
+- `client-stride/Alarm112.Windows/StrideAudioBridge.cs` - mostek `IAudioBridge` na `Stride.Audio`: bedy jako `SoundInstance` w slowniku `_voices` per cue id, gainy z miksera w `Advance(ms)`, `SwitchMusic` = nowy bed, `PlaySfx` = duck + status (polyphony SFX przed nami), `StopAll`; `Content.Load<Sound>` strzezone `AudioAssetManifest.ResolveExisting` (brak pliku = cicha sciezka + log, bez wyjatku w renderze); `[SupportedOSPlatform("windows7.0")]`.
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioMixController.cs` - mikser liczacy czas: dwa beds i crossfade w `Advance(elapsedMs)` (rampy z `AudioCue`, docs/audio/09), duck per `MixPriority` (1-3 latchuje, 4-5 nie), glebokosc tylko `CriticalAlert` = 0.5623 = -5 dB (docs/audio/22), `DefaultDuckHoldMs` 1200, `MaxStepMs` 250, `SetMasterGain` clamp 0-1 (mute = 0, docs/audio/47), `StopAll`.
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioAssetManifest.cs` - 11 id muzyki + 12 id SFX, kandydaci `.wav`/`.ogg`/`.mp3` w `Assets/Audio`, `ResolveExisting`/`IsMissing`/`MissingCueIds` (raport brakow assetow, AGENTS.md pkt 7).
+- Zmienione (klient/prezentacja): `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` - wpiecie audio: `AudioMixController` + `StrideAudioBridge` + `AudioCoordinator` w `LoadContent`; w `Update` `ApplyMusicForState()` -> `Advance(ms)` -> `Tick` HUD; `UnloadContent` zatrzymuje i zeruje; menu z `MenuMusicDirector` (coop lobby, raport), wejscie w dyzur grze `SfxCueTable.SystemLoadRise`, `ApplyRuntime` na razie z `cityPressure: 0` jako punkt integracji cisnienia.
+- Zmienione (testy): `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` (+2 `Compile Include`: AudioMixController.cs, AudioAssetManifest.cs); nowe `tests/Alarm112.Game.UI.Tests/AudioMixControllerTests.cs` (19 faktow: rampy i gainy w fazach, crossfade po `Advance`, duck -5 dB, priorytety 2-3 latchuja bez glebokosci, 4-5 nietkniety miks, stop marker, `StopAll`, clampy, kontrakt `IAudioBridge`, manifest); suite UI 175 => 194.
+- Zmienione (dokumentacja): `docs/implementation/50_AUDIO_BRIDGE_AND_MIX_IMPLEMENTATION.md` (nowy: mostek, mikser, manifest, punkty integracji - assety wav/ogg/mp3, pakiet assetow Stride, cisnienie miasta `PlayableRuntimeMapDto.CityPressure` i `CityStatusDto.Pressure`, polyphony SFX, mute/master gain, wibracje), `docs/audio/09_MUSIC_CUE_SHEET_AND_ADAPTIVE_RULES.md` (punkt integracji zrealizowany w v57).
+
+## V58 additions
+- `src/Alarm112.Application/Services/CityPressurePolicy.cs` - NOWY autorytet cisnienia miasta: `CityPressureWeights` (6/4/9/18/2/5/3, alertCap 12) z `Sanitize()` (clamp 0-40), `Evaluate(incidents, units, alerts)` i `BandKey(int)`; progi bandu 25/50/80 = content bundle `data/content/city-pressure-runtime.v1.json` (stable 0-24, elevated 25-49, critical 50-79, collapse_risk 80-100).
+- `src/Alarm112.Contracts/RoundStateDto.cs:17-18` - pola `CityPressure` i `CityPressureBand` (default `pressure.stable`) jako opcjonalne, zeby starszy klient nie padl na nowym drucie.
+- `src/Alarm112.Application/Services/RoundRuntimeService.cs:120` i `:134-135` - `GetRoundStateAsync` liczy cisnienie z `SessionSnapshotDto` i dokleja band; sciezka demo `:215-216` daje `DemoCityPressure` 57 (band critical).
+- `data/config/city_pressure_rules.json` - wagi skladnikow jako wrapper `{"cityPressure": {...}}`; `_docs` opisuje dwie osie progow (25/50/80 HUD, 20/45/70 muzyka).
+- `client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs:17,29,94,118,177-191` - `RoundWireSnapshot.CityPressure` / `CityPressureBand`, `RoundWireBridge` z `PressureRank` (elevated 1, critical 2, collapse_risk 3) i debouncem rise/fall na feedzie `ObjectiveTracker` z `RefId` = `city-pressure`.
+- `client-stride/Alarm112.Game/Scripts/Session/CriticalIncidentClock.cs` - NOWY zegar przyblizenia SLA krytykala: `DefaultSlaSeconds` 75 (clamp < 1), `Track` tylko dla priorytetow krytycznych (OrdinalIgnoreCase, pierwszy czas otwarcia), `Close`, `Reset`, `IsOverdue`.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:64-69` i `:167` - `CityPressure`, `CityPressureBand`, `CriticalIncidentOverdue` z drutu; `dto.CityPressure` / `dto.CityPressureBand` wpiete w `RoundWireSnapshot`.
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:54-57` - `SetCityPressure(int, string?)` z clampem 0-100 i pusty band = `pressure.stable`; `CityPressureText` = `MIASTO: <etykieta> <wartosc>%`; etykiety `STABILNE / PODWYZSZONE / KRYTYCZNE / KRYSYS`.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:165,187-208,217,448` - `SyncCityPressure()`, `PressureAccent(band)` (czerwony / pomaranczowy / cyan), badge w linii `03 JEDNOSTKI`, `ApplyRuntime(cityPressure, criticalIncidentOverdue, roundEnded)`; usunety nieaktualny komentarz o punkcie integracji cisnienia.
+- `docs/implementation/51_CITY_PRESSURE_RUNTIME_WIRE.md` - NOWY: polityka -> drut -> HUD i audio, decyzja o dwoch osiach progow, straz parytetu, punkty integracji (PlayableRuntimeMapDto, SLA na drucie).
+- `tests/Alarm112.Api.Tests/CityPressurePolicyTests.cs` - parytet progow `BandThresholds_MatchCityPressureRuntimeContent` (przejscie 0-100 po tabeli z content bundle) i granice `BandKey` 24/25, 49/50, 79/80.
+- `tests/Alarm112.Game.UI.Tests/CriticalIncidentClockTests.cs`, `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs`, `tests/Alarm112.Game.UI.Tests/AudioClientWiringTests.cs` - NOWE (8, 5 i 1 fakt); `tests/Alarm112.Game.UI.Tests/RoundWireBridgeTests.cs` +5 faktow cisnienia (helper `PressureSnap`).
+
+## V59 additions
+- `src/Alarm112.Application/Services/IncidentSlaPolicy.cs` - NOWY autorytet SLA incydentu: `IncidentSlaRules` (critical 75, high 150, medium 240, low 300) z `Sanitize()` (clamp progow 15-1800), `SecondsFor` (nieznane severity = prog `low`), `Evaluate(snapshot, rules, nowUtc)`, `FromRows`, `IncidentSlaState.Empty`; pilnosc = ranga severity, tie-break najstarszym `OpenedAtUtc`; `remaining = sla - age`, `overdue` gdy `remaining <= 0`; otwarty = status inny niz `resolved` / `failed` (OrdinalIgnoreCase).
+- `src/Alarm112.Contracts/IncidentDto.cs:12` - pole `OpenedAtUtc` (`DateTimeOffset?`, ostatni opcjonalny argument) = czas przyjecia zgloszenia; uzupelniane w `DemoFactory`, `VerticalSliceFactory` i `ShowcaseSessionFactory`.
+- `src/Alarm112.Contracts/RoundStateDto.cs:21-25` - pola `SlaIncidentId`, `SlaSeverity`, `SlaSeconds`, `SlaSecondsRemaining`, `SlaOverdue` jako opcjonalne, zeby starszy klient nie padl na nowym drucie.
+- `src/Alarm112.Application/Services/RoundRuntimeService.cs:18-21,129-130,145-149,185-210,260-264` - liczenie SLA w `GetRoundStateAsync`, piec pol w payloadzie, `ResolveSlaRulesAsync` (cache + fail-safe) i sciezka demo `inc.medical.004` / critical / 75 / 47.
+- `data/config/incident_sla_rules.json` - NOWY: progi per severity jako wrapper `{"slaRules": [...]}` z `min` / `max` / `default` i `_docs` (dostep liveops).
+- `client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs:30-36,109,126-133,209-235` - piec pol SLA w `RoundWireSnapshot`, propsy + `HasSla` w `RoundWireBridge`, rise/fall edge na feedzie `ObjectiveTracker` z `RefId` = `incident-sla` ( Critical przy przekroczeniu, Low przy powrocie w termin).
+- `client-stride/Alarm112.Game/Scripts/Session/CriticalIncidentClock.cs:18,52-60` - `AdoptServerSla(int?)` i `EffectiveSlaSeconds`: drut przejmuje autorytet, zegar klienta zostaje rezerwa offline.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:68-73,79-84,184-185` - odczyt SLA z mostka, `CriticalIncidentOverdue` z drutu albo z zegara offline, wpienie `dto.Sla*` i `AdoptServerSla`.
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:45-55,75-80` - `SetIncidentSla(int?, bool, string?)` z clampem < 0 -> 0; `SlaText` = `SLA: BRAK` / `SLA: PO TERMINIE` / `SLA m:ss`.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:199,216,456` - `SyncIncidentSla()`, komentarz o autorytecie serwera i badge SLA w prawym slupku HUDa (czerwony / pomaranczowy).
+- `docs/implementation/52_INCIDENT_SLA_ON_WIRE.md` - NOWY: autorytet -> zrodlo `OpenedAtUtc` -> konfiguracja liveops -> drut -> klient, dwie sciezki badge'a (drut + rezerwa offline), testy i follow-upy.
+- `tests/Alarm112.Api.Tests/IncidentSlaPolicyTests.cs` - NOWE (14 faktow: progi, sanitize, pilnosc, tie-break, brak otwartych, `OpenedAtUtc == null`, przekroczenie = overdue, `FromRows`).
+- `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs` - +3 fakty SLA (`session.live.012`, `session.live.013`, `session.live.014`).
+- `tests/Alarm112.Game.UI.Tests/CriticalIncidentClockTests.cs`, `tests/Alarm112.Game.UI.Tests/RoundWireBridgeTests.cs`, `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` - +3 / +6 (helper `SlaSnap`) / +5 faktow; suite UI 213 -> 227, Api.Tests 424 -> 441.
+
+## V60 additions
+- `src/Alarm112.Contracts/IncidentDto.cs:15` - pole `SlaBreachedAtUtc` (`DateTimeOffset?`, ostatni opcjonalny argument) = trwaly znak naruszenia SLA; postawiony raz nie znika nawet po `resolved`.
+- `src/Alarm112.Application/Services/IncidentSlaPolicy.cs:121-155` - `EvaluateMarks(snapshot, rules, nowUtc)` doklada znak tylko otwartym incydentom z `OpenedAtUtc`, gdy `age >= prog severity`; `CountBreaches(incidents)` liczy oznaczone zgloszenia (autorytet naruszen, nie gradera).
+- `src/Alarm112.Application/Services/RoundRuntimeService.cs:134-137,165-176` - `MarkSlaBreaches` w sciezce `GetRoundStateAsync`: oznaczanie nowych naruszen i zapis snapshotu do store tylko przy przyroscie licznika.
+- `src/Alarm112.Contracts/RoundStateDto.cs:26-27` - pole `SlaBreaches` (int, default 0) na drucie jako opcjonalne, starszy klient nie pada.
+- `src/Alarm112.Application/Services/SessionReportGrader.cs:19-22,57-70` - stale `DefaultSlaPenalty` 40 (clamp 0-200) i `DefaultMaxBreachesForTwoStars` 2 (clamp 0-10) plus ich odczyt z contentu w `ResolveThresholds`.
+- `src/Alarm112.Application/Services/SessionReportGrader.cs:101-108` - `ComputeScore` odejmuje `slaBreaches * slaPenalty` w clampie 0-1000; `:111-120` `ComputeStars`: 3 gwiazdki tylko przy zerze naruszen, 2 gwiazdki do progu tolerancji; `:141-142` i `:154` pola `SlaPenalty` / `MaxBreachesForTwoStars` w `GradingThresholds` oraz `SlaBreaches` w `ServerReportGrade`.
+- `src/Alarm112.Application/Models/ContentJsonModels.cs:171-173` - `SlaPenalty` i `SlaMaxBreachesTwoStars` (`int?`) w modelu `round_grading.json`; brak w pliku = defaulty.
+- `data/config/round_grading.json:14-15` - `slaPenalty` 40 i `slaMaxBreachesTwoStars` 2 (knob liveops gradacji).
+- `src/Alarm112.Application/Factories/VerticalSliceFactory.cs:79` i `src/Alarm112.Application/Services/QuickPlayService.cs:68` - metryka `metric.incidents.sla_breaches` (`Up`) uzupelniana z oceny serwera.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs:37-38,112,136,234-238,250-251` - `SlaBreaches` w `RoundWireSnapshot` i `RoundWireBridge`; wpis `Critical` z `RefId` = `incident-sla-breach` tylko przy przyroscie licznika (brak duplikatow).
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:76,187` - `SlaBreaches` z mostka drutu i `dto.SlaBreaches` wpiete w snapshot.
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:52,59,84` - `SlaBreaches` z clampem < 0 -> 0; `SlaText` z przyrostkiem ` xN` gdy licznik > 0.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:199` - `SetIncidentSla(...)` z czwartym argumentem = liczba naruszen (badge w slupku SLA).
+- `docs/implementation/53_SLA_BREACH_GRADING.md` - NOWY: luka w dokumentach (brak liczb kar), regula MVP i uzasadnienie odstepstwa od doslownego `utrzymane SLA` z docs/gameplay/29, autorytet oraz przeplyw, klient, testy, follow-upy.
+- `tests/Alarm112.Api.Tests/IncidentSlaPolicyTests.cs` +3 fakty (znak dopiero po progu, brak znaku bez `OpenedAtUtc`, znak nie znika po `resolved`, `CountBreaches`); `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs` +2 fakty (`session.live.015` / `session.live.016`); `tests/Alarm112.Api.Tests/SessionReportGraderTests.cs` +5 faktow (kara 40 pkt, progi gwiazdek, dwa knoby konfigurowalne i klampowane). Api.Tests 441 -> 451/451.
+- `tests/Alarm112.Game.UI.Tests/RoundWireBridgeTests.cs` +2 fakty (feed `Critical` raz na przyrost, `SlaBreaches` z drutu); `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` +2 fakty (przyrostek ` xN`, clamp ujemnego licznika). UI.Tests 227 -> 231/231.
+
+## V61 additions
+- `client-stride/Alarm112.Game/Scripts/Session/RoundBalanceRules.cs:14` - `RoundBalanceThresholds(..., int SlaPenalty = 40, int MaxBreachesTwoStars = 2)` jako trailing defaults (stare wywolania i rownosc progow w testach zostaja).
+- `client-stride/Alarm112.Game/Scripts/Session/RoundBalanceRules.cs:26-29,76-78,136` - stale `DefaultSlaPenalty` 40 / `DefaultMaxBreachesTwoStars` 2 / `SlaPenaltyCeiling` 200 / `MaxBreachesTwoStarsCeiling` 10; odczyt `slaPenalty` i `slaMaxBreachesTwoStars` z `data/config/round_grading.json` przez `Clamped` (parity z `SessionReportGrader` z v60); `IsCoherent` += `SlaPenalty >= 0 && MaxBreachesTwoStars >= 0`.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs:59` - `GradingInputs(..., int ReadinessBonus, int SlaBreaches = 0)` jako ostatnie pole.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs:89,92,104,120,132-136` - `SlaBreaches` (clamp < 0 -> 0, zero w `Start`, `Finish` przejmuje z wejsc) i `SlaPenalty` (naruszenia x prog kary); nowy `FinishWithServerGrade(grade, slaBreaches)` dla sciezki raportu serwera.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs:233-235` - bramka gwiazdek lustrzana z serwerem: 3 gwiazdki = zero naruszen, 2 gwiazdki = `breaches <= MaxBreachesTwoStars`, powyzej = 1 gwiazdka.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs:247-248` - `ComputeSlaPenalty` (public static) tylko do prezentacji kary w raporcie; kara w wyniku pozostaje wylacznie po stronie serwera (`src/Alarm112.Application/Services/SessionReportGrader.cs:101-108`), bez podwojnego odejmowania.
+- `client-stride/Alarm112.Game/Scripts/Session/RoundWireModel.cs:46-47,266` - `RoundReportWire(..., int SlaBreaches = 0)` i `ApplyReport` -> `FinishWithServerGrade(grade, report.SlaBreaches)`.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:201,206,209` - licznik raportu czytany z metryki `metric.incidents.sla_breaches`; stala `SlaBreachesMetricId` + `ReportMetricValue` (foreach, brak metryki / zle sparowana wartosc = 0).
+- `client-stride/Alarm112.Game/Scripts/UI/RoundReportModel.cs:23,50,64,99-117,119` - `MetricLines` (Build/Reset), `SlaLines` z wierszem kary i wierszem limitu gwiazdek, `BreachWord` (odmiana 1 / 2-4 / 5+, wyjatki 12-14).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:570-588` - wiersze `report.MetricLines` w panelu `Panel(56f, 700f, 968f, 420f, ColPanel)` od `y = 790f` (font 34, krok 44), `Advice` w `lineY + 6f`, `FailureLines` od `lineY + 60f` z guardem `hintY > 1056f` (nie wychodza za panel 1080x1920).
+- `docs/implementation/54_SLA_REPORT_LINES_CLIENT.md` - NOWY: autorytet kary po stronie serwera, parity progow klient/serwer, przeplyw `metric.incidents.sla_breaches` -> wire -> ocena -> wiersze raportu, format wierszy UI, knoby liveops, testy i follow-upy.
+- `docs/ui/48_REPORT_ROOM_POLISH_AND_DEMO_FINAL_FLOW.md` - sekcja o wierszach SLA w scenie raportu (co gracz widzi i skad sie bierze kara).
+- `tests/Alarm112.Game.UI.Tests/RoundBalanceRulesTests.cs` +3 fakty (parsowanie dwoch knobow, klampy, defaulty); `tests/Alarm112.Game.UI.Tests/RoundFlowModelTests.cs` +4 fakty (bramki 3/2/1 gwiazdki, kara z knoba i clamp, licznik w `Finish` / `Start` / `FinishWithServerGrade`); `tests/Alarm112.Game.UI.Tests/RoundReportModelTests.cs` +4 fakty (wiersze SLA, czysty wiersz przy zerze, odmiana, reset); `tests/Alarm112.Game.UI.Tests/RoundWireBridgeTests.cs` +1 fakt (`ApplyReport` przenosi licznik = 4, kara = 160). UI.Tests 231 -> 243/243; Api.Tests 451/451 bez zmian.
+
+## V62 additions
+- `client-stride/Alarm112.Game/Scripts/Audio/FeedAudioRouter.cs` - NOWY: `FeedRefId` sloci feedu (`incident-sla`, `incident-sla-breach`, `city-pressure`, `shared-actions`) + czysty `ResolveSfxKey(string? refId, bool isCritical)` (`:31`) - mapaowanie zdarzenia feedu na klucz SFX bez silnika audio i bez zegara; refId obcy lub pusty => null.
+- `client-stride/Alarm112.Game/Scripts/Audio/SfxVoiceBudget.cs` - NOWY: sciana glosowa SFX (`:15`), stale 6 glosow / 700 ms zywotnosci / 900 ms cooldownu / sufit 16 (`:18,21,24,27`), `Allow(AudioCue, nowMs)` (`:56`), `TryPreemptWeakest` (`:112`) tylko w jedna strone miksu, `record struct ActiveVoice(MixPriority, EndsAtMs)` (`:136`), liczniki `ActiveVoiceCount` / `DroppedVoiceCount` / `PreemptedVoiceCount`, sanityzacja knobow w konstruktorze.
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioCueTable.cs:40-43,59-62` - cztery nowe cue id (`incident.sla.deadline_missed`, `incident.sla.breach`, `incident.sla.recovered`, `shared.action.request`) z wpisami tabeli: alarmy `Alert` + `CriticalAlert` + wibracja, `sfx_sla_recovered` jako `Sfx` + `DispatchConfirm`, `sfx_shared_action_request` jako `Alert` + `DispatchConfirm`.
+- `client-stride/Alarm112.Game/Scripts/Audio/AudioCoordinator.cs:13-23,28,42,51-64,68` - konstruktor z opcjonalnym `SfxVoiceBudget`, `Advance(double elapsedMs)`, `VoiceBudget` i `DroppedCueCount`, `Trigger` przez bramke `Allow` przed `_bridge.PlaySfx`, `StopAll()` resetuje budzet.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:45,170,178-181,638-639,649-661` - `_feedAudioBound`, `Advance` budzetu w `Update`, odpiecie sluchacza w `UnloadContent`, podpianie `OnFeedEntry` w `BindSessionRound`, `HandleSessionFeedEntry` jako cala sciezka zdarzenie -> alarm.
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` - wpisy `Compile` dla `FeedAudioRouter.cs` i `SfxVoiceBudget.cs` (projekt testowy dolacza pliki klienta jawnie).
+- `tests/Alarm112.Game.UI.Tests/SlaAlertAudioTests.cs` - NOWY, 22 fakty (router 5, tabela cue 3, end-to-end feed 4, budzet polifonii 7, sanityzacja knobow 1, koordynator 1, manifest 1). UI.Tests 243 -> 265/265; Api.Tests 451/451 bez zmian.
+- `docs/implementation/55_SLA_FEED_AUDIO.md` - NOWY: autorytet prezentacji w feedzie, tabela mapaowania refId -> SFX, parametry sciany glosowej jako jedyne zrodlo prawdy, testy i follow-upy.
+- `docs/audio/02_SFX_EVENT_MATRIX.md` - alarm naruszenia SLA w grupie Krytyczne; powrot w termin SLA i wezwanie shared action w grupie Informacyjne.
+- `docs/audio/03_ADAPTIVE_MUSIC_AND_MIX_STATES.md` - sekcja Alarmy i polifonia (priorytety 1 i 2, zrodlo zdarzen = feed rundy, pula 6 glosow / 900 ms cooldownu / 700 ms zywotnosci).
