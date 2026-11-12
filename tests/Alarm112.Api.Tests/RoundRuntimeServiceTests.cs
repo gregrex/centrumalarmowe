@@ -365,6 +365,50 @@ public sealed class RoundRuntimeServiceTests
     }
 
     [Fact]
+    public async Task GetRoundStateAsync_TakesBandThresholdsFromContentBundle()
+    {
+        var store = new InMemorySessionStore();
+        var snapshot = new SessionSnapshotDto(
+            "session.live.021",
+            "LIVE-21",
+            "Active",
+            new[]
+            {
+                new RoleSlotDto("role.operator", true, false, "player.a")
+            },
+            new[]
+            {
+                new IncidentDto("inc.a", "A", "fire", "critical", "zone.central", "active"),
+                new IncidentDto("inc.b", "B", "medical", "high", "zone.north", "dispatched")
+            },
+            Array.Empty<DispatchUnitDto>(),
+            Array.Empty<HudAlertDto>());
+        store.Save(snapshot);
+
+        // Ten sam cisnienie 25: defaulty 25/50/80 daja elevated, a content z progami 10/20/30 musi dac critical.
+        var root = Path.Combine(Path.GetTempPath(), "alarm112-band-content-", Guid.NewGuid().ToString("n"));
+        var contentDir = Path.Combine(root, "content");
+        Directory.CreateDirectory(contentDir);
+        File.WriteAllText(
+            Path.Combine(contentDir, "city-pressure-runtime.v1.json"),
+            "{\"bands\":[{\"id\":\"stable\",\"min\":0,\"max\":9},{\"id\":\"elevated\",\"min\":10,\"max\":19},{\"id\":\"critical\",\"min\":20,\"max\":29},{\"id\":\"collapse_risk\",\"min\":30,\"max\":100}]}");
+
+        try
+        {
+            var loader = new JsonContentBundleLoader(root);
+            var service = new RoundRuntimeService(store, null, loader);
+            var state = await service.GetRoundStateAsync("session.live.021", CancellationToken.None);
+
+            Assert.Equal(25, state.CityPressure);
+            Assert.Equal("pressure.critical", state.CityPressureBand);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public async Task GetRoundStateAsync_CountsDownSla_OfMostUrgentOpenIncident()
     {
         var store = new InMemorySessionStore();

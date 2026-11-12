@@ -210,20 +210,90 @@ public sealed class CityPressurePolicyTests
 
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         var table = new List<(int Min, int Max, string Key)>();
+        var rows = new List<CityPressureBandRow>();
         foreach (var band in document.RootElement.GetProperty("bands").EnumerateArray())
         {
-            table.Add((
-                band.GetProperty("min").GetInt32(),
-                band.GetProperty("max").GetInt32(),
-                "pressure." + band.GetProperty("id").GetString()));
+            int min = band.GetProperty("min").GetInt32();
+            int max = band.GetProperty("max").GetInt32();
+            string id = band.GetProperty("id").GetString() ?? string.Empty;
+            table.Add((min, max, "pressure." + id));
+            rows.Add(new CityPressureBandRow(id, min, max));
         }
 
         Assert.Equal(4, table.Count);
+        var thresholds = CityPressureBandThresholds.FromBands(rows);
         for (var pressure = 0; pressure <= 100; pressure++)
         {
             var match = table.Single(entry => pressure >= entry.Min && pressure <= entry.Max);
-            Assert.Equal(match.Key, CityPressurePolicy.BandKey(pressure));
+            Assert.Equal(match.Key, CityPressurePolicy.BandKey(pressure, thresholds));
         }
+    }
+
+    [Fact]
+    public void BandThresholds_CodeDefaultsMirrorContentBundle()
+    {
+        var content = CityPressureBandThresholds.FromBands(new[]
+        {
+            new CityPressureBandRow("stable", 0, 24),
+            new CityPressureBandRow("elevated", 25, 49),
+            new CityPressureBandRow("critical", 50, 79),
+            new CityPressureBandRow("collapse_risk", 80, 100)
+        });
+        var defaults = new CityPressureBandThresholds();
+
+        Assert.Equal(defaults.ElevatedAt, content.ElevatedAt);
+        Assert.Equal(defaults.CriticalAt, content.CriticalAt);
+        Assert.Equal(defaults.CollapseAt, content.CollapseAt);
+        Assert.Equal("pressure.elevated", CityPressurePolicy.BandKey(25));
+        Assert.Equal("pressure.collapse_risk", CityPressurePolicy.BandKey(80));
+    }
+
+    [Fact]
+    public void BandThresholds_LiveopsContentMovesBandBorders()
+    {
+        var thresholds = CityPressureBandThresholds.FromBands(new[]
+        {
+            new CityPressureBandRow("stable", 0, 39),
+            new CityPressureBandRow("elevated", 40, 59),
+            new CityPressureBandRow("critical", 60, 89),
+            new CityPressureBandRow("collapse_risk", 90, 100)
+        });
+
+        Assert.Equal("pressure.stable", CityPressurePolicy.BandKey(39, thresholds));
+        Assert.Equal("pressure.elevated", CityPressurePolicy.BandKey(40, thresholds));
+        Assert.Equal("pressure.elevated", CityPressurePolicy.BandKey(59, thresholds));
+        Assert.Equal("pressure.critical", CityPressurePolicy.BandKey(60, thresholds));
+        Assert.Equal("pressure.critical", CityPressurePolicy.BandKey(89, thresholds));
+        Assert.Equal("pressure.collapse_risk", CityPressurePolicy.BandKey(90, thresholds));
+    }
+
+    [Fact]
+    public void BandThresholds_PartialOrBrokenContentFallsBackToMvpDefaults()
+    {
+        var partial = CityPressureBandThresholds.FromBands(new[] { new CityPressureBandRow("elevated", 30, 49) });
+        Assert.Equal(30, partial.ElevatedAt);
+        Assert.Equal(50, partial.CriticalAt);
+        Assert.Equal(80, partial.CollapseAt);
+
+        var broken = CityPressureBandThresholds.FromBands(new[]
+        {
+            new CityPressureBandRow("elevated", 60, 79),
+            new CityPressureBandRow("critical", 40, 59),
+            new CityPressureBandRow("collapse_risk", 90, 100)
+        });
+        Assert.Equal(25, broken.ElevatedAt);
+        Assert.Equal(50, broken.CriticalAt);
+        Assert.Equal(80, broken.CollapseAt);
+
+        Assert.Equal(25, new CityPressureBandThresholds(-10, 50, 400).Sanitize().ElevatedAt);
+        Assert.Equal(25, CityPressureBandThresholds.FromBands(null).ElevatedAt);
+    }
+
+    [Fact]
+    public void BandKey_ClampsPressureOutsideZeroHundred()
+    {
+        Assert.Equal("pressure.stable", CityPressurePolicy.BandKey(-5));
+        Assert.Equal("pressure.collapse_risk", CityPressurePolicy.BandKey(150));
     }
 
     private static IncidentDto Incident(string id, string severity, string status) =>
