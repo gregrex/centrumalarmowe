@@ -32,6 +32,7 @@ public class BottomSheetController : SyncScript
     private UIElement? _sheetPanel;
     private TextBlock? _titleBlock;
     private UIElement? _detailsPanel;
+    private readonly BottomSheetModel _model = new();
 
     public SheetState CurrentState { get; private set; } = SheetState.Collapsed;
 
@@ -59,30 +60,19 @@ public class BottomSheetController : SyncScript
         CurrentState = newState;
         if (_sheetPanel == null) return;
 
-        switch (newState)
-        {
-            case SheetState.Collapsed:
-                _sheetPanel.Height = CollapsedHeight;
-                if (_detailsPanel != null) _detailsPanel.Visibility = Visibility.Hidden;
-                break;
-
-            case SheetState.Expanded:
-                _sheetPanel.Height = ExpandedHeight;
-                if (_detailsPanel != null) _detailsPanel.Visibility = Visibility.Visible;
-                break;
-
-            case SheetState.Full:
-                _sheetPanel.Height = FullHeight;
-                if (_detailsPanel != null) _detailsPanel.Visibility = Visibility.Visible;
-                break;
-        }
+        _model.CollapsedHeight = CollapsedHeight;
+        _model.ExpandedHeight = ExpandedHeight;
+        _model.FullHeight = FullHeight;
+        _model.SetState(ToPlacement(newState));
+        _sheetPanel.Height = _model.Height;
+        if (_detailsPanel != null) _detailsPanel.Visibility = _model.IsDetailsVisible ? Visibility.Visible : Visibility.Hidden;
 
         Log.Debug($"BottomSheet state changed to: {newState}");
     }
 
     public void PresentCard(string title, string detailsText)
     {
-        if (_titleBlock != null) _titleBlock.Text = title;
+        _model.PresentCard(title, detailsText); if (_titleBlock != null) _titleBlock.Text = _model.Title;
         SetState(SheetState.Expanded);
     }
 
@@ -90,4 +80,6 @@ public class BottomSheetController : SyncScript
     {
         SetState(SheetState.Collapsed);
     }
+    private static SheetPlacement ToPlacement(SheetState s) => s switch { SheetState.Expanded => SheetPlacement.Expanded, SheetState.Full => SheetPlacement.Full, _ => SheetPlacement.Collapsed };
+
 }

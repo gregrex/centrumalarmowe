@@ -24,15 +24,7 @@ public class FtueOnboardingController : SyncScript
     private Button? _nextButton;
     private Button? _skipButton;
 
-    private int _currentStep = 0;
-    private readonly string[] _steps = new[]
-    {
-        "Witaj w Centrum Alarmowym 112! Jesteś gotów na swój pierwszy dyżur?",
-        "1. KROK OPERATORA: Kliknij migające czerwone zgłoszenie na liście, aby odebrać telefon.",
-        "2. KROK DYSPOZYTORA: Wybierz odpowiednią jednostkę i przydziel ją do zdarzenia.",
-        "3. KOORDYNACJA: Monitoruj wskaźnik presji miasta i wysyłaj rezerwy w razie eskalacji.",
-        "Samouczek zakończony! Życzymy udanego dyżuru."
-    };
+    private FtueProgress _progress = new FtueProgress();
 
     public override void Start()
     {
@@ -49,7 +41,8 @@ public class FtueOnboardingController : SyncScript
             if (_skipButton != null) _skipButton.Click += (sender, args) => CompleteFtue();
         }
 
-        ShowStep(0);
+        _progress.Start();
+        ShowStep(_progress.CurrentIndex);
     }
 
     public override void Update()
@@ -58,29 +51,27 @@ public class FtueOnboardingController : SyncScript
 
     public void AdvanceStep()
     {
-        _currentStep++;
-        if (_currentStep >= _steps.Length)
+        if (!_progress.Advance())
         {
             CompleteFtue();
+            return;
         }
-        else
-        {
-            ShowStep(_currentStep);
-        }
+
+        ShowStep(_progress.CurrentIndex);
     }
 
     public void ShowStep(int index)
     {
-        _currentStep = index;
         if (_overlayPanel != null) _overlayPanel.Visibility = Visibility.Visible;
-        if (_instructionText != null && index < _steps.Length)
+        if (_instructionText != null)
         {
-            _instructionText.Text = _steps[index];
+            _instructionText.Text = FtueStepSequence.TextAt(index) ?? _instructionText.Text;
         }
     }
 
     public void CompleteFtue()
     {
+        _progress.Complete();
         if (_overlayPanel != null) _overlayPanel.Visibility = Visibility.Hidden;
         Log.Info("FTUE Onboarding completed.");
     }

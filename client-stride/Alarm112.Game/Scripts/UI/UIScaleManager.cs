@@ -13,7 +13,7 @@ namespace Alarm112.Game.Scripts.UI;
 /// Scales the UI root element to maintain a fixed "design resolution"
 /// across all screen sizes and densities — from 4K desktop to 360p phones.
 ///
-/// Design resolution: 1080 × 1920 (portrait mobile).
+/// Design resolution: 1080 × 1800 (portrait mobile).
 /// On landscape / PC: letterboxed with centred content.
 ///
 /// Attach to any entity with a UIComponent. Call from Start() of each screen.
@@ -24,7 +24,7 @@ public class UIScaleManager : SyncScript
 {
     // ── Inspector ─────────────────────────────────────────────────────────────
     [DataMember(10)] public float DesignWidth = 1080f;
-    [DataMember(20)] public float DesignHeight = 1920f;
+    [DataMember(20)] public float DesignHeight = 1800f;
     [DataMember(30)] public bool MaintainAspect = true;
     [DataMember(40)] public bool CentreOnLandscape = true;
 
@@ -72,11 +72,10 @@ public class UIScaleManager : SyncScript
             return;
         }
 
-        // Scale-to-fit with letterbox/pillarbox
-        float scaleX = screenW / DesignWidth;
-        float scaleY = screenH / DesignHeight;
-        float scale = Math.Min(scaleX, scaleY);
-
+        // Scale-to-fit with letterbox/pillarbox - math lives in ViewportScaleModel
+        var scaleModel = new ViewportScaleModel { MinTouchTargetPx = MinTouchTargetPx };
+        scaleModel.Compute((int)screenW, (int)screenH);
+        float scale = scaleModel.Scale;
         float virtualW = screenW / scale;
         float virtualH = screenH / scale;
 
@@ -101,9 +100,7 @@ public class UIScaleManager : SyncScript
     /// </summary>
     public float GetMinTapSize()
     {
-        float physicalDpi = GetScreenDpi();
-        float designDpi = 160f; // mdpi baseline (Android convention)
-        return MinTouchTargetPx * (designDpi / physicalDpi);
+        return new ViewportScaleModel { MinTouchTargetPx = MinTouchTargetPx }.GetMinTapSize(GetScreenDpi());
     }
 
     private static float GetScreenDpi()

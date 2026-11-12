@@ -39,6 +39,9 @@ public class RoleHudController : AsyncScript
     private TextBlock? _connectionStatus;
     private readonly Dictionary<string, UIElement?> _rolePanels = new();
 
+    private readonly ShiftHudModel _hud = new();
+    private const int HudTickMs = 16;
+
     public override async Task Execute()
     {
         _ui = Entity.Get<UIComponent>();
@@ -61,7 +64,12 @@ public class RoleHudController : AsyncScript
         UpdateConnectionStatus(_session.IsConnected);
 
         while (!CancellationToken.IsCancellationRequested)
+        {
+            _hud.Tick(HudTickMs);
+            if (_toastBlock != null)
+                _toastBlock.Visibility = _hud.IsToastVisible ? Visibility.Visible : Visibility.Hidden;
             await Script.NextFrame();
+        }
     }
 
     // ── Setup ─────────────────────────────────────────────────────────────────
@@ -101,45 +109,31 @@ public class RoleHudController : AsyncScript
 
     private void ShowRolePanel(string roleType)
     {
+        _hud.SetRole(roleType);
         foreach (var kv in _rolePanels)
             if (kv.Value != null)
-                kv.Value.Visibility = kv.Key == roleType
-                    ? Visibility.Visible
-                    : Visibility.Hidden;
+                kv.Value.Visibility = _hud.IsPanelVisible(kv.Key) ? Visibility.Visible : Visibility.Hidden;
     }
 
     private void UpdateIncidentCounter()
     {
         if (_incidentCounter == null || _session == null) return;
-        _incidentCounter.Text = $"Zdarzenia: {_session.ActiveIncidents.Count}";
+        _hud.SetIncidents(_session.ActiveIncidents.Count);
+        _incidentCounter.Text = _hud.IncidentCounterText;
     }
 
     private void UpdateConnectionStatus(bool connected)
     {
+        _hud.SetConnected(connected);
         if (_connectionStatus == null) return;
-        _connectionStatus.Text = connected ? "🟢 Online" : "🔴 Offline";
+        _connectionStatus.Text = _hud.ConnectionText;
     }
 
-    private async void ShowToast(string message)
+    private void ShowToast(string message)
     {
+        _hud.ShowToast(message);
         if (_toastBlock == null) return;
-        _toastBlock.Text = message;
-        _toastBlock.Visibility = Visibility.Visible;
-        await Task.Delay(3000, CancellationToken);
-        _toastBlock.Visibility = Visibility.Hidden;
+        _toastBlock.Text = _hud.ToastText ?? _toastBlock.Text;
+        _toastBlock.Visibility = _hud.IsToastVisible ? Visibility.Visible : Visibility.Hidden;
     }
-}
-
-/// <summary>Role type string constants (mirrors Alarm112.Domain.RoleType enum).</summary>
-public static class RoleType
-{
-    public const string CallOperator          = "CallOperator";
-    public const string Dispatcher            = "Dispatcher";
-    public const string OperationsCoordinator = "OperationsCoordinator";
-    public const string CrisisOfficer         = "CrisisOfficer";
-
-    public static readonly IReadOnlyList<string> All = new[]
-    {
-        CallOperator, Dispatcher, OperationsCoordinator, CrisisOfficer
-    };
 }
