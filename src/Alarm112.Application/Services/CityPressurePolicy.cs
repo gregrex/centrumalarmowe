@@ -34,6 +34,77 @@ public sealed record CityPressureWeights(
 }
 
 /// <summary>
+/// Wiersz bandu cisnienia z data/content/city-pressure-runtime.v1.json (id, min, max).
+/// Serwer sklada z nich progi HUDa, a klient dostaje gotowy band w RoundStateDto,
+/// dzieki czemu render nie ma wlasnych progow (docs/gameplay/37, docs/implementation/56).
+/// </summary>
+public sealed record CityPressureBandRow(string Id, int Min, int Max);
+
+/// <summary>
+/// Progi bandu HUDa: stable ponizej ElevatedAt, elevated ponizej CriticalAt, critical ponizej
+/// CollapseAt, od CollapseAt collapse_risk. Wartosci produkcyjne ida z content bundle
+/// data/content/city-pressure-runtime.v1.json (IContentBundleLoader.LoadContentAsync);
+/// defaulty 25/50/80 to jego lustro, a pilnuje tego test
+/// CityPressurePolicyTests.BandThresholds_MatchCityPressureRuntimeContent.
+/// Brak lub uszkodzony content = defaulty MVP (fail-safe, zgodne z AGENTS.md).
+/// </summary>
+public sealed record CityPressureBandThresholds(int ElevatedAt = 25, int CriticalAt = 50, int CollapseAt = 80)
+{
+    public const int MaxPressure = 100;
+
+    /// <summary>Odcina wartosci spoza 1..100; progi nierosnace = powrot do defaultow MVP.</summary>
+    public CityPressureBandThresholds Sanitize()
+    {
+        int elevated = Limit(ElevatedAt);
+        int critical = Limit(CriticalAt);
+        int collapse = Limit(CollapseAt);
+        if (elevated < 1 || critical <= elevated || collapse <= critical)
+        {
+            return new CityPressureBandThresholds();
+        }
+
+        return new CityPressureBandThresholds(elevated, critical, collapse);
+    }
+
+    /// <summary>Sklada progi z tabeli bandow content bundle; brak wiersza = default MVP dla tego bandu.</summary>
+    public static CityPressureBandThresholds FromBands(IEnumerable<CityPressureBandRow>? bands)
+    {
+        int? elevated = null;
+        int? critical = null;
+        int? collapse = null;
+
+        foreach (var band in bands ?? Enumerable.Empty<CityPressureBandRow>())
+        {
+            if (band is null || string.IsNullOrWhiteSpace(band.Id))
+            {
+                continue;
+            }
+
+            switch (band.Id.Trim().ToLowerInvariant())
+            {
+                case "elevated":
+                    elevated = band.Min;
+                    break;
+                case "critical":
+                    critical = band.Min;
+                    break;
+                case "collapse_risk":
+                    collapse = band.Min;
+                    break;
+            }
+        }
+
+        var defaults = new CityPressureBandThresholds();
+        return new CityPressureBandThresholds(
+            elevated ?? defaults.ElevatedAt,
+            critical ?? defaults.CriticalAt,
+            collapse ?? defaults.CollapseAt).Sanitize();
+    }
+
+    private static int Limit(int value) => value < 1 ? 0 : value > MaxPressure ? MaxPressure : value;
+}
+
+/// <summary>
 /// Autorytet cisnienia miasta na runtime rundy: serwer liczy wartosc 0-100 i band,
 /// klient tylko prezentuje (HUD) i adaptuje audio. Progi 20/45/70 z docs/audio/03 to osobna oś
 /// stanow muzyki: muzyka narasta wczesniej niz badge, dlatego progi audio sa celowo nizsze.
@@ -45,9 +116,6 @@ public sealed record CityPressureWeights(
 /// </summary>
 public static class CityPressurePolicy
 {
-    public const int ElevatedAt = 25;
-    public const int CriticalAt = 50;
-    public const int CollapseAt = 80;
 
     public const string BandStable = "pressure.stable";
     public const string BandElevated = "pressure.elevated";
@@ -133,14 +201,32 @@ public static class CityPressurePolicy
         return Math.Clamp(pressure, 0, 100);
     }
 
-    /// <summary>Band progowy: &lt;20 stable, 20-44 elevated, 45-70 critical, &gt;70 collapse_risk.</summary>
-    public static string BandKey(int pressure) => pressure switch
+    /// <summary>
+    /// Band progowy dla cisnienia 0-100: stable pod ElevatedAt, elevated pod CriticalAt,
+    /// critical pod CollapseAt, od CollapseAt collapse_risk. Progi ida z content bundle
+    /// (CityPressureBandThresholds.FromBands); defaulty 25/50/80 to lustro city-pressure-runtime.v1.json.
+    /// </summary>
+    public static string BandKey(int pressure, CityPressureBandThresholds? thresholds = null)
     {
-        < ElevatedAt => BandStable,
-        < CriticalAt => BandElevated,
-        < CollapseAt => BandCritical,
-        _ => BandCollapse
-    };
+        var t = (thresholds ?? new CityPressureBandThresholds()).Sanitize();
+        int value = Math.Clamp(pressure, 0, CityPressureBandThresholds.MaxPressure);
+        if (value < t.ElevatedAt)
+        {
+            return BandStable;
+        }
+
+        if (value < t.CriticalAt)
+        {
+            return BandElevated;
+        }
+
+        if (value < t.CollapseAt)
+        {
+            return BandCritical;
+        }
+
+        return BandCollapse;
+    }
 
     private static bool IsOpen(string? status) => !Matches(status, "resolved") && !Matches(status, "failed");
 

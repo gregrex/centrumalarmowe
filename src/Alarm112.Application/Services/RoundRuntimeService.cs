@@ -25,6 +25,7 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
     private readonly IContentBundleLoader? _configLoader;
     private CityPressureWeights? _resolvedWeights;
     private IncidentSlaRules? _resolvedSlaRules;
+    private CityPressureBandThresholds? _resolvedBandThresholds;
 
     public RoundRuntimeService(ISessionStore sessionStore, ISharedActionCoordinator? sharedActions = null, IContentBundleLoader? configLoader = null)
     {
@@ -126,6 +127,9 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
         // Cisnienie miasta liczy serwer (autorytet) - klient prezentuje i adaptuje audio, nie zglasza wlasnych progow.
         int cityPressure = CityPressurePolicy.Evaluate(snapshot, await ResolveWeightsAsync(cancellationToken));
 
+        // Progi bandu ida z content bundle (data/content/city-pressure-runtime.v1.json), nie ze stalych w kodzie.
+        CityPressureBandThresholds bandThresholds = await ResolveBandThresholdsAsync(cancellationToken);
+
         // SLA liczy serwer (autorytet IncidentSlaPolicy) - klient prezentuje w HUD i ma tylko rezerwe offline.
         var slaRules = await ResolveSlaRulesAsync(cancellationToken);
         var nowUtc = DateTimeOffset.UtcNow;
@@ -149,7 +153,7 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
             panels,
             awaitingAck,
             cityPressure,
-            CityPressurePolicy.BandKey(cityPressure),
+            CityPressurePolicy.BandKey(cityPressure, bandThresholds),
             sla.IncidentId,
             sla.Severity,
             sla.SlaSeconds,
@@ -204,6 +208,34 @@ public sealed class RoundRuntimeService : IRoundRuntimeService
     }
 
     private sealed record CityPressureRulesFile(CityPressureWeights CityPressure);
+
+    // Progi bandu HUDa z data/content/city-pressure-runtime.v1.json (content bundle); brak pliku = defaulty MVP.
+    private async Task<CityPressureBandThresholds> ResolveBandThresholdsAsync(CancellationToken cancellationToken)
+    {
+        var cached = _resolvedBandThresholds;
+        if (cached is not null)
+            return cached;
+
+        CityPressureBandThresholds resolved = new CityPressureBandThresholds();
+        if (_configLoader is not null)
+        {
+            try
+            {
+                var content = await _configLoader.LoadContentAsync<CityPressureRuntimeFile>("city-pressure-runtime.v1.json", cancellationToken);
+                resolved = CityPressureBandThresholds.FromBands(content?.Bands);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                // Brak lub uszkodzony content nie moze zatrzymac stanu rundy - zostaja defaulty MVP.
+            }
+        }
+
+        var sanitized = resolved.Sanitize();
+        _resolvedBandThresholds = sanitized;
+        return sanitized;
+    }
+
+    private sealed record CityPressureRuntimeFile(IReadOnlyList<CityPressureBandRow>? Bands);
 
     // Progi SLA z data/config/incident_sla_rules.json (liveops, format z docs/data/02); brak pliku = defaults MVP.
     private async Task<IncidentSlaRules> ResolveSlaRulesAsync(CancellationToken cancellationToken)
