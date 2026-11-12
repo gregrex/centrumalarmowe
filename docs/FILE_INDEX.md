@@ -1397,3 +1397,12 @@
 - `docs/implementation/55_SLA_FEED_AUDIO.md` - NOWY: autorytet prezentacji w feedzie, tabela mapaowania refId -> SFX, parametry sciany glosowej jako jedyne zrodlo prawdy, testy i follow-upy.
 - `docs/audio/02_SFX_EVENT_MATRIX.md` - alarm naruszenia SLA w grupie Krytyczne; powrot w termin SLA i wezwanie shared action w grupie Informacyjne.
 - `docs/audio/03_ADAPTIVE_MUSIC_AND_MIX_STATES.md` - sekcja Alarmy i polifonia (priorytety 1 i 2, zrodlo zdarzen = feed rundy, pula 6 glosow / 900 ms cooldownu / 700 ms zywotnosci).
+
+## V63 additions (porzadki repo)
+- `.gitignore:51,55,58,59` - NOWE wzorce `publish/`, `*.tmp_*`, `codex-start.ps1`; `publish/` (65 575 577 B) wyszedl z indeksu, pliki zostaly na dysku; usuniete `182` i `.tmp_v53_method.txt`.
+- `Dane serwera.txt`, `reklamakey.txt` - odsledzone przez `git rm --cached` (commit `e3678e8`), pliki zostaly w katalogu glownym, historia Gita nieprzepisana; rotacja sekretow i fizyczne usuniecie = decyzja wlasciciela.
+- `docs/archive/zakoncz.md` - NOWY (przeniesiony z roota); jedyne `??` w `git status` przed commitem porzadkowym.
+- `.github/workflows/ci.yml:84` - NOWY krok `Run client model tests`: `dotnet test tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj --no-build -c Release` z raportem trx do `./artifacts/ci/client-model-tests`; gate pilnuje 265 testow modelu klienta na swiezym clone.
+- `Alarm112.sln:22` - projekt `tests/Alarm112.Game.UI.Tests` sledzony w solution, dzieki czemu `--no-build` w CI dziala po jednym buildzie.
+- `docs/PLAN-DOKONCZENIA-PROJEKTU.md:20-28` - sekcja R0 oznaczona jako zamknieta 2026-11-12 z pozostalosciami po stronie czlowieka.
+- Uwaga: `docs/dokoca.md`, `pracakroki.md`, `agypracakroki.md`, `p.md`, `kroki.md`, `lb.md`, `ld.md`, `start.md`, `RAPORT_WYCENY.md` zostaly w rootie - `.gitleaksignore:2` ma fingerprinty ze sciezka pliku, a SHA nowego commita jest nieznany, wiec `git mv` wymaga jednoczesnej edycji `.gitleaksignore` i zostalo odlozone.

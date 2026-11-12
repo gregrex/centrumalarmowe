@@ -17,14 +17,15 @@ Nie zastępuje checklisty poniżej, tylko domyka to, co audyt potwierdził na dy
 - `dotnet test tests/Alarm112.Game.UI.Tests -c Release` — 265/265.
 - HEAD `9315f94`, `docs/CHANGELOG.md` ma `[v62]`; w `docs/11_POSTEP_PRAC.md` brakowało wpisu Sesji 52 — domknięte.
 
-### R0 — higiena repozytorium i bezpieczeństwo (P0, 0,5–1 dnia)
-- `git status`: 63 pliki zmienione i 171 nieśledzone. Cała warstwa klienta z v52+ jest poza Gitem: `client-stride/Alarm112.Game/Scripts/Audio/`, `client-stride/Alarm112.Game/Scripts/Session/`, `client-stride/Alarm112.Game/Scripts/UI/` oraz cały `tests/Alarm112.Game.UI.Tests/`.
-- `Alarm112.sln:22` referencuje `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj`, a projekt jest nieśledzony. Na świeżym clone lane CI z `.github/workflows/ci.yml:58` i `.github/workflows/ci.yml:70` nie zbuduje rozwiązania albo nie uruchomi 265 testów klienta. To blokuje każdy kolejny krok.
-- Komity warstwami (AGENTS.md zasada 3): osobno kontrakty i domena, gameplay, UI, backend, sieć, content, liveops, testy, dokumentacja. Każda komita przechodzi build i testy.
-- Sekret w historii: `Dane serwera.txt` (adres `51.254.140.87`) i `reklamakey.txt` są śledzone i weszły do historii w commitcie `5fa7f8d projekty`. `haslo.md` i `.env` są w `.gitignore`, ale leżą na dysku.
-- Procedura: `git rm --cached` obu plików, fizyczne usunięcie z katalogu głównego, rotacja klucza i hasła, a potem `git filter-repo` albo BFG i wymuszony push — bądź świadoma decyzja, że historia zostaje, a klucze są unieważnione. Usunięcie z drzewa bez rotacji nic nie daje.
-- `.gitignore`: dodać `publish/`, `182`, `.tmp_v53_method.txt`, `*.tmp_*`; `node_modules/` jest już pod `.gitignore:24`. Śmieci z katalogu głównego usunąć.
-- Gate CI: po śledzeniu `tests/Alarm112.Game.UI.Tests/` dodać jawny `dotnet test tests/Alarm112.Game.UI.Tests -c Release` obok `dotnet test Alarm112.sln`, żeby liczba testów klienta była widoczna w logu.
+### R0 — higiena repozytorium i bezpieczeństwo (P0, 0,5–1 dnia) — zamknięte 2026-11-12
+- 234 wpisy `git status` (63 zmienione, 171 nieśledzone) rozłożone na 19 commitów warstwami w zakresie `9315f94..151dbd1`: kontrakty, application, infrastructure, api, adminweb, content, narzędzia assetów, art, klient gameplay, klient UI, klient audio, assety klienta, build Web, testy backend, testy modeli klienta, e2e, CI, dokumentacja.
+- `tests/Alarm112.Game.UI.Tests/` jest w Git i w `Alarm112.sln:22`; świeży clone buduje rozwiązanie i uruchamia 265 testów modeli klienta.
+- Jawny gate CI: `.github/workflows/ci.yml:84` uruchamia `dotnet test tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj --no-build -c Release` obok `dotnet test Alarm112.sln`, więc liczba testów klienta jest widoczna w logu.
+- Sekrety odśledzone: `git rm --cached` dla `Dane serwera.txt` i `reklamakey.txt`, wpisy w `.gitignore:58` i `.gitignore:59`. Oba pliki nadal leżą w katalogu głównym — fizyczne usunięcie i rotacja to decyzja właściciela.
+- Historia Git bez zmian: `git filter-repo`, BFG i wymuszony push nie były wykonywane. Do czasu rotacji `Dane serwera.txt` i `reklamakey.txt` trzeba traktować jako ujawnione, bo są w `5fa7f8d projekty`.
+- `.gitignore:51` `publish/`, `.gitignore:55` `codex-start.ps1` i `*.tmp_*`; pliki `182` oraz `.tmp_v53_method.txt` usunięte z dysku.
+- Po każdej komicie: `dotnet build Alarm112.sln -c Release` 0 błędów i 0 ostrzeżeń, `dotnet test tests/Alarm112.Api.Tests -c Release` 451/451, `dotnet test tests/Alarm112.Game.UI.Tests -c Release` 265/265.
+- Zostało w R0: usunąć albo wynieść poświadczenia z katalogu głównego i zrotować klucze; decyzja o czyszczeniu historii; przeniesienie pozostałych dokumentów audytowych z roota do `docs/archive/` — na razie przeniesiono `docs/archive/zakoncz.md`, a reszta wymaga korekty `.gitleaksignore:2`, bo fingerprint Gitleaks zawiera ścieżkę pliku.
 
 ### R1 — domknięcie pętli klienta Stride (3–5 dni)
 - R1.1 Mapa runtime: kontrakt `src/Alarm112.Contracts/PlayableRuntimeMapDto.cs` istnieje, a klient ma tylko follow-up w `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:225`. Dowieźć prezentację jednostek i incydentów z drutu bez drugiego źródła pozycji.

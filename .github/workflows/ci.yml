@@ -81,6 +81,9 @@ jobs:
           --collect:"XPlat Code Coverage" \
           --results-directory ./artifacts/ci/coverage
 
+    - name: Run client model tests
+      run: dotnet test tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj --no-build -c Release --logger "trx;LogFileName=client-model-tests.trx" --results-directory ./artifacts/ci/client-model-tests
+
     - name: Validate content bundles and client contracts
       run: |
         pwsh tools/content-verify.ps1

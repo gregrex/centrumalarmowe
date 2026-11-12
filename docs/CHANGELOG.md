@@ -4,6 +4,22 @@
 
 ---
 
+## [v63] - 2026-11-12 - Higiena repozytorium: 19 commitow warstwami, odsledzenie sekretow, gate CI testow klienta
+
+**Zmieniono (DevOps / higiena repozytorium)**
+- .gitignore:51,55,58,59 - wzorce publish/, *.tmp_* i codex-start.ps1; katalog publish/ (65 575 577 B) wyszedl z indeksu, pliki zostaly na dysku.
+- git rm --cached dla Dane serwera.txt i reklamakey.txt - dokumenty przestaly byc sledzone; historia Gita NIE byla przepisywana (filter-repo/BFG/force-push nieuzYTE), rotacja sekretow = decyzja wlasciciela.
+- usuniete smieci 182 i .tmp_v53_method.txt; docs/archive/zakoncz.md przeniesiony z roota do docs/archive/.
+- .github/workflows/ci.yml:84 - nowy krok Run client model tests: dotnet test tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj --no-build -c Release z raportem trx do ./artifacts/ci/client-model-tests; gate CI pilnuje testow modelu klienta.
+- Alarm112.sln:22 - projekt tests/Alarm112.Game.UI.Tests wlaczony do solution, dzieki czemu --no-build w CI dziala po jednym buildzie.
+- 19 commitow warstwami: contracts, application, infrastructure, api, adminweb, content, assety, art, klient Session/Network, klient UI, klient Audio, assety PNG klienta, Web csproj, testy backend, solution i testy UI, e2e login, CI, dokumentacja - zgodne z AGENTS.md zasada 3 (brak mieszania warstw).
+- docs/PLAN-DOKONCZENIA-PROJEKTU.md:20-28 - sekcja R0 oznaczona jako zamknieta 2026-11-12 wraz z pozostalosciami (rotacja sekretow, fizyczne usuniecie plikow, decyzja o historii, archiwizacja reszty dokumentow roota).
+
+**Weryfikacja**
+- dotnet build Alarm112.sln -c Release = 0 warningow / 0 bledow.
+- dotnet test tests/Alarm112.Api.Tests -c Release = 451/451; dotnet test tests/Alarm112.Game.UI.Tests -c Release = 265/265.
+- git status --porcelain pusty poza docs/archive/; push NIE wykonany (origin/master nie ruszony), wdrozenie gbcom2 odlozone do R3.
+
 ## [v62] - 2026-11-12 - Alarm SLA slyszalny: router zdarzen feedu, sciana glosowa SFX i cztery nowe cue id
 
 **Zmieniono (klient / audio alarmow ze zdarzen dyzuru)**
