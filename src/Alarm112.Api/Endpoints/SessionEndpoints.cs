@@ -1,4 +1,5 @@
 using Alarm112.Application.Interfaces;
+using Alarm112.Application.Services;
 using Alarm112.Api.Hubs;
 using Alarm112.Contracts;
 using Microsoft.AspNetCore.SignalR;
@@ -256,13 +257,30 @@ public static class SessionEndpoints
                     return roleFailure;
 
                 var payload = await ops.ResolveSharedActionAsync(sessionId, action, cancellationToken);
+                var messageType = payload.ResultCode switch
+                {
+                    SharedActionCoordinator.CodeResolved => "session.shared-action.resolved",
+                    SharedActionCoordinator.CodeConflict => "session.shared-action.rejected",
+                    SharedActionCoordinator.CodeRoleNotRequired => "session.shared-action.rejected",
+                    SharedActionCoordinator.CodeExpired => "session.shared-action.expired",
+                    _ => "session.shared-action.pending"
+                };
                 var envelope = new RealtimeEnvelopeDto(
-                    Guid.NewGuid().ToString("N"), sessionId, "session.shared-action.resolved",
+                    Guid.NewGuid().ToString("N"), sessionId, messageType,
                     DateTimeOffset.UtcNow, payload.Role, action.ActionType, "1.0",
-                    new { sessionId, action.SharedActionId, payload.ResultCode, payload.Accepted, payload.IsBot });
+                    new { sessionId, action.SharedActionId, payload.ResultCode, payload.Accepted, payload.IsBot, payload.Duplicate });
                 await hub.Clients.Group(sessionId).SendAsync("session.envelope", envelope, cancellationToken);
                 return Results.Ok(payload);
             }).RequireRateLimiting("fixed");
+
+        app.MapGet("/api/sessions/{sessionId}/shared-actions",
+            async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService ops,
+                   [FromServices] ISessionService sessionService, CancellationToken cancellationToken) =>
+            {
+                if (await SessionReadAuthorizationFailureAsync(context, sessionId, sessionService, cancellationToken) is { } accessFailure)
+                    return accessFailure;
+                return Results.Ok(await ops.GetSharedActionQueueAsync(sessionId, cancellationToken));
+            });
 
         app.MapGet("/api/sessions/{sessionId}/route-overlay",
             async (HttpContext context, string sessionId, string incidentId, string unitId,

@@ -101,6 +101,11 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IQuickPlayService, QuickPlayService>();
         services.AddSingleton<ICityMapService, CityMapService>();
         services.AddSingleton<IOperationsBoardService, OperationsBoardService>();
+        if (hasRedis)
+            services.AddSingleton<ISharedActionStateStore, RedisSharedActionStateStore>();
+        else
+            services.AddSingleton<ISharedActionStateStore, InMemorySharedActionStateStore>();
+        services.AddSingleton<ISharedActionCoordinator, SharedActionCoordinator>();
         services.AddSingleton<IRoundRuntimeService, RoundRuntimeService>();
         services.AddSingleton<IThemePackService, ThemePackService>();
         services.AddSingleton<IHomeFlowService, HomeFlowService>();
@@ -158,6 +163,8 @@ internal static class ServiceCollectionExtensions
         services.AddHostedService<BotTickHostedService>();
         services.AddHostedService<SessionCleanupHostedService>();
         services.AddHostedService<TelemetryRetentionHostedService>();
+        services.AddHostedService<RoundStateBroadcastHostedService>();
+        services.AddHostedService<ExpiredActionSweepHostedService>();
         services.AddHostedService(sp => new SessionPresenceReaper(
             sp.GetRequiredService<ISessionStore>(),
             sp.GetRequiredService<IConnectionRegistry>(),
