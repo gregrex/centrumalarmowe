@@ -4,6 +4,28 @@
 
 ---
 
+## [v64] - 2026-11-12 - Progi bandu cisnienia miasta z content bundle: stale 25/50/80 wyszly z kodu (R1.3)
+
+**Zmieniono (application / content)**
+- src/Alarm112.Application/Services/CityPressurePolicy.cs:41 - NOWY model wiersza `CityPressureBandRow(string Id, int Min, int Max)`, dokladnie format `data/content/city-pressure-runtime.v1.json`.
+- src/Alarm112.Application/Services/CityPressurePolicy.cs:51-107 - NOWY `CityPressureBandThresholds(ElevatedAt = 25, CriticalAt = 50, CollapseAt = 80)`: `MaxPressure = 100`, `Sanitize()` (clamp 1..100, progi nierosnace = defaulty MVP) i `CityPressurePolicy.cs:70` `FromBands(...)` (case-insensitive `elevated` / `critical` / `collapse_risk`, brak wiersza = default dla tego bandu). Fail-safe zgodny z AGENTS.md: brak lub uszkodzony content nie zatrzymuje gry.
+- src/Alarm112.Application/Services/CityPressurePolicy.cs:118 - usuniete stale `ElevatedAt = 25`, `CriticalAt = 50`, `CollapseAt = 80`; serwer nie ma juz wlasnych progow HUDa.
+- src/Alarm112.Application/Services/CityPressurePolicy.cs:209 - `BandKey(int pressure, CityPressureBandThresholds? thresholds = null)`: clamp cisnienia 0..100, progi z parametru, `null` = defaulty bedace lustrzem contentu.
+- src/Alarm112.Application/Services/RoundRuntimeService.cs:28,131 - pole `_resolvedBandThresholds` i wywolanie `ResolveBandThresholdsAsync` przed zlozeniem payloadu; `CityPressurePolicy.BandKey(cityPressure, bandThresholds)`.
+- src/Alarm112.Application/Services/RoundRuntimeService.cs:213-238 - `ResolveBandThresholdsAsync` (cache per serwis) czyta `IContentBundleLoader.LoadContentAsync<CityPressureRuntimeFile>("city-pressure-runtime.v1.json")`; `IOException` / `InvalidOperationException` / `JsonException` = defaulty MVP. `RoundRuntimeService.cs:238` rekord `CityPressureRuntimeFile(IReadOnlyList<CityPressureBandRow>? Bands)`.
+- Band w drucie (`RoundWireModel.CityPressureBand`) liczony z progow contentu; klient nadal tylko prezentuje, bez drugiej definicji progow.
+
+**Testy (tests/Alarm112.Api.Tests)**
+- tests/Alarm112.Api.Tests/CityPressurePolicyTests.cs:206 - `BandThresholds_MatchCityPressureRuntimeContent` przerobiony: sklada progi `CityPressureBandThresholds.FromBands` z pliku i dla kazdego cisnienia 0..100 porownuje band z tabela `bands` contentu.
+- tests/Alarm112.Api.Tests/CityPressurePolicyTests.cs:233,252,271,293 - NOWE: `BandThresholds_CodeDefaultsMirrorContentBundle` (defaulty kodu = lustro contentu), `BandThresholds_LiveopsContentMovesBandBorders` (liveops 40/60/90 przesuwa granice bandow), `BandThresholds_PartialOrBrokenContentFallsBackToMvpDefaults` (czesciowy, nierosnacy i null content), `BandKey_ClampsPressureOutsideZeroHundred`.
+- tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs:368 - NOWY `GetRoundStateAsync_TakesBandThresholdsFromContentBundle`: temp `dataRoot` z progami 10/20/30, to samo cisnienie 25 zwraca `pressure.critical` zamiast `pressure.elevated`; sprzatanie w `finally`.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Api.Tests -c Release` = 456/456 (451 + 5 nowych); `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 265/265.
+- push NIE wykonany (origin/master nie ruszony); wdrozenie na gbcom2 odlozone do R3.
+
+
 ## [v63] - 2026-11-12 - Higiena repozytorium: 19 commitow warstwami, odsledzenie sekretow, gate CI testow klienta
 
 **Zmieniono (DevOps / higiena repozytorium)**

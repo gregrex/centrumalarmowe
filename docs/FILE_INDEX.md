@@ -1406,3 +1406,13 @@
 - `Alarm112.sln:22` - projekt `tests/Alarm112.Game.UI.Tests` sledzony w solution, dzieki czemu `--no-build` w CI dziala po jednym buildzie.
 - `docs/PLAN-DOKONCZENIA-PROJEKTU.md:20-28` - sekcja R0 oznaczona jako zamknieta 2026-11-12 z pozostalosciami po stronie czlowieka.
 - Uwaga: `docs/dokoca.md`, `pracakroki.md`, `agypracakroki.md`, `p.md`, `kroki.md`, `lb.md`, `ld.md`, `start.md`, `RAPORT_WYCENY.md` zostaly w rootie - `.gitleaksignore:2` ma fingerprinty ze sciezka pliku, a SHA nowego commita jest nieznany, wiec `git mv` wymaga jednoczesnej edycji `.gitleaksignore` i zostalo odlozone.
+
+
+## V64 additions (progi bandu cisnienia z contentu)
+- `src/Alarm112.Application/Services/CityPressurePolicy.cs:41` - NOWY `CityPressureBandRow(string Id, int Min, int Max)`; model wiersza tabeli `bands` z `data/content/city-pressure-runtime.v1.json`.
+- `src/Alarm112.Application/Services/CityPressurePolicy.cs:51-107` - NOWY `CityPressureBandThresholds(ElevatedAt = 25, CriticalAt = 50, CollapseAt = 80)` z `MaxPressure`, `Sanitize()` i `:70` `FromBands(IEnumerable<CityPressureBandRow>?)` (case-insensitive, brak wiersza = default MVP).
+- `src/Alarm112.Application/Services/CityPressurePolicy.cs:209` - `BandKey(int pressure, CityPressureBandThresholds? thresholds = null)`; stale 25/50/80 wylaczone z klasy `CityPressurePolicy`.
+- `src/Alarm112.Application/Services/RoundRuntimeService.cs:28,131,213-238` - cache `_resolvedBandThresholds`, `ResolveBandThresholdsAsync` przez `LoadContentAsync`, `CityPressureRuntimeFile`; bledy wejscia = defaulty MVP.
+- `tests/Alarm112.Api.Tests/CityPressurePolicyTests.cs:206,233,252,271,293` - przerobiony maintest plus cztery nowe fakty (lustro defaultow, liveops 40/60/90, content czesciowy lub zlamany, clamp cisnienia).
+- `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs:368` - NOWY `GetRoundStateAsync_TakesBandThresholdsFromContentBundle` (temp `dataRoot`, progi 10/20/30, cisnienie 25 = `pressure.critical`).
+- Uwaga: `data/content/city-pressure-runtime.v1.json` bez zmian (0-24 / 25-49 / 50-79 / 80-100) - to defaulty kodu sa jego lustrzem, pilnuje tego test.
