@@ -4,6 +4,25 @@
 
 ---
 
+## [v65] - 2026-11-12 - Jedno zrodlo prezentacji cisnienia miasta w kliencie: band z drutu, zero progow w renderze (R1.2)
+
+**Zmieniono (klient UI)**
+- client-stride/Alarm112.Game/Scripts/UI/CityPressurePresentation.cs:8-33 - NOWY statyczny helper prezentacji cisnienia: `:10-13` stale bandow (`pressure.stable` / `pressure.elevated` / `pressure.critical` / `pressure.collapse_risk`), `:16` `Clamp` (0..100), `:19-20` `Normalize` (pusty band = stable, nieznany band zostaje w polu), `:23-29` `Label` (`PODWYZSZONE` / `KRYTYCZNE` / `KRYSYS` / `STABILNE`) i `:32-33` `Badge` ("MIASTO: <kwalifikator> <wartosc>%"). Komentarz pliku: autorytet progow ma serwer (`src/Alarm112.Application/Services/CityPressurePolicy.cs`), a sciezka audio (`AdaptiveMusicDirector`, progi 20/45/70) pozostaje osobna.
+- client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs:112 - usuniete stale `CityPressureCritical = 80` i drugi prog `>= 50` w badge; `:126` NOWE `CityPressureBand`; `:154` `CityPressureBadge` liczy kwalifikator z bandu; `:201` `SetCityPressure(int pressure, string? band = null)` (opcjonalny band = stara sygnatura wywolan integracyjnych).
+- client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:31,33,35,69,70 - `CityPressureBand`, `CityPressureLabel`, `CityPressureText` i `SetCityPressure` deleguja do `CityPressurePresentation`; model HUD nie ma wlasnych mappingow ani clampa.
+
+**Testy (tests/Alarm112.Game.UI.Tests)**
+- tests/Alarm112.Game.UI.Tests/CityPressurePresentationTests.cs:7,16,26,34,47,58 - NOWE szesc fakto w: mapa band -> etykieta PL, nieobecny / nieznany band (etykieta `STABILNE`, wartosc z drutu zostaje), clamp wartosci w `Badge`, badge `LiveRouteRenderer` slucha bandu a nie wartosci (`49` + `pressure.collapse_risk` = `MIASTO: KRYSYS 49%`, `95` + `pressure.stable` = `MIASTO: STABILNE 95%`), brak bandu = stable, identyczny badge w `ShiftHudModel` i `LiveRouteRenderer`.
+- tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:49 - helper dolaczony jawnym `<Compile Include>`, bo projekt testowy globuje tylko swoj katalog.
+- tests/Alarm112.Game.UI.Tests/AudioClientWiringTests.cs i tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs bez zmian: dawne wywolania `SetCityPressure(int)` nadal sie kompiluja, a muzyka adaptacyjna swiadomie liczy progi 20/45/70 osobno.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Game/Alarm112.Game.csproj -c Release` = 0 bledow / 0 ostrzezen (solution nie obejmuje projektow Stride, CI buduje `client-stride/Alarm112.Windows/Alarm112.Windows.csproj`).
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 271/271 (265 + 6 nowych); `dotnet test tests/Alarm112.Api.Tests -c Release` = 456/456 (bez zmian).
+- push NIE wykonany (origin/master nie ruszony); wdrozenie na gbcom2 odlozone do R3.
+
+---
+
 ## [v64] - 2026-11-12 - Progi bandu cisnienia miasta z content bundle: stale 25/50/80 wyszly z kodu (R1.3)
 
 **Zmieniono (application / content)**

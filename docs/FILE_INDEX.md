@@ -1416,3 +1416,12 @@
 - `tests/Alarm112.Api.Tests/CityPressurePolicyTests.cs:206,233,252,271,293` - przerobiony maintest plus cztery nowe fakty (lustro defaultow, liveops 40/60/90, content czesciowy lub zlamany, clamp cisnienia).
 - `tests/Alarm112.Api.Tests/RoundRuntimeServiceTests.cs:368` - NOWY `GetRoundStateAsync_TakesBandThresholdsFromContentBundle` (temp `dataRoot`, progi 10/20/30, cisnienie 25 = `pressure.critical`).
 - Uwaga: `data/content/city-pressure-runtime.v1.json` bez zmian (0-24 / 25-49 / 50-79 / 80-100) - to defaulty kodu sa jego lustrzem, pilnuje tego test.
+
+
+## V65 additions (jedno zrodlo prezentacji cisnienia w kliencie)
+- `client-stride/Alarm112.Game/Scripts/UI/CityPressurePresentation.cs:8-33` - NOWY statyczny helper: `:10-13` stale bandow (`pressure.stable` / `pressure.elevated` / `pressure.critical` / `pressure.collapse_risk`), `:16` `Clamp`, `:19-20` `Normalize`, `:23-29` `Label` (etykiety PL bez diakrytykow), `:32-33` `Badge`.
+- `client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs:126,154,201` - `CityPressureBand`, badge liczony z bandu i `SetCityPressure(int pressure, string? band = null)`; usuniete wlasne progi rendera (`CityPressureCritical = 80` oraz `>= 50`).
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:31,33,35,69,70` - model HUD deleguje band, etykieta, badge i clamp do `CityPressurePresentation`.
+- `tests/Alarm112.Game.UI.Tests/CityPressurePresentationTests.cs:7,16,26,34,47,58` - szesc nowych fakto w: mapa bandow, nieobecny lub nieznany band, clamp, badge z bandu (nie z wartosci), domyslne stable, parity `ShiftHudModel` i `LiveRouteRenderer`.
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj:49` - jawnie `<Compile Include>` dla `CityPressurePresentation.cs`, bo projekt testowy nie globuje katalogu klienta.
+- Uwaga: progi muzyki adaptacyjnej 20/45/70 w `client-stride/Alarm112.Game/Scripts/Audio/AdaptiveMusicDirector.cs` swiadomie pozostaja osobna sciezka (docs/audio/03) i nie sa scalane z bandem cisnienia.
