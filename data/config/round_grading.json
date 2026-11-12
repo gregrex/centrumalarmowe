@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "source": "docs/gameplay/31_ROUND_END_GRADING_REWARDS_AND_PROGRESS.md",
+  "grades": {
+    "S": 900,
+    "A": 800,
+    "B": 700,
+    "C": 600
+  },
+  "stars": {
+    "three": 900,
+    "two": 700
+  },
+  "slaPenalty": 40,
+  "slaMaxBreachesTwoStars": 2
+}

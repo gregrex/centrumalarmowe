@@ -1,0 +1,13 @@
+{
+  "cityPressure": {
+    "perOpenIncident": 6,
+    "perHighIncident": 4,
+    "perCriticalIncident": 9,
+    "noAvailableUnits": 18,
+    "perUnavailableUnit": 2,
+    "perCriticalAlert": 5,
+    "perHighAlert": 3,
+    "alertCap": 12
+  },
+  "_docs": "Wagi skladnikow cisnienia miasta (docs/gameplay/37, docs/gameplay/09). Progi bandow HUDa 25/50/80 sa w CityPressurePolicy i pokryte testem z data/content/city-pressure-runtime.v1.json; progi muzyki 20/45/70 to osobna warstwa w AdaptiveMusicDirector (docs/audio/03)."
+}

@@ -1,0 +1,54 @@
+{
+  "slaRules": [
+    {
+      "id": "sla.critical",
+      "name": "Response SLA — critical",
+      "category": "severity.critical",
+      "value": 75,
+      "min": 30,
+      "max": 300,
+      "default": 75,
+      "scenario_override_allowed": true,
+      "notes": "Najniższy próg: rozbieg jednostki musi być realny. Zbieżne z rezerwą offline klienta (CriticalIncidentClock.DefaultSlaSeconds = 75)."
+    },
+    {
+      "id": "sla.high",
+      "name": "Response SLA — high",
+      "category": "severity.high",
+      "value": 150,
+      "min": 60,
+      "max": 600,
+      "default": 150,
+      "scenario_override_allowed": true,
+      "notes": "Zgłoszenia priorytetowe bez bezpośredniego zagrożenia życia w toku."
+    },
+    {
+      "id": "sla.medium",
+      "name": "Response SLA — medium",
+      "category": "severity.medium",
+      "value": 240,
+      "min": 90,
+      "max": 900,
+      "default": 240,
+      "scenario_override_allowed": true,
+      "notes": "Standardowe zdarzenia służbowe."
+    },
+    {
+      "id": "sla.low",
+      "name": "Response SLA — low",
+      "category": "severity.low",
+      "value": 300,
+      "min": 120,
+      "max": 900,
+      "default": 300,
+      "scenario_override_allowed": true,
+      "notes": "Zgłoszenia niepilne; próg stosowany też dla severity poza słownikiem (fail-safe)."
+    }
+  ],
+  "source": [
+    "docs/data/02_CONTENT_BALANCE_TABLES.md",
+    "docs/gameplay/37_INCIDENT_ESCALATION_AND_CITY_PRESSURE_RUNTIME.md",
+    "docs/implementation/52_INCIDENT_SLA_ON_WIRE.md"
+  ],
+  "_docs": "Progi SLA odpowiedzi per severity (docs/data/02: response SLA per severity). Autorytet: IncidentSlaPolicy liczy pozostały czas najpilniejszego otwartego zgłoszenia i wysyła go w RoundStateDto. Client CriticalIncidentClock jest tylko rezerwą offline i przejmuje prog critical z tego pliku. Brak lub uszkodzony plik = defaulty MVP (fail-safe)."
+}
