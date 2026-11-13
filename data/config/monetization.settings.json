@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "monetizationEnabled": false,
+  "killSwitch": true,
+  "playPackageName": "pl.centrumalarmowe.alarm112",
+  "playBillingConfiguredForProduction": false,
+  "playServiceAccountConfigured": false,
+  "realTimeDeveloperNotificationConfigured": false,
+  "products": [
+    {
+      "productKey": "remove_ads_lifetime",
+      "playProductId": "",
+      "platform": "android",
+      "entitlementKey": "ads_free",
+      "durationDays": 0,
+      "isConsumable": false,
+      "priceLabelPln": null
+    },
+    {
+      "productKey": "premium_mission_pack",
+      "playProductId": "",
+      "platform": "android",
+      "entitlementKey": "content_premium",
+      "durationDays": 0,
+      "isConsumable": false,
+      "priceLabelPln": null
+    }
+  ]
+}

@@ -1961,3 +1961,32 @@
 - Mierniki po v105: bash tools/android-build-check.sh = 18 OK, 0 warnings, 0 failures; dotnet test tests/Alarm112.Api.Tests -c Release = 586/586 (exit 0); dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725 (exit 0). Kontrakt API wciaz v26 (src/Alarm112.Api/OperationalHealth.cs:10, src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242).
 
 - Uwagi: dev procesy API (PID 85960) i Web (PID 16256) zatrzymane po tescie; prod gbcom2 i emulator-5580 nietkniete; push NIE wykonany. Dalej = R5 (CMP/UMP, AdMob, platnosci, prawo) i R4b (port HUD, gate 16 KB, keystore, assety natywne).
+
+## V106 additions (R5 monetyzacja i entitlementy: maszyna stanow Play Billing po stronie serwera, bramy fail-closed, brama produkcyjna)
+
+- src/Alarm112.Application/Models/MonetizationModels.cs (184 linii, LF) - pojedyncze zrodlo definicji: MonetizationPurchaseState :10, PlayerEntitlementSource :22, EntitlementKeys (ads_free, content_premium) :30, MonetizationProduct.IsConfiguredForProduction :50, MonetizationSettings.IsProductionConfigured :72, IsSellingAllowed :79, MissingProductionRequirements :82.
+
+- Interfejsy warstwy aplikacji: src/Alarm112.Application/Interfaces/IEntitlementService.cs (37 linii) sprzedaz, przywracanie i revoke; src/Alarm112.Application/Interfaces/IEntitlementStore.cs (30 linii) trwalosc zakupu i uprawnienia; src/Alarm112.Application/Interfaces/IPurchaseVerifier.cs (26 linii) weryfikacja u wydawcy; src/Alarm112.Application/Interfaces/IEntitlementContextService.cs (25 linii) most do AdsViewerContext; src/Alarm112.Application/Interfaces/IMonetizationConfigurationService.cs (17 linii) odczyt data/config/monetization.settings.json.
+
+- src/Alarm112.Application/Services/EntitlementService.cs (365 linii) - maszyna stanow: EvaluateSellGuards :266-292 (osiem kodow bram, liczone przed siecia), 503 service_unavailable bez weryfieria :75, idempotentnosc po purchase_token_hash :96-98, RestorePurchasesAsync :165, RevokePurchaseAsync :242-247. src/Alarm112.Application/Services/MonetizationConfigurationService.cs (20 linii) i src/Alarm112.Application/Services/EntitlementContextService.cs (70 linii) - ten ostatni :11 to PUNKT INTEGRACJI, bo web nie nosi tozsamosci gracza.
+
+- src/Alarm112.Infrastructure/Persistence/PostgresEntitlementStore.cs (432 linii) - SQL dla dwoch nowych tabel, SHA-256 tokenu, check spojnosci; src/Alarm112.Infrastructure/Persistence/InMemoryEntitlementStore.cs (204 linii) - pad dla testow i srodowisk bez polaczenia; src/Alarm112.Infrastructure/Advertising/UnavailablePurchaseVerifier.cs (35 linii) - jawny brak weryfieria Play = NotConfigured, bez udawanego sukcesu.
+
+- src/Alarm112.Api/Endpoints/MonetizationEndpoints.cs (145 linii, CRLF) - GET catalog, POST verify, GET entitlements, POST restore w /api/v1/monetization; ResolveSubjectId :126-130 tylko z ClaimTypes.NameIdentifier albo sub. src/Alarm112.Api/Endpoints/MonetizationAdminEndpoints.cs (77 linii, CRLF) - readiness oraz revoke, obie trasy .RequireAuthorization("AdminOnly") :54 i :69. Mapowania src/Alarm112.Api/Program.cs:452 i src/Alarm112.Api/Program.cs:453; DI src/Alarm112.Api/ServiceCollectionExtensions.cs:141-147.
+
+- src/Alarm112.Api/Program.cs:307-349 - globalna brama autoryzacji z allowlista; tras /api/monetization/* swiadomie NIE ma, wiec przy Security:RequireAuth=true anonim dostaje 401 przed logika monetyzacji. src/Alarm112.Api/Endpoints/RewardedAdEndpoints.cs:46 - most do uprawnien: IsPaidSubscriber albo IsAdFree.
+
+- db/schema/027_monetization_entitlements.sql (58 linii, LF) - dwie tabele: monetization_purchases (purchase_token_hash char(64) unique, stan, flagi weryfikacji i ack, czasy, uq_monetization_purchases_active_order, ix_monetization_purchases_subject_product) oraz player_entitlements (source, FK do zakupu, TTL, cofniecie, uq_player_entitlements_active, ix_player_entitlements_active_expiry). Migracja NIE wdrozona: gbcom2 ma schema_migrations 26 i 59 tabel, po nastepnym wdrozeniu bedzie 27 i 61.
+
+- data/config/monetization.settings.json (30 linii, LF) - monetizationEnabled false :2, killSwitch true :3, produkty remove_ads_lifetime oraz premium_mission_pack z pustym playProductId, tote configuredProducts 0 z 2. Identyfikatory AdMob pozostaja w data/config/ads.settings.json (reklamy, SSV i CMP wyjete fail-closed).
+
+- tests/Alarm112.Api.Tests/MonetizationEntitlementTests.cs (628 linii, CRLF) - trzy klasy: MonetizationEntitlementTests (maszyny stanow), MonetizationEndpointTests :407 (RequireAuth=false, szesc testow bram i walidacji cial), MonetizationAdminEndpointTests (RequireAuth=true, readiness, revoke oraz ProductionGate :572-576), helper MonetizationTestTokens :596-627.
+
+- docs/implementation/73_MONETIZATION_ENTITLEMENTS.md (79 linii, LF, pelne ASCII) - dokument monetyzacji: autorytet serwera, maszyna stanow, kolejnosc bram, anty-spoofing i brama produkcyjna, most do reklam, tabela 027 i pozostalosci wydawnicze.
+
+- Aktualizacje dokumentacji tej tury: docs/CHANGELOG.md:7 (NOWY blok [v106], [v105] przesuniety na docs/CHANGELOG.md:40), docs/11_POSTEP_PRAC.md:1672 (NOWA Sesja 96), docs/PLAN-DOKONCZENIA-PROJEKTU.md:141 sekcja R5 z wpisem ZROBIONE i INPUTAMI z Prompty, docs/deployment/STATUS.md:191 wzmianka o gotowej migracji 027 bez zmiany liczb serwera.
+
+- Mierniki po v106: build Alarm112.sln -c Release 0 bledow / 0 ostrzezen; dotnet test tests/Alarm112.Api.Tests -c Release = 616/616 (poprzednio 586); dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725; bash tools/android-build-check.sh = 18 OK / 0 warnings / 0 failures. Kontrakt API wciaz v26 (src/Alarm112.Api/OperationalHealth.cs:10, src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242).
+
+- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git). Produkcyjnie monetyzacja zostaje zamknieta: kill switch, brak produktow Play, brak weryfieria, brak RTDN, brak CMP/UMP i brak kont graczy (R6, src/Alarm112.Api/Endpoints/AuthEndpoints.cs:18 = wylacznie POST /auth/dev-token).
+

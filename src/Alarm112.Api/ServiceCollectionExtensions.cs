@@ -135,6 +135,16 @@ internal static class ServiceCollectionExtensions
             services.AddSingleton<IRewardedAdStore>(_ => new PostgresRewardedAdStore(pgConnStr!));
         else
             services.AddSingleton<IRewardedAdStore, InMemoryRewardedAdStore>();
+        // Monetyzacja i uprawnienia: te same dwa tryby co store reklam; weryfikator
+        // Play jest domyslnie niedostepny, wiec sprzedaz pozostaje zablokowana.
+        if (usingPostgres)
+            services.AddSingleton<IEntitlementStore>(_ => new PostgresEntitlementStore(pgConnStr!));
+        else
+            services.AddSingleton<IEntitlementStore, InMemoryEntitlementStore>();
+        services.AddSingleton<IMonetizationConfigurationService, MonetizationConfigurationService>();
+        services.AddSingleton<IPurchaseVerifier, UnavailablePurchaseVerifier>();
+        services.AddSingleton<IEntitlementService, EntitlementService>();
+        services.AddSingleton<IEntitlementContextService, EntitlementContextService>();
         services.AddSingleton<IAdMobSsvVerifier, AdMobSsvVerifier>();
         services.AddSingleton<IRewardedAdAccessService, RewardedAdAccessService>();
         services.AddHttpClient<IAdMobPublicKeyProvider, AdMobPublicKeyProvider>(client =>

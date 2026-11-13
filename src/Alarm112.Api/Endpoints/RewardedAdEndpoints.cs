@@ -12,16 +12,16 @@ public static class RewardedAdEndpoints
     {
         app.MapGet("/api/rewarded-ads/access",
             async (HttpContext context, string contentKey, string? anonymousInstallationId,
-                   IRewardedAdAccessService service, CancellationToken cancellationToken) =>
+                   IRewardedAdAccessService service, IEntitlementContextService entitlements, CancellationToken cancellationToken) =>
             {
-                var viewer = BuildViewer(context, anonymousInstallationId);
+                var viewer = await entitlements.ApplyToRewardedAdViewerAsync(BuildViewer(context, anonymousInstallationId), cancellationToken);
                 return Results.Ok(await service.GetAccessAsync(contentKey, viewer, cancellationToken));
             })
             .RequireRateLimiting("fixed");
 
         app.MapPost("/api/rewarded-ads/attempts",
             async (HttpContext context, CreateAttemptBody body, IAdsConfigurationService configuration,
-                   IRewardedAdAccessService service, CancellationToken cancellationToken) =>
+                   IRewardedAdAccessService service, IEntitlementContextService entitlements, CancellationToken cancellationToken) =>
             {
                 if (body is null || string.IsNullOrWhiteSpace(body.ContentKey) ||
                     string.IsNullOrWhiteSpace(body.AnonymousInstallationId))
@@ -37,7 +37,7 @@ public static class RewardedAdEndpoints
                     settings.Android.RewardedAdUnitId ?? string.Empty,
                     body.ClientAppVersion,
                     body.DeviceInstallationIdHash,
-                    viewer with { Consent = body.Consent });
+                    await entitlements.ApplyToRewardedAdViewerAsync(viewer with { Consent = body.Consent }, cancellationToken));
                 var issued = await service.CreateAttemptAsync(request, cancellationToken);
                 return issued is null
                     ? Results.StatusCode(StatusCodes.Status503ServiceUnavailable)

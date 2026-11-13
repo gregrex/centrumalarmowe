@@ -449,6 +449,8 @@ app.MapAdminContentEndpoints();
 app.MapAdminOperationsEndpoints();
 app.MapLegalEndpoints();
 app.MapAdsAdminEndpoints();
+app.MapMonetizationAdminEndpoints();
+app.MapMonetizationEndpoints();
 app.MapRewardedAdEndpoints();
 app.MapTelemetryEndpoints();
 
