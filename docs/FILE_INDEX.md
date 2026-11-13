@@ -1940,3 +1940,24 @@
 - Mierniki: test-deploy-update.sh 6 PASS / 0 FAIL; test-backup-rollback.sh 3 PASS / 0 FAIL; test-backup-verifier.sh 7 PASS / 0 FAIL; test-deployment-package.sh exit 0; bash -n 0 dla obu skryptow. Kod C# nietkniety, dlatego build 0/0, API 586/586, UI 725/725 bez zmian.
 
 - Uwagi: marker wejdzie na gbcom2 przy nastepnym wdrozeniu (paczka 05c720b48890 ma jeszcze stary deploy-update.sh). push NIE wykonany. Dalej = R4 emulator, R5 reklamy/platnosci/prawo, zmiana hasla biuro@gbcom.pl po stronie usera.
+## V105 additions (R4 smoke mobilny na emulatorze: pelny dyzur palcem, dispatch REST plus SignalR, most R4b, gate 16 KB)
+
+- src/Alarm112.Api/appsettings.Development.json:12 - AllowedHosts localhost;127.0.0.1 -> localhost;127.0.0.1;10.0.2.2. To jedyna zmiana w repo z tej tury; plik pozostal w CRLF. Bez 10.0.2.2 Kestrel odpowiadal 400 z cialem 334 B text/html (Request finished ... 400 334 text/html), a w Chrome objawem bylo TypeError: Failed to fetch.
+
+- client-stride/Alarm112.Web/wwwroot/appsettings.json - ApiBaseUrl pozostaje pustym stringiem; na czas testu ustawiano http://10.0.2.2:5080 i przywrocono stan bazowy, CRLF zachowany.
+
+- client-stride/Alarm112.Web/Program.cs:5 i client-stride/Alarm112.Web/Program.cs:17 - WebAssemblyHostBuilder plus ResolveApiBaseAddress, czyli klient jest WASM i baz API dochodzi z appsettings.json. Brak flow logowania w tym kliencie = na produkcji mobilny web otwiera tylko lobby.
+
+- src/Alarm112.Api/Program.cs:70 i src/Alarm112.Api/Program.cs:245 - odczyt oraz straz Security:AllowAnonymousDemoSessions (false w Production); to one daja 401 Unauthorized na CTA w prod lobby. src/Alarm112.Api/Program.cs:141-151 - polityka CORS (WithOrigins z Cors__AllowedOrigins plus AllowCredentials), ktora przelula OPTIONS 204 na dispatch-action i negotiate.
+
+- client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:23-24 i :102-103 - most pod R4b: klasa internal sealed z SupportedOSPlatform windows7.0, ale render w pelni proceduralny (SpriteBatch(GraphicsDevice, 1, 1) i Texture.New2D 1x1), zero SpriteFont i zero Content.Load. client-stride/Alarm112.Windows/StrideLocalGame.cs:7 - ten sam atrybut windows7.0. client-stride/Alarm112.Android/MainActivity.cs:28 - editorowy StrideActivity jako host Androida, do wymiany na SilkActivity plus Stride.Engine.Game w tescie R4b.
+
+- client-stride/Alarm112.Game/Scripts/Bootstrap/GameBootstrapper.cs:20 i :45 - lobby scene url Scenes/LobbyScene plus Content.LoadAsync<Scene>; w APK nie ma zadnych assetow Stride (zero .sdgs, client-stride/Alarm112.Game/Assets pusty), wiec natywny klient nie ma co renderowac.
+
+- Artefakty pomiarowe (gitignored, artifacts/): shot-emu-5.png lobby emulatora, shot-emu-6.png panel dyzuru przed tapem, shot-emu-7.png ten sam panel po tapie (INC-001 dispatched, AMB-01 on-route), shot-web-2.png prod lobby, shot-web-3.png prod CTA 401; curl-demo-local.txt z sessionCode DEMO112; dev-api.log i dev-web.log z lancuchem negotiate plus dispatch-action; dev-api-pid.txt i dev-web-pid.txt do Stop-Process; ui-now.xml, ui-scroll.xml, ui-scroll2.xml (dump Chrome, ten ostatni zwiniety do WebView); test-api.log i test-ui.log z podsumowaniami 586/586 i 725/725.
+
+- docs/CHANGELOG.md:7 - NOWY blok [v105]; [v104] przesuniety na docs/CHANGELOG.md:36. docs/11_POSTEP_PRAC.md:1649 - NOWA Sesja 95. docs/PLAN-DOKONCZENIA-PROJEKTU.md:128 sekcja R4, nowe punkty w docs/PLAN-DOKONCZENIA-PROJEKTU.md:133-139 (w tym R4b i gate 16 KB). docs/deployment/STATUS.md:173 - NOWY blok stanu po R4, blok po R3 przesuniety na docs/deployment/STATUS.md:183. docs/ANDROID_BUILD_CHECKLIST.md:78 - NOWA sekcja z wynikami emulatora, gate 16 KB i puapkami.
+
+- Mierniki po v105: bash tools/android-build-check.sh = 18 OK, 0 warnings, 0 failures; dotnet test tests/Alarm112.Api.Tests -c Release = 586/586 (exit 0); dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725 (exit 0). Kontrakt API wciaz v26 (src/Alarm112.Api/OperationalHealth.cs:10, src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242).
+
+- Uwagi: dev procesy API (PID 85960) i Web (PID 16256) zatrzymane po tescie; prod gbcom2 i emulator-5580 nietkniete; push NIE wykonany. Dalej = R5 (CMP/UMP, AdMob, platnosci, prawo) i R4b (port HUD, gate 16 KB, keystore, assety natywne).

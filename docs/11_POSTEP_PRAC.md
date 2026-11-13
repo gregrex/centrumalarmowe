@@ -1646,3 +1646,26 @@
 - Dokumentacja: docs/CHANGELOG.md [v104]; docs/FILE_INDEX.md sekcja V104; docs/PLAN-DOKONCZENIA-PROJEKTU.md metryki na stan po v104 plus bullet harnessow; ten plik Sesja 94.
 
 - Uwagi: push NIE wykonany (brak tokenu do origin). Marker wejdzie na gbcom2 przy nastepnym wdrozeniu. Dalej = R4 emulator (JAVA_HOME z Android Studio jbr, AVD CodexDruhMobileQaApi36), R5 reklamy, platnosci i prawo, oraz dziura po stronie usera: haslo biuro@gbcom.pl do zmiany rece.
+## Sesja 95 - v105 R4 smoke mobilny na emulatorze: pelny dyzur palcem plus dispatch REST i SignalR - OK
+
+- Cel: zamienic blokade R4 mobilnosci w mierzalny smoke. Zgoda usera: R4 = emulator, R3 i K5 oraz rotacja sekretow byly juz wykonane wczesniej. Uzyty emulator-5584 = AVD alarm112-qa-4k-api361 (1080x2400, x86_64, API 36.1 playstore); emulator-5580 (cudzy projekt) nietkniety.
+
+- ZAKRES KODU (jeden wiersz): src/Alarm112.Api/appsettings.Development.json:12 AllowedHosts localhost;127.0.0.1 -> localhost;127.0.0.1;10.0.2.2. Dowod przyczyny: host 10.0.2.2 dostawal 400 z cialem 334 B text/html (artifacts/dev-api.log), a w Chrome objawem bylo TypeError: Failed to fetch. Kod C# i kontrakt API v26 nietkniety.
+
+- Dev stack: API 127.0.0.1:5080 z Security__RequireAuth=false, Cors__AllowedOrigins=http://10.0.2.2:5099,http://localhost:5099 i dotnet run --no-launch-profile (bez tej flagi launchSettings.json przejmuje porty 62849 i 62851); Web Blazor WASM na 0.0.2.2 dla emulatora serwowany z 0.0.0.0:5099. Wartosci devowe nie trafia do repo, a client-stride/Alarm112.Web/wwwroot/appsettings.json zostal przywrocony do ApiBaseUrl = pusty string (CRLF).
+
+- DOWOD PELNEJ PETLI: POST /api/sessions/demo = 200 z sessionCode DEMO112; SignalR negotiate 200 (316 B), GET /hubs/session oraz log Player ... reconnected ... role Dispatcher - bot released, protection window set (regula AGENTS.md o bocie i reconnectie dziala mobilnie); trzy swipe plus tap (942,1688) -> OPTIONS dispatch-action 204, POST dispatch-action 200 (231 B), DispatchAction assign unit=AMB-01 incident=INC-001 result=ok bot=False, AUDIT 200 w 21 ms. UI: INC-001 Critical - pending -> Critical - dispatched, AMB-01 available -> on-route (artifacts/shot-emu-6.png i artifacts/shot-emu-7.png).
+
+- Prod web smoke: lobby https://centrumalarmowe.gbcom.pl/game w pionie OK (artifacts/shot-web-2.png), ale CTA = 401 Unauthorized (artifacts/shot-web-3.png), bo guard Security:AllowAnonymousDemoSessions wymusza false w Production (src/Alarm112.Api/Program.cs:70 i :245, docs/network/21_RELEASE_CANDIDATE_SESSION_GUARDS.md). Wniosek: na prod mobilny web = tylko lobby, a klient WASM nie ma flow logowania = realny blocker liveops i monetyzacji w R5.
+
+- Natywny Stride = blocker z dowodami: cold start konczy sie SDL: Finished main function po okolo 0,58 s bez renderu, warm start = FATAL Cannot allocate SDL Window: Android only supports one window (am force-stop obowiazkowy); APK nie zawiera assetow Stride (zero .sdgs w tar -tf, repo bez *.sdf, *.sdpkg, *.stridepackage, client-stride/Alarm112.Game/Assets pusty), a client-stride/Alarm112.Game/Scripts/Bootstrap/GameBootstrapper.cs:20 i :45 wymagaja Scenes/LobbyScene.
+
+- DECYZJA: most istnieje - client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:24 jest proceduralny (SpriteBatch(GraphicsDevice, 1, 1) :102, Texture.New2D 1x1 :103, zero SpriteFont i Content.Load), ale internal sealed plus SupportedOSPlatform windows7.0 (:23, StrideLocalGame.cs:7) i editorowy StrideActivity (client-stride/Alarm112.Android/MainActivity.cs:28). Port code-first HUD = osobny ticket R4b; gate 16 KB (zgodne=277 niezgodne=7, winne libstrideaudio.so, libfreetype.so, libstridevr.so, libmain.so, libSDL2.so) i brak keystore pozostaja blockerami sklepu.
+
+- MIERNIKI: tools/android-build-check.sh 18 OK / 0 warnings / 0 failures; dotnet test tests/Alarm112.Api.Tests -c Release 586/586 exit 0; dotnet test tests/Alarm112.Game.UI.Tests -c Release 725/725 exit 0; Appium E2E wciaz MISSING.
+
+- PUAPKI: launchSettings.json nadpisuje ASPNETCORE_URLS; AllowedHosts z Development.json zwraca 400 z 334 B text/html, nie blad sieci; uiautomator dump po swipe zwija drzewo dostepnosci Chrome do WebView, wtedy bounds liczy sie ze zrzutu; zrzuty tylko adb screencap plus adb pull; am start -W bez am force-stop = falszywy FATAL SDL.
+
+- Dokumentacja: docs/CHANGELOG.md:7 NOWY blok [v105], [v104] przesuniety na docs/CHANGELOG.md:36; docs/FILE_INDEX.md sekcja V105; docs/PLAN-DOKONCZENIA-PROJEKTU.md rozbudowana sekcja R4 wraz z ticketem R4b; docs/deployment/STATUS.md blok po R4; docs/ANDROID_BUILD_CHECKLIST.md wyniki emulatora i gate 16 KB; ten plik Sesja 95.
+
+- Uwagi: procesy dev API (PID 85960) i Web (PID 16256) zatrzymane; prod serwera nietkniety; push NIE wykonany. Dalej = R5 (CMP/UMP, AdMob, platnosci, prawo) i R4b (port HUD, 16 KB, keystore, assety natywne).

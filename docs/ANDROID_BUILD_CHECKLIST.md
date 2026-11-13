@@ -75,3 +75,13 @@ adb logcat -s Stride | head -50
 ```bash
 "$PWD/tools/android-build-check.sh"
 ```
+## Wyniki smoke na emulatorze (v105, sesja 95)
+
+- Srodowisko testowe: emulator-5584 = AVD alarm112-qa-4k-api361, 1080x2400, x86_64, API 36.1 (playstore image). adb z C:\Android\Sdk\platform-tools\adb.exe. emulator-5580 (cudzy projekt) nie byl uzywany.
+- Wejscie na emulator: dev Web WASM serwowany z 0.0.0.0:5099, a emulator trafia na host przez 10.0.2.2:5099; API dev na 127.0.0.1:5080 jest widoczne z emulatora jako 10.0.2.2:5080.
+- Wymagana zmiana konfiguracji: AllowedHosts w src/Alarm112.Api/appsettings.Development.json:12 musial dostac 10.0.2.2, inaczej Kestrel zwraca 400 z cialem 334 B text/html, a w Chrome wacnie TypeError: Failed to fetch. CORS z src/Alarm112.Api/Program.cs:141-151 nie wymagal zmian.
+- Zaliczone na emulatorze: POST /api/sessions/demo = 200 (sessionCode DEMO112); SignalR negotiate = 200 i GET /hubs/session z logiem o zwolnieniu bota po reconnect playera; swipe plus tap w wystanie AMB-01 = OPTIONS dispatch-action 204 i POST dispatch-action 200 (unit=AMB-01, incident=INC-001, result=ok); UI aktualizuje status INC-001 na dispatched, a AMB-01 na on-route. Dowody: artifacts/shot-emu-5.png, artifacts/shot-emu-6.png, artifacts/shot-emu-7.png.
+- NIE zaliczone (blockery klienta natywnego): cold start APK konczy sie SDL: Finished main function po okolo 0,58 s bez renderu; warm start = FATAL Cannot allocate SDL Window: Android only supports one window (obowiazkowy am force-stop przed startem); APK nie ma pakietu assetow Stride (zero .sdgs w tar -tf, client-stride/Alarm112.Game/Assets pusty), a client-stride/Alarm112.Game/Scripts/Bootstrap/GameBootstrapper.cs:20 i :45 require Scenes/LobbyScene.
+- Gate 16 KB (artifacts/check-apk-16k.mjs): zgodne=277, niezgodne=7. Winne biblioteki: libstrideaudio.so, libfreetype.so, libstridevr.so, libmain.so, libSDL2.so. Dopki to nie jest domkniete, publikacja w Google Play jest zablokowana.
+- Build APK w tej turze: dotnet publish z -p:AndroidKeyStore=false przy JAVA_HOME z Android Studio jbr; efekt client-stride/Alarm112.Android/bin/Release/net10.0-android36.1/pl.centrumalarmowe.alarm112-Signed.apk 33 409 284 B, sha256 eaf5c2d427f7. Keystore produkcyjny wciaz brak, wiec pole ponizej pozostaje odhaczone.
+- Puapki praktyczne: launchSettings.json nadpisuje ASPNETCORE_URLS, wiec dotnet run wymaga --no-launch-profile; uiautomator dump po swipe zwija drzewo dostepnosci Chrome do samego WebView, wowczas wspolrzedne elementu liczy sie ze zrzutu ekranu; zrzuty wykonuj tylko adb shell screencap plus adb pull (przekierowanie PowerShell uszkadza plik).
