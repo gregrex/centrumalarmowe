@@ -131,6 +131,11 @@ run_update >/dev/null
   echo "FAIL: deploy changed the production environment file." >&2; exit 1;
 }
 [[ -f "$BACKUP_MARKER" ]] || { echo "FAIL: deploy did not create its safety backup." >&2; exit 1; }
+[[ -f "$APP_DIR/BUILD_INFO" ]] || { echo "FAIL: deploy did not write the BUILD_INFO identity marker." >&2; exit 1; }
+EXPECTED_SHA="$(sha256sum "$PACKAGE_DIR/release.tar.gz" | cut -d' ' -f1)"
+grep -Fq 'package=release.tar.gz' "$APP_DIR/BUILD_INFO" || { echo "FAIL: BUILD_INFO has the wrong package name." >&2; exit 1; }
+grep -Fq "sha256=$EXPECTED_SHA" "$APP_DIR/BUILD_INFO" || { echo "FAIL: BUILD_INFO has a sha256 that does not match the deployed package." >&2; exit 1; }
+grep -Eq 'deployed_utc=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z' "$APP_DIR/BUILD_INFO" || { echo "FAIL: BUILD_INFO has no UTC deployment timestamp." >&2; exit 1; }
 grep -Fq 'compose ' "$DOCKER_LOG"
 grep -Fq 'build api web' "$DOCKER_LOG"
 grep -Fq 'up -d --remove-orphans' "$DOCKER_LOG"

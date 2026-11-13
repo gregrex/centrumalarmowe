@@ -1631,3 +1631,18 @@
 - Dokumentacja: docs/CHANGELOG.md [v103] plus domkniete wpisy [v101] i [v102]; docs/deployment/STATUS.md blok biezacy po R3; docs/PLAN-DOKONCZENIA-PROJEKTU.md R3 ZROBIONE, R4 mapa emulatora, metryki po v103; docs/FILE_INDEX.md sekcja V103; ten plik Sesja 93.
 
 - Uwagi: push NIE wykonany (brak tokenu do origin). Zostaje: marker BUILD_INFO w deploy-update.sh, R4 emulator (JAVA_HOME z Android Studio jbr, AVD CodexDruhMobileQaApi36), R5 reklamy, platnosci i prawo. Dziura do zamkniecia przez usera: haslo biuro@gbcom.pl w SerwerDane.txt i Mail.txt nie zostalo zrotowane, bo nie ma konsoli poczty.
+## Sesja 94 - v104 Marker tozsamosci wdrozenia BUILD_INFO + naprawa literalu ALTER USER - OK
+
+- Cel: domknic remaind "marker tozsamosci deployu BUILD_INFO" oraz naprawic blad w skrypcie rotacji sekretow. Bez zmian w kodzie C# i bez zmian kontraktu API (v26 zostaje).
+
+- ZAKRES: deploy/ovh/deploy-update.sh zapamieta EXPECTED_SHA po walidacji checksum i zapisuje marker "$APP_DIR/BUILD_INFO" (package, sha256, deployed_utc, host) zaraz po skopiowaniu paczki, przed docker compose config/build/up. tools/test-deploy-update.sh dostaje asercje: marker istnieje, package=release.tar.gz, sha256 w markerze rowny sha256 paczki, deployed_utc w formacie ISO 8601 UTC. .gitignore dostaje BUILD_INFO (plik pozostal CRLF).
+
+- DOWOD UJEMNY: usuniecie bloku markera z deploy-update.sh (mutacja) => test wysypuje sie na "FAIL: deploy did not write the BUILD_INFO identity marker." z exit 1; po restoracji znow 6 PASS / 0 FAIL. Asercje nie sa dekoracyjne.
+
+- MIERNIKI: test-deploy-update.sh 6 PASS / 0 FAIL; test-deployment-package.sh exit 0 ("Deployment package builder tests passed"); test-backup-rollback.sh 3 PASS / 0 FAIL; test-backup-verifier.sh 7 PASS / 0 FAIL; bash -n = 0 dla obu zmienionych skryptow; CR w skryptach = 0.
+
+- BUG: artifacts/server-rotate-secrets.sh mial ALTER USER z haslem w podwojnych cudzyslowach (Postgres czytal to jako identyfikator). Naprawione: eskapowanie apostrofow do literalu SQL + haslo w cudzyslowie pojedynczym; test artifacts/test-escape-sql.sh daje poprawne cytowanie dla hasla z apostrofem. Wczesniejsze wdrozenie rotacji przeszlo przez skrypt server-fix-rotation.sh z poprawnym cytatem, dlatego produkcyjne sekrety sa w porzadku.
+
+- Dokumentacja: docs/CHANGELOG.md [v104]; docs/FILE_INDEX.md sekcja V104; docs/PLAN-DOKONCZENIA-PROJEKTU.md metryki na stan po v104 plus bullet harnessow; ten plik Sesja 94.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin). Marker wejdzie na gbcom2 przy nastepnym wdrozeniu. Dalej = R4 emulator (JAVA_HOME z Android Studio jbr, AVD CodexDruhMobileQaApi36), R5 reklamy, platnosci i prawo, oraz dziura po stronie usera: haslo biuro@gbcom.pl do zmiany rece.

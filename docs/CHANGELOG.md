@@ -4,6 +4,23 @@
 
 ---
 
+## [v104] - 2026-11-13 - Marker tozsamosci wdrozenia (BUILD_INFO) + naprawa literalu ALTER USER
+
+- deploy/ovh/deploy-update.sh - po walidacji checksum zapamieta EXPECTED_SHA (deploy/ovh/deploy-update.sh:39), a po skopiowaniu paczki zapisuje marker "$APP_DIR/BUILD_INFO" z polami package, sha256, deployed_utc i host (deploy/ovh/deploy-update.sh:56-58). Marker mowi, ktora paczka realnie stoi na serwerze; nie zmienia kontraktu API (ApiHealthReportDto bez zmian, wersja v26 bez zmian).
+
+- rollback.sh czysci APP_DIR (find -mindepth 1 -maxdepth 1 -exec rm -rf) i wklada drzewo z backupu (tar -xzf + cp -a), więc BUILD_INFO podaza za rollbackiem: po rollbacku marker opisuje przywrócona paczke, nie te, ktora wczesniej probowala wdrozenie.
+
+- tools/test-deploy-update.sh:134-138 - nowe asercje w scenariuszu "valid package": BUILD_INFO istnieje, pole package zgadza sie z nazwa paczki, sha256 w markerze rowna sie sha256 wdrozonej paczki, deployed_utc ma format ISO 8601 UTC.
+
+- Test ujemny (mutacja): usuniecie bloku markera z deploy-update.sh daje "FAIL: deploy did not write the BUILD_INFO identity marker." z exit 1; po przywróceniu pliku znow 6/6 PASS. Harness wiec rzeczywiscie pilnuje markera, a nie tylko przechodzi.
+
+- .gitignore - wpis BUILD_INFO (marker powstaje w katalogu aplikacji), zeby nie trafil do indexu przy lokalnym odpaleniu skryptu; plik pozostal w CRLF.
+
+- BUG NAPRAWIONY (skrypt rotacji, artifacts/, gitignored): artifacts/server-rotate-secrets.sh wstawial nowe haslo w ALTER USER w podwojnych cudzyslowach, przez co Postgres traktowal haslo jako identyfikator (blad, nie zmiana hasla). Teraz linia 37 eskapuje apostrofy do literalu SQL, a linia 38 buduje ALTER USER z nazwa usera w cudzyslowach podwojnych i haslem w cudzyslowie pojedynczym. Dowod poprawnosci: artifacts/test-escape-sql.sh dla hasla z apostrofem zwraca poprawna poste SQL z podwojonym apostrofem; bash -n = exit 0. Samej rotacji to nie zepsulo, bo faktyczne wdrozenie przeszlo przez skrypt server-fix-rotation.sh z poprawnym cytatem.
+
+- Mierniki po v104 (harnessy deployowe, Git Bash): tools/test-deploy-update.sh 6 PASS / 0 FAIL; tools/test-backup-rollback.sh 3 PASS / 0 FAIL; tools/test-backup-verifier.sh 7 PASS / 0 FAIL; tools/test-deployment-package.sh "Deployment package builder tests passed" exit 0. Kod C# nietkniety, więc build 0/0, API 586/586 i UI 725/725 pozostaja aktualne.
+
+- Uwagi: marker wejdzie na gbcom2 dopiero przy nastepnym wdrozeniu (wdrozona paczka 05c720b48890 zawiera jeszcze stary deploy-update.sh bez markera). push NIE wykonany (brak tokenu do origin). Dalej = R4 emulator i R5 reklamy, platnosci, prawo.
 ## [v103] - 2026-11-13 - R3 wdrozenie na gbcom2 + rotacja sekretow + scrub serwera (K5/R3)
 
 - Zakres: tura operacyjna po zgodach usera (R3 = deploy na gbcom2, K5 = porzadki, R4 = emulator, rotacja sekretow = tak, czytanie D:\projekty_start\Prompty\* = zgoda). Kod produkcyjny nietkniety, wdrozono dokladnie HEAD 05c720b4889081fa280b731db6601fb170ac77e8.

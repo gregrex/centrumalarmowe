@@ -57,3 +57,6 @@ codex-start.ps1
 # Local credentials (tracked by mistake; must stay out of the index)
 Dane serwera.txt
 reklamakey.txt
+
+# Marker tozsamosci wdrozenia tworzony na serwerze przez deploy-update.sh
+BUILD_INFO

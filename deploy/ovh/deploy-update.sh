@@ -36,6 +36,7 @@ fi
   exit 1
 }
 (cd -- "$PACKAGE_DIR" && sha256sum --check --strict "$CHECKSUM_FILE")
+EXPECTED_SHA="$(cut -d' ' -f1 <<< "${CHECKSUM_LINES[0]}")"
 
 TMP_DIR="$(mktemp -d /tmp/centrum-alarmowe-update.XXXXXX)"
 cleanup() { rm -rf "$TMP_DIR"; }
@@ -53,6 +54,9 @@ fi
 APP_DIR="$APP_DIR" COMPOSE_FILE="$COMPOSE_FILE" ENV_FILE="$ENV_FILE" \
   bash "${APP_DIR}/deploy/ovh/backup.sh"
 cp -a "$TMP_DIR/." "$APP_DIR/"
+printf 'package=%s\nsha256=%s\ndeployed_utc=%s\nhost=%s\n' \
+  "$PACKAGE_NAME" "$EXPECTED_SHA" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$(hostname)" \
+  > "${APP_DIR}/BUILD_INFO"
 docker compose --env-file "$ENV_FILE" -p centrum-alarmowe -f "$COMPOSE_FILE" config --quiet
 docker compose --env-file "$ENV_FILE" -p centrum-alarmowe -f "$COMPOSE_FILE" build api web
 docker compose --env-file "$ENV_FILE" -p centrum-alarmowe -f "$COMPOSE_FILE" up -d --remove-orphans

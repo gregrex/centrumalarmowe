@@ -1919,3 +1919,24 @@
 - Straznik zapisu docs: skan CJK (zakresy U+3000-U+9FFF, U+FF00-U+FFEF, U+2E80-U+2EFF) = 0 trafien w CHANGELOG, POSTEP, STATUS, PLAN, FILE_INDEX.
 
 - Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git). Plaintext sekretow do odebrania scp i usuniecia z serwera: /home/ubuntu/centrum-alarmowe-secrets-20261113T081027Z.txt. Haslo biuro@gbcom.pl NIE zrotowane (brak konsoli poczty, wymagana zmiana rece przez usera). Dalej = commit docs, marker BUILD_INFO w deploy/ovh/deploy-update.sh, R4 emulator, R5 reklamy/platnosci/prawo.
+## V104 additions (Marker tozsamosci wdrozenia BUILD_INFO + naprawa literalu ALTER USER)
+
+- deploy/ovh/deploy-update.sh:39 - EXPECTED_SHA wyciagniete z sidecara sha256 po poprawnej walidacji; deploy/ovh/deploy-update.sh:57-59 - marker "$APP_DIR/BUILD_INFO" z polami package, sha256, deployed_utc (ISO 8601 UTC) i host, zapisany po cp -a i przed docker compose config/build/up.
+
+- tools/test-deploy-update.sh:134-138 - asercje w scenariuszu poprawnej paczki: BUILD_INFO istnieje, package=release.tar.gz, sha256 w markerze rowny sha256 paczki, deployed_utc ma format czasu UTC.
+
+- Zmiana nie dotyka kontraktu API: wersja v26 (src/Alarm112.Api/OperationalHealth.cs:10, src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242) oraz ApiHealthReportDto pozostaja bez zmian; to marker operacyjny, nie pola health.
+
+- artifacts/deploy-update.orig.sh - kopia robocza skryptu, potrzebna przy restoracji po tescie ujemnym (mutacji). Gitignored, LF.
+
+- artifacts/test-escape-sql.sh - minimalny harness cytowania SQL: dla hasla z apostrofem zwraca ALTER USER "alarm112_user" WITH PASSWORD z podwojonym apostrofem w literale.
+
+- .gitignore:60-62 - wpis BUILD_INFO (marker tworzony w katalogu aplikacji); plik pozostal w CRLF, bez mieszanych koncow linii.
+
+- Naprawiony blad w artifacts/server-rotate-secrets.sh:37-38 - wczesniej haslo w ALTER USER bylo w cudzyslowach podwojnych, zatem Postgres traktowal je jako identyfikator. Rotacja wykonana 2026-11-13 nie byla tym dotknieta, bo uzyla artifacts/server-fix-rotation.sh z poprawnym cytatem.
+
+- docs/CHANGELOG.md:7 - NOWY blok [v104]; [v103] przesuniety na docs/CHANGELOG.md:24. docs/11_POSTEP_PRAC.md:1634 - NOWA Sesja 94. docs/PLAN-DOKONCZENIA-PROJEKTU.md:230 - metryki na stan po v104; docs/PLAN-DOKONCZENIA-PROJEKTU.md:234 - bullet z wynikami harnessow deployowych.
+
+- Mierniki: test-deploy-update.sh 6 PASS / 0 FAIL; test-backup-rollback.sh 3 PASS / 0 FAIL; test-backup-verifier.sh 7 PASS / 0 FAIL; test-deployment-package.sh exit 0; bash -n 0 dla obu skryptow. Kod C# nietkniety, dlatego build 0/0, API 586/586, UI 725/725 bez zmian.
+
+- Uwagi: marker wejdzie na gbcom2 przy nastepnym wdrozeniu (paczka 05c720b48890 ma jeszcze stary deploy-update.sh). push NIE wykonany. Dalej = R4 emulator, R5 reklamy/platnosci/prawo, zmiana hasla biuro@gbcom.pl po stronie usera.
