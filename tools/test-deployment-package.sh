@@ -92,6 +92,21 @@ grep -q "Secret-like path in source package: .env" <<< "$output" || { echo "$out
 git -C "$REPO" rm -f --cached .env >/dev/null
 rm -f "$REPO/.env"
 git -C "$REPO" commit -qm "Remove forbidden env fixture"
+
+mkdir -p "$REPO/config"
+printf 'TOKEN=fixture-only-secret\n' > "$REPO/config/prod.env"
+git -C "$REPO" add -f config/prod.env
+git -C "$REPO" commit -qm "Add forbidden dotted env fixture"
+write_manifest
+if output="$(bash "$REPO/tools/create-deployment-package.sh" "$OUTPUT" 2>&1)"; then
+  echo "Archive containing config/prod.env unexpectedly passed" >&2
+  exit 1
+fi
+grep -q "Secret-like path in source package: config/prod.env" <<< "$output" || { echo "$output" >&2; exit 1; }
+git -C "$REPO" rm -rf --cached config >/dev/null
+rm -rf "$REPO/config"
+git -C "$REPO" commit -qm "Remove forbidden dotted env fixture"
+write_manifest
 printf 'echo crlf probe\r\n' > "$REPO/tools/probe.sh"
 git -C "$REPO" add tools/probe.sh
 git -C "$REPO" commit -qm "Add CRLF shell script fixture"
@@ -102,4 +117,4 @@ if output="$(bash "$REPO/tools/create-deployment-package.sh" "$OUTPUT" 2>&1)"; t
 fi
 grep -q "CRLF line endings detected" <<< "$output" || { echo "$output" >&2; exit 1; }
 
-echo "Deployment package builder tests passed: clean manifest, legacy exclusions, checksum, dirty worktree rejection, .env rejection, and CRLF shell script rejection."
+echo "Deployment package builder tests passed: clean manifest, legacy exclusions, checksum, dirty worktree rejection, .env and *.env rejection, and CRLF shell script rejection."

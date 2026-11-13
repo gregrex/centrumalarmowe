@@ -62,7 +62,7 @@ tar -tzf "$ARCHIVE" > "$OUTPUT_DIR/archive-entries.txt"
 while IFS= read -r entry; do
   entry="${entry%$'\r'}"
   case "$entry" in
-    .env|*/.env|.env/*|*/.env/*|*.pfx|*.p12|*.pem|*.key|*.keystore|*.jks|*/id_rsa|*/id_ed25519|id_rsa|id_ed25519)
+    .env|*/.env|.env/*|*/.env/*|*.env|*.pfx|*.p12|*.pem|*.key|*.keystore|*.jks|*/id_rsa|*/id_ed25519|id_rsa|id_ed25519)
       echo "Secret-like path in source package: $entry" >&2
       exit 1
       ;;
