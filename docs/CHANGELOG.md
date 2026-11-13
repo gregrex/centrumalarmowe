@@ -4,6 +4,59 @@
 
 ---
 
+## [v103] - 2026-11-13 - R3 wdrozenie na gbcom2 + rotacja sekretow + scrub serwera (K5/R3)
+
+- Zakres: tura operacyjna po zgodach usera (R3 = deploy na gbcom2, K5 = porzadki, R4 = emulator, rotacja sekretow = tak, czytanie D:\projekty_start\Prompty\* = zgoda). Kod produkcyjny nietkniety, wdrozono dokladnie HEAD 05c720b4889081fa280b731db6601fb170ac77e8.
+
+- Wdrozenie gbcom2 (ubuntu@51.38.129.135, katalog /opt/apps/centrum-alarmowe): paczka artifacts/ci/deploy/centrum-alarmowe-05c720b48890.tar.gz 24 087 905 B, SHA-256 ad1026213368550a0fbc3af91e8e8df8d4552a7f5254c340bcd3436805670b23 zweryfikowany na serwerze, procedurawdrozenia deploy/ovh/deploy-update.sh, kopie robocze w /home/ubuntu/backups/centrum-alarmowe/ (m.in. 20261113T073006Z). Kontenery centrum-alarmowe-db, -api, -web w stanie healthy.
+
+- Migracje i dane po wdrozeniu: schema_migrations = 26, seed_migrations = 24, tabel = 59. Dostepne nowe tabele warstw coop/telemetrii/CMS: content_access_grants, content_bundle_audit, content_bundle_versions, liveops_feedback, session_invites, session_members, session_memberships, telemetry_event_log, telemetry_events. Liczby telemetry_event_log = 0 i session_memberships = 0 sa poprawne (brak ruchu produkcyjnego po migracji), nie bledy.
+
+- Rotacja sekretow wylacznie tenanta centrum-alarmowe: nowe wartosci generowane openssl rand -hex na serwerze, nigdy w repo. Odciski sha256[0:12] i dlugosc, nowe: POSTGRES_PASSWORD 1ded34da5b48 (48), JWT_SIGNING_KEY bb8ff41d2cc0 (96), ADMIN_PASSWORD 13013fb72676 (32). Odciski stare: f11d9aa951cb (37), 31e43009266e (69), eda209d0dee0 (32). Stary .env zabezpieczony w /home/ubuntu/backups/centrum-alarmowe/secrets-20261113T081027Z/.env.pre-rotation (plik 0600, katalog 0700).
+
+- Kanala odbioru nowych sekretow: /home/ubuntu/centrum-alarmowe-secrets-20261113T081027Z.txt (0600, 363 B) do sciagnicia scp i usuniecia z serwera; wartosci nie trafiaja do repo ani dokumentow, dokumenty trzymaja wylacznie odciski.
+
+- Weryfikacja rotacji (pomiar): polaczenie przez siec aplikacji docker run --rm --network centrum_alarmowe_internal -e PGPASSWORD=... postgres:16-alpine psql -h db -U alarm112_user -d alarm112_db daje new_ok dla nowego hasla, a stare jest odrzucane SQLSTATE 28P01. Logowanie panelu admina: nowe haslo HTTP 302, stare HTTP 401. Spoistosc configu: odcisk POSTGRES_PASSWORD w .env = zmienna srodowiska kontenera db = ConnectionStrings__Main w kontenerze api (1ded34da5b48). Dane nietkniete: 26/24/59.
+
+- Metodologia pomiaru (wazne): pg_hba.conf ma local, 127.0.0.1 i ::1 jako trust, wiec lokalne testy hasla sa bezwartosciowe; miarodajny jest wylacznie przelot przez siec aplikacji po scram-sha-256.
+
+- Smoke po rotacji (HTTP 200): https://api.centrumalarmowe.gbcom.pl/health, https://api.centrumalarmowe.gbcom.pl/health/ready, https://centrumalarmowe.gbcom.pl/health, https://centrumalarmowe.gbcom.pl/, https://centrumalarmowe.gbcom.pl/login.
+
+- Scrub serwera: do /home/ubuntu/backups/centrum-alarmowe/scrub-20261113T081645Z (katalog 0700) wyniesiono pliki haslo.md, reklamakey.txt, Dane serwera.txt, api5099.err.log, api5099.out.log, build_out.txt, build_output.txt, build_result.txt oraz katalogi legacy admin-panel/, bots/, game/, server/. /opt/apps/centrum-alarmowe = 56 MB; dysk 6,0 GB wolne (94 % uzycia).
+
+- Kontrola referencji legacy: rg -l po plikach caddy, systemd i deploy = 0 trafien dla przeniesionych sciezek; brak jednostek systemd dla aplikacji; /etc/caddy/Caddyfile nie istnieje, Caddy dziala w kontenerze w sieci gbcom_proxy, zatem przeniesienie katalogow nie moglo wyciec do routingu. Smoke po scrubie ponownie 200.
+
+- Decyzja wersyjna: v26 w OperationalHealth.cs:10 i alias /api/v26 w src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242 (ApiVersioning:AcceptedVersions = v1,v26) to linia kontraktu API oraz asercja w tests/Alarm112.Api.Tests/ApiVersioningTests.cs, tests/Alarm112.Api.Tests/AdminDashboardEndpointTests.cs, tests/e2e/tests/api/health.spec.ts i tests/e2e/tests/admin/admin-panel.spec.ts. Nie podbijamy do v27; tozsamosc deployu ma isc do markera BUILD_INFO (nazwa paczki, SHA, UTC) w deploy/ovh/deploy-update.sh bez zmian w ApiHealthReportDto. Marker jest zaplanowany, NIE wykonany.
+
+- Znalezisko narzedziowe tlumaczace wczesniejsza awarie deployu: core.autocrlf na Windows dokladal CRLF do plikow .sh w archiwum (2301 bajtow CR w deploy/ovh/deploy-update.sh), a bash na serwerze tlumaczyl to jako CR jako command not found. Przyczyna byla w paczce, nie w aplikacji; naprawa w [v101] przez .gitattributes i straz CRLF w tools/create-deployment-package.sh:65.
+
+- Luki do zamkniecia poza kodem: haslo skrzynki biuro@gbcom.pl w D:\projekty_start\Prompty\SerwerDane.txt i D:\projekty_start\Prompty\Mail.txt NIE zostalo zrotowane (brak dostepu do konsoli poczty), wymaga zmiany recznej przez usera. D:\projekty_start\Prompty\kluczegooglemobile.txt zawiera odciski certyfikatu APK (MD5 dl 47, SHA1 dl 59), nie sekrety. Plaintexty innych tenantow (Abelado) pozostawione bez zmian, poza zakresem tego repo.
+
+- Objaw jednorazowy: w logu api pojawil sie bledny odcisk 57P01 przy rekreacji kontenera db (BotTick trafil na zamykane polaczenie); pozniejsze ticki czyste. Do potwierdzenia oknem logow: docker logs --since 120s centrum-alarmowe-api | grep -ciE unhandled|28P01|fatal.
+
+- Porzadki lokalne: usunieto 114 plikow (689,6 MB) paczek i sidecarow artifacts/ci/deploy starszych niz wdrozona; zostala paczka centrum-alarmowe-05c720b48890.tar.gz 24 087 905 B z sidecarem; katalog 23,1 MB. Artefakty sa gitignored i odtwarzalne przez tools/create-deployment-package.sh.
+
+- Pomiar biezacy po v103 (swiezy, locale PL): dotnet build Alarm112.sln -c Release = 0 bledow / 0 ostrzezen; dotnet test tests/Alarm112.Api.Tests -c Release = 586/586; dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725. Kod nietkniety, dlatego mierniki zgodne z [v100].
+
+- Dokumenty: ten plik dostaje [v103] oraz domyka brakujace wpisy [v101] i [v102]; docs/deployment/STATUS.md dostaje blok biezacy (poprzedni oznaczony jako historyczny); docs/PLAN-DOKONCZENIA-PROJEKTU.md sekcje R3 ZROBIONE i R4 mapa emulatora plus metryki po v103; docs/FILE_INDEX.md sekcja V103; docs/11_POSTEP_PRAC.md Sesja 93.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git na tej maszynie); drzewo czyste, HEAD 05c720b. Dalej = marker BUILD_INFO w deploy/ovh/deploy-update.sh, R4 emulator, R5 reklamy, platnosci i prawo.
+
+## [v102] - 2026-11-13 - Straz *.env w pakierce deploy + usuniecie SELECTED_SERVER.env
+
+- Zakres: tools/create-deployment-package.sh wyklucza z archiwum wszystkie wpisy *.env (wczesniej wyjety byl tylko dokladny .env); tools/test-deployment-package.sh dostaje straznika assertujacego brak jakiegokolwiek wpisu *.env na liscie paczki (+17 linii testow).
+
+- docs/deployment/SELECTED_SERVER.env usuniety z drzewa jako duplikat danych serwera: keys SELECTED_SERVER, SELECTED_SERVER_NAME, SELECTED_SERVER_IP, SELECTED_SERVER_SSH_HOST, SELECTED_AT_UTC. Wartosci nie sa sekretami kryptograficznymi, ale plik nie moze krazyc w paczkach deploy ani powielac autorytetu docs/deployment/release-inputs.json. W historii commita pozostaje (usuniecie przez git rm, operacja odwracalna).
+
+- Weryfikacja: straznik przelokalnie zielony, kazda pozniejsza paczka (w tym wdrozona w [v103]) jest budowana juz z tym straznikiem. Kod aplikacyjny nietkniety; mierniki bez zmian.
+
+## [v101] - 2026-11-13 - Normalizacja CRLF (.gitattributes) + straz CRLF w pakierce + manifest bez BOM
+
+- Przyczyna: git core.autocrlf = true na Windows dokladal CRLF do plikow .sh w archiwum; paczka centrum-alarmowe-285aa1c04f4a.tar.gz miala 2301 bajtow CR w deploy/ovh/deploy-update.sh, a bash na gbcom2 zglaszal blad command not found na linii z CR. To byla przyczyna wczesniejszej awarii wdrozenia, nie regresja kodu aplikacji.
+
+- Zmiany: .gitattributes 41 linii (text=auto z wyjatkami binarnymi i wymuszonym eol=lf dla .sh); tools/create-deployment-package.sh +8 linii strazy CRLF w kalibrach .sh (liczenie przez tr -d -c CR i wc -c, bez zalamania pipefail na grep -q); tools/create-release-manifest.ps1 pisze manifest bez BOM (UTF-8 BOM lamal parser JSON w CI); tools/test-deployment-package.sh +16 linii asercji CRLF i naprawiony harness.
+
+- Weryfikacja: lokalne strazniki tools/test-deployment-package.sh zielone; paczki zbudowane po v101 nie zawieraja CR w plikach .sh, co odblkowalo wdrozenie opisane w [v103]. Kod aplikacyjny nietkniety; mierniki bez zmian.
 ## [v100] - 2026-11-13 - Commit skumulowanych warstw v73-v97 + usuwanie legacy (K5)
 
 - Zakres: tura porzadkowa decyzja usera (K5 = porzadki wykonaj). Commit 57b6678 wkłada do historii skumulowane warstwy v73-v97 (API/UI/klient/tools/data, 169 zmian w drzewie) wraz z dokumentacja v98-v99. Commit 32aa2f2 usuwa katalogi legacy game/, play/, bots/, server/, admin-panel/ i plik koniec, zastapione przez src/ oraz client-stride/.

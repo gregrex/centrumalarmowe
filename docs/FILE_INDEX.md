@@ -1894,3 +1894,28 @@
 - Pomiar po K5: build Release 0/0, API 586/586, UI 725/725; pokrycie 101/4/1 przeliczone niezaleznie.
 
 - Uwagi: push NIE wykonany (brak uwierzytelnienia do origin). Dalej = R3 wdrozenie na gbcom2 (zgoda usera) i R4 emulator.
+## V103 additions (R3 wdrozenie na gbcom2 + rotacja sekretow + scrub serwera)
+
+- docs/CHANGELOG.md:7 - NOWY blok [v103]; domkniete luki wpisami [v102] (docs/CHANGELOG.md:45) i [v101] (docs/CHANGELOG.md:53), ktore nie istnialy mimo commitow 05c720b i f1620b8; [v100] przesuniety na docs/CHANGELOG.md:60. Plik 1721 linii.
+
+- docs/deployment/STATUS.md:165 - stary naglowek "Operacje do zatwierdzenia" przenaznaczony na "HISTORIA (dotyczy paczki e732eae00923, ktorej NIE wdrozono)"; docs/deployment/STATUS.md:176 - NOWY blok "Stan biezacy po R3" (wdrozenie, rotacja, scrub, smoke 200, rollback). Plik 191 linii.
+
+- docs/PLAN-DOKONCZENIA-PROJEKTU.md:230 - naglowek metryk na "stan po v103"; docs/PLAN-DOKONCZENIA-PROJEKTU.md:125 - R3 oznaczone ZROBIONE 2026-11-13; docs/PLAN-DOKONCZENIA-PROJEKTU.md:66 - mapa R4 (DECYZJA usera: emulator zamiast fizy); docs/PLAN-DOKONCZENIA-PROJEKTU.md:136 - INPUTY R5 (AdMob pub odcisk ebc8aa9bdb dl. 20, client id 3455298110, odciski APK). Plik 336 linii.
+
+- docs/11_POSTEP_PRAC.md:1611 - NOWA Sesja 93. Plik 1633 linii.
+
+- Skrypty operacyjne (artifacts/, gitignored, LF): server-rotate-secrets.sh, server-fix-rotation.sh, server-verify-rotation2.sh (najpelniejszy zestaw dowodow), server-verify-db.sh, server-env-keys.sh, server-web-and-verify.sh, server-scrub-plaintexts.sh, server-legacy-refcheck.sh, test-escape-sql.sh oraz pomiary measure-build.txt, measure-api.txt, measure-ui.txt.
+
+- BUG NAPRAWIONY: artifacts/server-rotate-secrets.sh mial blad literalu w ALTER USER z podwojnymi cudzyslowami wokolo hasla, przez co Postgres traktowal haslo jako identyfikator. Teraz artifacts/server-rotate-secrets.sh:37 eskapuje apostrofy do literalu SQL, a artifacts/server-rotate-secrets.sh:38 buduje ALTER USER "user" WITH PASSWORD 'haslo'. Dowod: artifacts/test-escape-sql.sh zwraca ALTER USER "alarm112_user" WITH PASSWORD 'a''bC!#(test)' dla hasla z apostrofem; bash -n = exit 0.
+
+- PORZADKI K5 lokalne: usuniete 114 plikow / 689,6 MB starszych paczek i sidecarow z artifacts/ci/deploy; zostala tylko paczka centrum-alarmowe-05c720b48890.tar.gz (24 087 905 B, sha256 ad1026213368550a0fbc3af91e8e8df8d4552a7f5254c340bcd3436805670b23) plus .sha256 i archive-entries.txt. Katalog 23,1 MB; dysk D: 56,20 GB wolne.
+
+- SERWER (scrub): usuniete plaintexty haslo.md, reklamakey.txt, Dane serwera.txt i logi buildowe; backup /home/ubuntu/backups/centrum-alarmowe/scrub-20261113T081645Z (0700); referencji legacy 0; /opt/apps/centrum-alarmowe 56 MB; dysk 6,0 GB wolne (94 proc).
+
+- MIGRACJE na gbcom2: schema_migrations 26, seed_migrations 24, tabel 59. Uwaga: schema_migrations NIE ma kolumny id, wiec nie sortowac po id.
+
+- POMIAR na 05c720b: build Release 0 bledow / 0 ostrzezen (13,53 s); Alarm112.Api.Tests 586/586 (32 s); UI 725/725 (286 ms).
+
+- Straznik zapisu docs: skan CJK (zakresy U+3000-U+9FFF, U+FF00-U+FFEF, U+2E80-U+2EFF) = 0 trafien w CHANGELOG, POSTEP, STATUS, PLAN, FILE_INDEX.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git). Plaintext sekretow do odebrania scp i usuniecia z serwera: /home/ubuntu/centrum-alarmowe-secrets-20261113T081027Z.txt. Haslo biuro@gbcom.pl NIE zrotowane (brak konsoli poczty, wymagana zmiana rece przez usera). Dalej = commit docs, marker BUILD_INFO w deploy/ovh/deploy-update.sh, R4 emulator, R5 reklamy/platnosci/prawo.

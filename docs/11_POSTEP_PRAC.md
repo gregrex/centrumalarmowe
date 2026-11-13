@@ -1608,3 +1608,26 @@
 
 - Uwagi: push NIE wykonany (brak tokenu do origin na tej maszynie). Zgody usera w tej turze: R3 = deploy na gbcom2, R4 = emulator, rotacja sekretow = tak. v100 = tura porzadkowa (K5), kod nietkniety.
 
+## Sesja 93 - v103 R3 wdrozenie na gbcom2 + rotacja sekretow + scrub serwera - OK
+
+- Stan startu: HEAD 05c720b (v102), drzewo czyste. Wczesniejsza probe deployu failowala przez CRLF w plikach .sh paczki (2301 bajtow CR w deploy-update.sh). Zgody usera w tej turze: R3 = deploy na gbcom2, K5 = porzadki, R4 = emulator, rotacja sekretow = tak, czytanie D:\projekty_start\Prompty\* = zgoda.
+
+- Wdrozenie: paczka centrum-alarmowe-05c720b48890.tar.gz (24 087 905 B, SHA-256 ad1026213368550a0fbc3af91e8e8df8d4552a7f5254c340bcd3436805670b23) na 51.38.129.135 przez deploy/ovh/deploy-update.sh; suma zweryfikowana na serwerze; kontenery db, api, web healthy; smoke https://api.centrumalarmowe.gbcom.pl/health, /health/ready, https://centrumalarmowe.gbcom.pl/health, /, /login = 200.
+
+- Migracje po wdrozeniu: 26 schema, 24 seeds, 59 tabel; tabele warstw coop, telemetrii i CMS dostepne (content_access_grants, content_bundle_audit, content_bundle_versions, liveops_feedback, session_invites, session_members, session_memberships, telemetry_event_log, telemetry_events); telemetry_event_log i session_memberships = 0 wierszy jako poprawny stan braku ruchu.
+
+- Rotacja sekretow (tylko centrum-alarmowe): POSTGRES_PASSWORD, JWT_SIGNING_KEY i ADMIN_PASSWORD wygenerowane openssl rand -hex na serwerze. Mierzone dowody: nowe haslo DB new_ok przez siec aplikacji, stare SQLSTATE 28P01; login admina 302 dla nowego i 401 dla starego; odcisk hasla w .env rowny env kontenera db rowny ConnectionStrings__Main w api. Dokumenty trzymaja odciski sha256[0:12]: nowe 1ded34da5b48/48, bb8ff41d2cc0/96, 13013fb72676/32; stare f11d9aa951cb/37, 31e43009266e/69, eda209d0dee0/32.
+
+- Pułapka pomiarowa: pg_hba.conf ma local, 127.0.0.1 i ::1 jako trust, totez testy hasla z wewnatrz hosta sa bezwartosciowe; wlasciwy test idzie przez docker run --network centrum_alarmowe_internal na scram-sha-256.
+
+- Scrub serwera: plaintexty i katalogi legacy (haslo.md, reklamakey.txt, Dane serwera.txt, api5099.*.log, build_*.txt, admin-panel/, bots/, game/, server/) wyniesione do /home/ubuntu/backups/centrum-alarmowe/scrub-20261113T081645Z (0700); kontrola referencji w caddy, systemd i deploy = 0 trafien; /opt/apps/centrum-alarmowe 56 MB; dysk 6,0 GB wolne (94 %).
+
+- Decyzja wersyjna: v26 to kontrakt API (OperationalHealth.cs:10, ApiVersioningMiddleware.cs:242, alias /api/v26) i asercja w czterech testach, wiec NIE podbijamy do v27; tozsamosc deployu ma isc do markera BUILD_INFO w deploy/ovh/deploy-update.sh (marker jeszcze NIE wykonany).
+
+- Pomiar po turze: build Alarm112.sln -c Release 0 bledow / 0 ostrzezen, API 586/586, UI 725/725, wszystko na HEAD 05c720b (kod nietkniety).
+
+- Porzadki lokalne: usunieto 114 plikow starszych paczek i sidecarow w artifacts/ci/deploy (689,6 MB), zostaje wdrozona paczka 05c720b48890 (24 087 905 B) plus sidecar, katalog 23,1 MB.
+
+- Dokumentacja: docs/CHANGELOG.md [v103] plus domkniete wpisy [v101] i [v102]; docs/deployment/STATUS.md blok biezacy po R3; docs/PLAN-DOKONCZENIA-PROJEKTU.md R3 ZROBIONE, R4 mapa emulatora, metryki po v103; docs/FILE_INDEX.md sekcja V103; ten plik Sesja 93.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin). Zostaje: marker BUILD_INFO w deploy-update.sh, R4 emulator (JAVA_HOME z Android Studio jbr, AVD CodexDruhMobileQaApi36), R5 reklamy, platnosci i prawo. Dziura do zamkniecia przez usera: haslo biuro@gbcom.pl w SerwerDane.txt i Mail.txt nie zostalo zrotowane, bo nie ma konsoli poczty.
