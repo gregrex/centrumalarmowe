@@ -40,5 +40,7 @@ if ([System.IO.Path]::IsPathRooted($OutputPath)) {
 
 $outputDirectory = Split-Path -Parent $outputFullPath
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-$manifest | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $outputFullPath -Encoding utf8
+$manifestJson = $manifest | ConvertTo-Json -Depth 32
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($outputFullPath, ($manifestJson + [Environment]::NewLine), $utf8NoBom)
 Write-Output "Release manifest written for ${revision}: $outputFullPath"

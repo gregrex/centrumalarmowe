@@ -82,6 +82,14 @@ for required in deploy/ovh/compose.production.yml src/Alarm112.Api/Dockerfile sr
   }
 done
 
+# Guard: shell scripts inside the package must use LF (CRLF breaks bash on the server).
+# CR bytes are counted (grep -q plus pipefail would report a false negative on SIGPIPE).
+CRLF_SH_COUNT="$(LC_ALL=C tar -xzOf "$ARCHIVE" --wildcards '*.sh' | LC_ALL=C tr -d -c '\r' | wc -c)"
+if [[ "${CRLF_SH_COUNT// /}" != "0" ]]; then
+  echo "CRLF line endings detected in shell scripts of the source package (CR bytes: $CRLF_SH_COUNT). Fix .gitattributes (eol=lf) and rebuild." >&2
+  exit 1
+fi
+
 cp "$MANIFEST" "$MANIFEST_COPY"
 (cd "$OUTPUT_DIR" && sha256sum "$ARCHIVE_NAME" > "$(basename "$CHECKSUMS")")
 (cd "$OUTPUT_DIR" && sha256sum --check --strict "$(basename "$CHECKSUMS")")
