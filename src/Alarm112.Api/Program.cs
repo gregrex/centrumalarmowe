@@ -267,6 +267,15 @@ app.UseSecurityHeaders();
 // Correlation ID — assign/propagate X-Correlation-Id for every request
 app.UseCorrelationId();
 
+// Versioning API: kanon /api/v1/<zasob>, aliasy /api/v26 i sciezki bez wersji dostaja naglowki deprecacji.
+app.UseApiVersioning();
+
+// Routing musi isc DOPIERO po versioningu: w trybie minimal hosting UseRouting jest
+// dokladany automatycznie na sam poczatek rurociagu, przez co przepisana sciezka
+// /api/v1/<zasob> nie zostalaby jeszcze dopasowana do trasy /api/<zasob>.
+// Jawne UseRouting ustawia routing w wlasciwym miejscu (przed CORS, limiterem i auth).
+app.UseRouting();
+
 // Audit logging for all mutating requests (POST/PUT/PATCH/DELETE)
 app.UseAuditLogging();
 
@@ -431,6 +440,7 @@ app.MapContentEndpoints();
 app.MapCampaignEndpoints();
 app.MapMissionEndpoints();
 app.MapQuickPlayEndpoints();
+app.MapCoopLobbyEndpoints();
 app.MapHudEndpoints();
 app.MapShowcaseEndpoints();
 app.MapLocalizedContentEndpoints();

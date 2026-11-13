@@ -8,14 +8,14 @@ import { test, expect } from '@playwright/test';
 test.describe('Session full flow', () => {
   test('Complete flow: create → get snapshot → dispatch → verify success', async ({ request }) => {
     // Step 1: Create demo session
-    const createResp = await request.post('/api/sessions/demo');
+    const createResp = await request.post('/api/v1/sessions/demo');
     expect(createResp.status()).toBe(200);
     const created = await createResp.json();
     const sessionId: string = created.sessionId;
     expect(sessionId).toBeTruthy();
 
     // Step 2: Get snapshot
-    const snapResp = await request.get(`/api/sessions/${sessionId}`);
+    const snapResp = await request.get(`/api/v1/sessions/${sessionId}`);
     expect(snapResp.status()).toBe(200);
     const snap = await snapResp.json();
     expect(snap.sessionId).toBe(sessionId);
@@ -42,7 +42,7 @@ test.describe('Session full flow', () => {
     }
 
     // Step 4: Dispatch
-    const actionResp = await request.post(`/api/sessions/${sessionId}/actions`, {
+    const actionResp = await request.post(`/api/v1/sessions/${sessionId}/actions`, {
       data: {
         sessionId,
         actorId: 'player-1',
@@ -57,7 +57,7 @@ test.describe('Session full flow', () => {
     expect(actionResult.success).toBe(true);
 
     // Step 5: Verify snapshot was really mutated
-    const updatedSnapResp = await request.get(`/api/sessions/${sessionId}`);
+    const updatedSnapResp = await request.get(`/api/v1/sessions/${sessionId}`);
     expect(updatedSnapResp.status()).toBe(200);
     const updatedSnap = await updatedSnapResp.json();
 
@@ -69,8 +69,8 @@ test.describe('Session full flow', () => {
   });
 
   test('Multiple sessions are isolated', async ({ request }) => {
-    const r1 = await request.post('/api/sessions/demo');
-    const r2 = await request.post('/api/sessions/demo');
+    const r1 = await request.post('/api/v1/sessions/demo');
+    const r2 = await request.post('/api/v1/sessions/demo');
     const s1 = (await r1.json()).sessionId;
     const s2 = (await r2.json()).sessionId;
     expect(s1).not.toBe(s2);
@@ -79,8 +79,8 @@ test.describe('Session full flow', () => {
 
 test.describe('Bot Director integration', () => {
   test('Session has bot-filled roles in snapshot', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
-    const snap = await (await request.get(`/api/sessions/${(await created.json()).sessionId}`)).json();
+    const created = await request.post('/api/v1/sessions/demo');
+    const snap = await (await request.get(`/api/v1/sessions/${(await created.json()).sessionId}`)).json();
     // The demo session should have at least some players/bots
     expect(snap).toBeTruthy();
   });

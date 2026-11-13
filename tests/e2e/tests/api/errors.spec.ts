@@ -6,19 +6,19 @@ import { test, expect } from '@playwright/test';
  */
 
 test.describe('Error handling', () => {
-  test('GET /api/nonexistent returns 404', async ({ request }) => {
-    const response = await request.get('/api/nonexistent-endpoint-xyz');
+  test('GET /api/v1/nonexistent returns 404', async ({ request }) => {
+    const response = await request.get('/api/v1/nonexistent-endpoint-xyz');
     expect(response.status()).toBe(404);
   });
 
-  test('GET /api/sessions/nonexistent-id does not crash server (returns 4xx or 200)', async ({ request }) => {
-    const response = await request.get('/api/sessions/nonexistent-session-id-12345');
+  test('GET /api/v1/sessions/nonexistent-id does not crash server (returns 4xx or 200)', async ({ request }) => {
+    const response = await request.get('/api/v1/sessions/nonexistent-session-id-12345');
     // Should gracefully return 404 or similar, not crash with 500
     expect(response.status()).toBeLessThan(500);
   });
 
-  test('POST /api/sessions/{id}/actions with missing fields returns 4xx not 500', async ({ request }) => {
-    const response = await request.post('/api/sessions/bad-id/actions', {
+  test('POST /api/v1/sessions/{id}/actions with missing fields returns 4xx not 500', async ({ request }) => {
+    const response = await request.post('/api/v1/sessions/bad-id/actions', {
       data: {},
     });
     // Bad request or not found — but not a server crash

@@ -190,4 +190,20 @@ public class RoundFlowModelTests
         Assert.Equal(5, m.SlaBreaches);
         Assert.Equal(200, m.SlaPenalty);
     }
+
+    [Fact]
+    public void FinishWithServerGrade_TrimsNarrative_AndStartClearsIt()
+    {
+        var m = new RoundFlowModel();
+        m.Start("s"); m.BeginActive(); m.BeginRecovery();
+        m.FinishWithServerGrade(new RoundGrade('A', 3, RoundOutcome.Success, null), 0, "  Top  ", "");
+        Assert.Equal("Top", m.BestMoment);
+        Assert.Null(m.BiggestRisk);
+
+        m.Retry(useVariant: false);
+        m.BeginActive(); m.BeginRecovery();
+        m.FinishWithServerGrade(new RoundGrade('A', 3, RoundOutcome.Success, null));
+        Assert.Null(m.BestMoment);
+        Assert.Null(m.BiggestRisk);
+    }
 }

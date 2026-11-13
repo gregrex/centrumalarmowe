@@ -12,12 +12,18 @@ public sealed class OperationsBoardService : IOperationsBoardService
     private readonly ISessionStore _store;
     private readonly IDistributedCacheService _cache;
     private readonly ISharedActionCoordinator _sharedActions;
+    private readonly IIncidentCategoryCatalog? _categories;
 
-    public OperationsBoardService(ISessionStore store, IDistributedCacheService cache, ISharedActionCoordinator sharedActions)
+    public OperationsBoardService(
+        ISessionStore store,
+        IDistributedCacheService cache,
+        ISharedActionCoordinator sharedActions,
+        IIncidentCategoryCatalog? categories = null)
     {
         _store = store;
         _cache = cache;
         _sharedActions = sharedActions;
+        _categories = categories;
     }
 
     public Task<ActiveIncidentBoardDto> GetActiveIncidentsAsync(string sessionId, CancellationToken cancellationToken)
@@ -76,11 +82,12 @@ public sealed class OperationsBoardService : IOperationsBoardService
 
     // ── V26: Operator intake state ────────────────────────────────────────────
 
-    public Task<OperatorIntakeStateDto> GetOperatorIntakeStateAsync(string? missionId, CancellationToken cancellationToken)
+    public async Task<OperatorIntakeStateDto> GetOperatorIntakeStateAsync(string? missionId, CancellationToken cancellationToken)
     {
         var resolved = string.IsNullOrWhiteSpace(missionId) ? "mission.01.showcase" : missionId;
+        var rules = await ResolveCategoryRulesAsync(cancellationToken);
 
-        IReadOnlyList<OperatorIntakeCardDto> cards = new[]
+        var intakeRows = new[]
         {
             new OperatorIntakeCardDto(
                 "inc.medical.001", "incident.medical.chest-pain.title",
@@ -107,6 +114,14 @@ public sealed class OperationsBoardService : IOperationsBoardService
                 RequiresSharedAction: false, AssignedUnitId: null),
         };
 
+        IReadOnlyList<OperatorIntakeCardDto> cards = intakeRows
+            .Select(row =>
+            {
+                var entry = rules.Resolve(row.Category);
+                return row with { Category = entry.Key, CategoryLabel = entry.Label };
+            })
+            .ToList();
+
         var overallState = cards.Any(c => c.CardState == "escalated") ? "escalated"
             : cards.Any(c => c.CardState == "fail") ? "fail"
             : cards.Any(c => c.CardState == "active") ? "active"
@@ -121,9 +136,10 @@ public sealed class OperationsBoardService : IOperationsBoardService
             EscalatedCount: cards.Count(c => c.CardState == "escalated"),
             FailCount: cards.Count(c => c.CardState == "fail"),
             MaxVisibleCards: 3,   // mobile portrait limit
-            Cards: cards);
+            Cards: cards,
+            CategoryOptions: IncidentCategoryPolicy.OptionsFor(rules, cards));
 
-        return Task.FromResult(dto);
+        return dto;
     }
 
     // ── V26: Dispatcher unit cooldowns ────────────────────────────────────────
@@ -184,19 +200,21 @@ public sealed class OperationsBoardService : IOperationsBoardService
     // ── V26: Session-based operator HUD ─────────────────────────────────────────
 
     /// <inheritdoc/>
-    public Task<OperatorIntakeStateDto> GetOperatorIntakeFromSessionAsync(string sessionId, CancellationToken cancellationToken)
+    public async Task<OperatorIntakeStateDto> GetOperatorIntakeFromSessionAsync(string sessionId, CancellationToken cancellationToken)
     {
         var session = _store.TryGet(sessionId);
         if (session is null)
         {
-            return Task.FromResult(new OperatorIntakeStateDto(
+            return new OperatorIntakeStateDto(
                 SessionId: sessionId, MissionId: "unknown",
                 OverallState: "empty",
                 EmptyCount: 0, ActiveCount: 0, EscalatedCount: 0, FailCount: 0,
                 MaxVisibleCards: 3,
-                Cards: Array.Empty<OperatorIntakeCardDto>()));
+                Cards: Array.Empty<OperatorIntakeCardDto>(),
+                CategoryOptions: Array.Empty<OperatorIntakeCategoryOptionDto>());
         }
 
+        var rules = await ResolveCategoryRulesAsync(cancellationToken);
         var cards = session.Incidents.Select(inc =>
         {
             var cardState = inc.Status switch
@@ -214,15 +232,17 @@ public sealed class OperationsBoardService : IOperationsBoardService
                 _          => "low"
             };
 
+            var entry = rules.Resolve(inc.Category);
             return new OperatorIntakeCardDto(
                 IncidentId: inc.IncidentId,
                 TitleKey: inc.Title,
-                Category: inc.Category,
+                Category: entry.Key,
                 CardState: cardState,
                 Priority: priority,
                 EscalationCountdownSeconds: cardState == "active" ? 120 : null,
                 RequiresSharedAction: inc.Severity == "critical",
-                AssignedUnitId: null);
+                AssignedUnitId: null,
+                CategoryLabel: entry.Label);
         }).ToList();
 
         var overallState = cards.Any(c => c.CardState == "escalated") ? "escalated"
@@ -239,10 +259,19 @@ public sealed class OperationsBoardService : IOperationsBoardService
             EscalatedCount: cards.Count(c => c.CardState == "escalated"),
             FailCount: cards.Count(c => c.CardState == "fail"),
             MaxVisibleCards: 3,
-            Cards: cards);
+            Cards: cards,
+            CategoryOptions: IncidentCategoryPolicy.OptionsFor(rules, cards));
 
-        return Task.FromResult(dto);
+        return dto;
     }
+
+    // ── V26: Operator intake category dictionary ──────────────────────────────
+
+    /// <summary>Slownik kategorii dla migawki operatora; brak rejestrowanego katalogu = defaulty MVP.</summary>
+    private async Task<IncidentCategoryRules> ResolveCategoryRulesAsync(CancellationToken cancellationToken)
+        => _categories is null
+            ? IncidentCategoryPolicy.Default()
+            : await _categories.GetRulesAsync(cancellationToken);
 
     // ── V26: Session-based dispatcher HUD ────────────────────────────────────────
 
@@ -260,7 +289,7 @@ public sealed class OperationsBoardService : IOperationsBoardService
         var unitStatuses = new List<DispatcherUnitStatusDto>();
         foreach (var unit in session.Units)
         {
-            var cooldownKey = $"dispatch:cooldown:{unit.UnitId}";
+            var cooldownKey = $"dispatch:cooldown:{sessionId}:{unit.UnitId}";
             var cooldownEntry = await _cache.GetAsync<DispatchCooldownEntry>(cooldownKey, cancellationToken);
             var cooldownRemaining = cooldownEntry is not null && cooldownEntry.ExpiresAt > DateTimeOffset.UtcNow
                 ? (int)(cooldownEntry.ExpiresAt - DateTimeOffset.UtcNow).TotalSeconds

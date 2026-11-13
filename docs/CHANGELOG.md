@@ -4,7 +4,525 @@
 
 ---
 
-## [v72] - 2026-11-12 - Domkniecie dryfu id mapy w contencie runtime (R2.1)
+## [v99] - 2026-11-13 - Aktualizacja metryk PLAN + literowka (docs-only)
+
+- Zakres: tura porzadkowa dokumentacji (bez zmian w kodzie). Zamknieto dlug dokumentacyjny wskazany w docs/PLAN-DOKONCZENIA-PROJEKTU.md:70 - przestarzala sekcja Status i mierniki (stan po v61) z nieaktualnymi liczbami (451/451 API, 243/243 UI) zastapiona zwartym blokiem stan po v98 z aktualnymi, zweryfikowanymi miernikami; PLAN nie duplikuje juz logu per-wersji (jedno zrodlo historii to docs/CHANGELOG.md).
+- Poprawka: literowka w przypisie talli - docs/REQUIREMENTS_COVERAGE_MATRIX.md:211 z wdocs na w docs.
+- Autorytet: liczby 725/725 (UI), 544/544 (API), build 0/0 i pokrycie 101/4/1 zgodne z docs/CHANGELOG.md [v97] i [v98]; kod nietkniety.
+- Dokumenty: docs/PLAN-DOKONCZENIA-PROJEKTU.md sekcja Status i mierniki (linia 227) przepisana; docs/REQUIREMENTS_COVERAGE_MATRIX.md:211 literowka; ten plik dostaje [v99]; docs/FILE_INDEX.md sekcja V99; docs/11_POSTEP_PRAC.md Sesja 91.
+- Uwagi: kod nietkniety; UI 725/725, API 544/544, build 0/0 aktualne; push NIE wykonany; w drzewie lacznie v73-v99. Dalej = R3 (zapis na gbcom2) wymaga ZGODY usera; R4/R5 = blokery sprzetowe i decyzyjne.
+
+## [v98] - 2026-11-13 - Spojnosc talli pokrycia + checkpoint K2 (docs-only)
+
+- Zakres: tura porzadkowa dokumentacji (bez zmian w kodzie). Skorygowano przestarzala tabele `## Podsumowanie statystyk` w docs/REQUIREMENTS_COVERAGE_MATRIX.md:197 (wczesniej wskazana jako dlug dokumentacyjny w docs/PLAN-DOKONCZENIA-PROJEKTU.md:31). Deterministycznie przeliczono statusy per sekcja z ciala macierzy.
+- Autorytet: przeliczenie wylacznie o wierszach ciala (sekcje `## 1.`..`## 10.`), bez zgadywania; legenda (linie 12-14) wykluczona; ZADEN wymaganie nie zostal zamkniety kodem w tej turze.
+- Pomiar ciala: 101 DONE, 4 PARTIAL (Networking/SignalR - fizyczne urzadzenie; Redis - smoke Docker; Autentykacja API - opcjonalna per srodowisko; Sekrety user-secrets - poprawne przez konstrukcje), 1 MISSING (E2E Appium OUT-OF-SCOPE). Tabela skorygowana: Backend API 42/0/0, AI Boty 6/0/0, Session State 5/0/0, Admin Web 10/0/0, Stride Client 13/1/0, Infrastruktura 8/1/0, Content Pipeline 4/0/0, Testy 7/0/1, Role/Uprawnienia 2/1/0, Bezpieczenstwo 4/1/0; RAZEM 101/4/1.
+- Checkpoint K2: ostatni PARTIAL w kliencie (home hub :115) domkniety w v97. K2 wyczerpany; pozostale PARTIAL nie sa kubelek model+test+render. R0/R1/R2 lokalnie zamkniete; dalsza pelna oś postepu wymaga zgody usera na R3 (zapis na gbcom2) - brak zgody = brak operacji zapisu.
+- Dokumenty: docs/REQUIREMENTS_COVERAGE_MATRIX.md tabela skorygowana + przypis; docs/PLAN-DOKONCZENIA-PROJEKTU.md odswiezony pomiar pokrycia i zamkniecie dlugu talli; ten plik dostaje [v98]; docs/FILE_INDEX.md sekcje V98; docs/11_POSTEP_PRAC.md Sesja 90.
+- Uwagi: kod nietkniety - UI 725/725 i build 0/0 aktualne; API 544/544 bez zmian; push NIE wykonany; w drzewie lacznie v73-v98.
+
+## [v97] - 2026-11-13 - Home hub (K2: home hub docs/REQUIREMENTS_COVERAGE_MATRIX.md:115)
+
+- Zakres: menu Home nie mialo warstwy centrum gotowosci (profil, mety, hero continue/quick, siatka kart, status transportu). Dodano silnikowo-niezalezny model home hub i projekcje w renderze Home; wiersz docs/REQUIREMENTS_COVERAGE_MATRIX.md:115 (Main menu / home hub) przeszedl PARTIAL -> DONE (v97). src/** nietkniety.
+- Autorytet: home hub to projekcja klienta; liczby mety (poziom/XP/waluty/sygnaly) naleza do serwera meta/progression (docs/ui/20), VerticalSlice() to wierny mirror MVP, a SessionNetworkClient nie ma transportu mety = punkt integracji. Wejscia pozostaja w hit-ramach HomeWidgetRow (continue/quick to widgety menu); hero i siatka to prezentacja disjoint z inputem (wzorzec v95/v96).
+- Implementacja: NOWY engine-free client-stride/Alarm112.Game/Scripts/UI/HomeHubModel.cs (enum HomeTransport {Offline,Reconnecting,Online}; record HomeMetaSnapshot + VerticalSlice(); recordy HomeCell/HeroCard/HomeCard; class HomeHubModel: Load/SetTransport/VersionBuildLabel, TopBar(), ContinueCard()/QuickPlayCard(), CardGrid(), StatusLabel() z priorytetem transport->reward->locked->coop->active->first launch, StatusIsWarning(), TransportLabel()). MenuFlowController.cs: pole HomeView (HomeHubModel). StrideHudRenderSystem.cs: DrawHome() przepisany (top-bar + meta TopBar(), hero continue/quick, siatka CardGrid() 2x2, status + TransportLabel(); zachowana lista WIDZETY przez HomeWidgetRow i stopka VersionBuildLabel + hint).
+- Pomiar biezacy: dotnet test tests/Alarm112.Game.UI.Tests = 725/725 z bazy 712 (trzynascie faktow HomeHubModelTests), dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug = 0 bledow i 0 ostrzezen; src nietkniety, wiec baza API 544/544 bez zmian.
+- Straznicy: tests/Alarm112.Game.UI.Tests/HomeHubModelTests.cs - trzynascie faktow (mirror offline+warning, TopBar cztery wiersze, ContinueCard brak/dostepna, QuickPlay, CardGrid campaign 0/1 vs locked warn, coop unavailable warn, reward pending, priorytet StatusLabel, first launch vs returning, TransportLabel trzy stany, Load(null)+VersionBuildLabel).
+- Dokumenty: ten plik dostaje [v97]; NOWY docs/implementation/72_HOME_HUB.md; docs/FILE_INDEX.md dostaje sekcje V97; docs/REQUIREMENTS_COVERAGE_MATRIX.md:115 zamyka sie do DONE (v97); docs/PLAN-DOKONCZENIA-PROJEKTU.md zamyka home hub w K2 (kubelek K2 domkniety) i podnosi baseline UI do 725.
+- Decyzje projektowe: home hub jako projekcja na autorytecie Home/MenuFlowController (liczby = serwer meta, VerticalSlice mirror, Load/SetTransport punkt integracji); SetTransport = uczciwy offline/reconnect; hero (continue/quick) i siatka prezentuja, ale nie podwajaja wejsc (wejcia zostaja przez hit-ramy HomeWidgetRow); WinForms DemoScreen nietkniety; src/** nietkniety.
+- Uwagi: push NIE wykonany; w drzewie roboczym lacznie v73-v97 (commity czekaja na zgode usera). MVP: bez zywego stanu party/XP/walut/nagrod (Load/SetTransport = punkt integracji z serwera meta), bez animacji/arta kart, bez home hub w WinForms DemoScreen, bez testu na fizycznym urzadzeniu.
+
+## [v96] - 2026-11-13 - Ekran splasza startowego (K2: splash docs/REQUIREMENTS_COVERAGE_MATRIX.md:114)
+
+- Zakres: gra startowala od razu do menu Home bez ekranu powitalnego - nie bylo splasza z brandingiem i wczesna meta builda/statusu. Dodano silnikowo-niezalezny model splasza i projekcje jako pelnoekranowy overlay na Home; wiersz docs/REQUIREMENTS_COVERAGE_MATRIX.md:114 (Splash screen) przeszedl PARTIAL -> DONE (v96). src/** nietkniety.
+- Autorytet: splash to prezentacja klienta (branding + meta builda), NIE autorytet serwera sesji. Autorytet nawigacji menu pozostaje w MenuFlowController/Home; RequestNavigate(Home) jest wywolywany PRZED splaszem, wiec pod spodem splasza autorytet Home dziala normalnie. Domyslny status backendu to szczery "BACKEND: TRYB LOKALNY" dopoki klient nie potwierdzi polaczenia.
+- Implementacja: NOWY engine-free client-stride/Alarm112.Game/Scripts/UI/SplashScreenModel.cs (record SplashCue(Label,Value) + class SplashScreenModel: consty Title "112", Subtitle "CENTRUM ALARMOWE", Tagline, VersionLabel "0.1.0", BuildLabel "vertical-slice", CtaLabel "DALEJ"; BackendModeLabel (domyslnie BACKEND: TRYB LOKALNY), NoteBackendReachable(bool) (przelacza POLACZONY/LOKALNY jako punkt integracji), Cues() zwraca 4 wiersze WERSJA/BUILD/STATUS/WEJSCIE). MenuFlowController.cs: enum MenuOverlay zyskal Splash (None, Splash, Ftue, Settings), pole SplashView, StartSplash() oraz dismiss splasza jako pierwsza galaz w Advance(). UiScreenLayout.cs: SplashDismissTarget() = pelnoekranowa ramka tapu (Advance). StrideHudRenderSystem.cs: DrawSplash() (Fill ColNavy, Title ColRed, Subtitle ColWhite, Tagline ColMuted, petla Cues() label ColMuted + value ColCyan, karta CTA ColPanel + akcent ColRed, footer BUILD + BuildLabel); DrawOverlay() gaiaz if Overlay==Splash PRZED tlem 0.55f; LoadContent() StartSplash() po RequestNavigate(Home); RebuildHitMap() gaiaz Splash -> SplashDismissTarget().
+- Pomiar biezacy: dotnet test tests/Alarm112.Game.UI.Tests = 712/712 z bazy 705 (siedem faktow SplashScreenModelTests), dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug = 0 bledow i 0 ostrzezen; src nietkniety, wiec baza API 544/544 bez zmian.
+- Straznicy: tests/Alarm112.Game.UI.Tests/SplashScreenModelTests.cs - siedem faktow (branding Title/Subtitle/Tagline, VersionLabel, domyslny status LOKALNY, toggle POLACZONY/LOKALNY przez NoteBackendReachable, Cues() = 4 wiersze, rzed STATUS sledzi toggle).
+- Dokumenty: ten plik dostaje [v96]; NOWY docs/implementation/71_SPLASH_SCREEN.md; docs/FILE_INDEX.md dostaje sekcje V96; docs/REQUIREMENTS_COVERAGE_MATRIX.md:114 zamyka sie do DONE (v96); docs/PLAN-DOKONCZENIA-PROJEKTU.md zamyka splash w K2 i podnosi baseline UI do 712.
+- Decyzje projektowe: splash jako overlay MenuOverlay.Splash na inicjalnym Home, NIE jako nowy stan MenuFlowState - mniejszy ripple w routerze, overlay ma juz plumbing wejsc (Advance) i Draw, a Home pozostaje autorytetem pod spodem; VersionLabel to pojedynczy numer builda bedacy punktem integracji z Alarm112.Android/Ads/RewardedAdCoordinator.clientAppVersion.
+- Uwagi: push NIE wykonany; w drzewie roboczym lacznie v73-v96 (commity czekaja na zgode usera). MVP: splash bez live-statusu backendu (NoteBackendReachable = punkt integracji, nie podlaczony do drutu), bez animacji/arta logo i VFX, bez splasza w WinForms DemoScreen, bez synchronizacji VersionLabel z manifestem, bez testu na fizycznym urzadzeniu.
+
+---
+
+## [v95] - 2026-11-13 - Zaznaczanie pinezek mapy miasta (K2: mapa miasta)
+
+- Zakres: mapa miasta rysowala piny i trasy (autorytet drutu), ale dotkniecie pinezki nic nie robilo — nie bylo karty zdarzenia/jednostki (`docs/ui/12`) ani paska statusu miasta (`docs/ui/41`). Dodano silnikowo-niezalezny model zaznaczenia i projekcje w renderze; wiersz `docs/REQUIREMENTS_COVERAGE_MATRIX.md:119` (mapa miasta) przeszedl `PARTIAL` → `DONE (v95)`. `src/**` nietkniety.
+- Autorytet: geometrie i encje mapy definiuje drut — `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs` (`PullRuntimeMapAsync`) laczy `GET /city-map` (`CityMapDto`, geometria wezlow/tras, raz+retry) z `GET /api/v1/playable-runtime-map/demo` (`PlayableRuntimeMapDto`: Incidents/Units/Routes/CurrentZoneId). Render nie wymysla pozycji; autorytet prezentacji `client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs` (22 straznikow) i drut sa nietkniete. Decyzje, cooldowny i wysylke zastepow realizuje serwer (`DispatchActionService`).
+- Implementacja: NOWY engine-free `client-stride/Alarm112.Game/Scripts/UI/MapMarkerSelection.cs` (record `MapSelectionCard(Kind,EntityId,Title,StateLine,BadgeLine,HintLine)` + `static class MapMarkerSelection`: stale `DefaultTolerance` (0.06), `ResolveNearestMarker` (najblizszy pin w 0..1 w zasiegu, tie-break dolny indeks przy rownym dystansie), `ResolveMarkerAt`, `IsPresent` (autoczyszczenie), `BuildCard`/`BuildCardFor` (Badge/Hint zalezy od `IsCritical` znaczenie-od-typu: zdarzenie = severity, jednostka = bot-backfill, tak jak ustawia `RuntimeMapPresentation.Rebuild`), `StatusStrip` (liczy TYLKO piny: `ZGLOSZENIA n  KRYTYCZNE c  ZESPOLY u  BOTY b`). Render `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs`: pole `_selectedMapEntity`; w `HandlePointerInput` blok — przy `ActiveShift` i punkcie w `_mapRect` normalizuje wspolrzedne i ustawia `_selectedMapEntity` (disjoint z hit-ramami, panel nie traci); w `DrawRuntimeMap` highlight zaznaczonego pinu, pasek `StatusStrip` u gory mapy, karta (Panel + akcent `ColCyan` + 3 linie), autoczyszczenie gdy encja znika z drutu.
+- Pomiar biezacy: `dotnet test tests/Alarm112.Game.UI.Tests` = 705/705 z bazy 689 (szesnascie faktow `MapMarkerSelectionTests`), `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug` = 0 bledow i 0 ostrzezen; `src` nietkniety, wiec baza API 544/544 bez zmian.
+- Straznicy: `tests/Alarm112.Game.UI.Tests/MapMarkerSelectionTests.cs` — szesnascie faktow (`ResolveNearestMarker` tie-break i tolerancja, `ResolveMarkerAt`, `IsPresent`, `BuildCard`/`BuildCardFor` dla zdarzenia i jednostki, `StatusStrip`); `RuntimeMapPresentationTests` (22) nietkniete.
+- Dokumenty: ten plik dostaje `[v95]`; NOWY `docs/implementation/70_MAP_MARKER_SELECTION.md`; `docs/FILE_INDEX.md` dostaje sekcje V95; `docs/REQUIREMENTS_COVERAGE_MATRIX.md:119` zamyka sie do `DONE (v95)`; `docs/PLAN-DOKONCZENIA-PROJEKTU.md` zamyka mape w K2 i podnosi baseline UI do 705.
+- Decyzje projektowe: zaznaczenie = wskazanie lokalne (podswietlenie + karta + pasek), NIE akcja gry — decyzje i wysylka zostaja na serwerze; autoczyszczenie stalego zaznaczenia = edge case `docs/ui/12` (self-healing przy nowej rundzie); `RuntimeMapPresentation` i drut zostaly nietkniete (projekcja renderu nie zmienia autorytetu).
+- Uwagi: push NIE wykonany; w drzewie roboczym lacznie v73–v95 (commity czekaja na zgode usera). MVP: brak gestu przecigania pinezki, brak warstw/filtru mapy, brak akcji „wybierz jednostke i wyslij” z karty (punkt integracji `DispatchActionService`), brak paska media-tension/pojemnosci (brak zrodla w drucie mapy), brak testu na fizycznym urzadzeniu.
+
+---
+
+## [v94] - 2026-11-13 - Briefing scenariusza jako projekcja autorytetu serwera w pionowym ekranie briefu (K2: briefing)
+
+- Zakres: ekran Briefing przestal byc hardcodowanym szkieletem. Wczesniej `MenuFlowController.OpenBriefing` ustawial statyczny komunikat, a `StrideHudRenderSystem.DrawBriefing` rysowal fakty rozjechane z autorytetem serwera (bylo: „WIECZOR, DWA ZGLOSZENIA"; serwer niese misje `mission.01.03`, `storm_night`, `high`, 14 min). Dodano model projekcji i pelna projekcje sekcji `docs/ui/33`; wiersz `docs/REQUIREMENTS_COVERAGE_MATRIX.md:118` (briefing scenariusza) przeszedl `PARTIAL` → `DONE (v94)`. `src/**` nietkniety.
+- Autorytet: fakty briefu definiuje serwer — `src/Alarm112.Application/Services/MissionFlowService.cs` (`GetMissionBriefingAsync`) czyta `data/content/mission-briefing.v1.json` i serwuje `GET /api/mission-briefing/localized/demo` jako `MissionBriefingDto`/`LocalizedMissionBriefingDto` (`src/Alarm112.Api/Endpoints/LocalizedContentEndpoints.cs`). Klient nie wymysla faktow: `MissionBriefSource.VerticalSlice()` jest wiernym lustrem tego contentu. Autorytetu serwera nie ruszono.
+- Implementacja: NOWY engine-free `client-stride/Alarm112.Game/Scripts/UI/ScenarioBriefModel.cs` (record `MissionBriefSource` = mirror DTO + statyczne `VerticalSlice()`; `static class ScenarioBriefModel` z wlasciwosciami `MissionId/Title/DifficultyLabel/DifficultyIsHard/EstimatedLabel/WeatherLabel/TimeLabel/PrimaryObjectiveLines/SecondaryObjectiveLines/RiskLines/HotspotLines/RecommendedRoleChips/UnitChips/HasSecondaryObjectives/HasSpeaker/HotspotsPresent/SpeakerLine/HeroSummary`, `Load(source)` z null-fallbackiem i statycznymi mapperami `TitleFor/MapDifficulty/MapWeather/MapTime/MapEstimated/ObjectiveLabel/RiskLabel/UnitLabel/HotspotLabel/MapSpeakerLine/RoleChip` (klucz contentu -> etykieta PL, nieznany klucz -> surowy klucz, nigdy pusty); `RoleChip` uzwa `RoleHudLayout.For(role).Title` z normalizacja aliasow z v92); `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs` dostal pole `BriefView` (`ScenarioBriefModel`), a `OpenBriefing` laduje `MissionBriefSource.VerticalSlice()` zamiast hardcode; `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` `DrawBriefing` rysuje sekcje z `_flow.BriefView` (naglowek z chipem trudnosci, hero, CELE GLOWNE/UBOCZNE, RYZYKA chips-wrap, ZESPOL I JEDNOSTKI, MAPA: HOTSPOTY, rail prelegenta `HasSpeaker`, CTA `BriefingStartCard`); hit-mapa `BriefingStartCard` (`client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs`) nietknieta.
+- Pomiar biezacy: `dotnet test tests/Alarm112.Game.UI.Tests` = 689/689 z bazy 679 (dziesiec faktow `ScenarioBriefModelTests`), `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug` = 0 bledow i 0 ostrzezen; `src` nietkniety, wiec baza API 544/544 bez zmian.
+- Dokumenty: ten plik dostaje `[v94]`; NOWY `docs/implementation/69_MISSION_BRIEFING_PROJECTION.md`; `docs/FILE_INDEX.md` dostaje sekcje V94; `docs/REQUIREMENTS_COVERAGE_MATRIX.md:118` zamyka sie do `DONE (v94)`; `docs/PLAN-DOKONCZENIA-PROJEKTU.md` zamyka briefing w K2 i podnosi baseline UI do 689.
+- Decyzje projektowe: brief to projekcja autorytetu serwera, nie osobny kanon; brak transportu briefu w `SessionNetworkClient` to swiadomie zaznaczony punkt integracji (AGENTS.md 7), dopoki klient nie wywola `GET /api/mission-briefing/localized`; mapery statyczne mialy prefiks `Map*`, bo kolizowaly z wlasciwosciami (CS0102).
+- Uwagi: push NIE wykonany; w drzewie roboczym lacznie v73-v94 (commity czekaja na zgode usera). MVP bez transportu briefu w drucie, bez arta tla i portretu prelegenta, bez lokalizacji etykiet briefu i bez testu na fizycznym urzadzeniu.
+
+---
+
+## [v93] - 2026-11-13 - QuickPlay jako ekran wyboru roli + bot-fill preview (K2: wybór roli + quick play)
+
+- Zakres: ekran QuickPlay przestal byc szkieletem i zostal realnym ekranem wyboru roli z podgladem obsady (bot-fill preview). Wczesniej `MenuFlowState.QuickPlay` odpalal tylko komunikat statusu, a wiersze `docs/REQUIREMENTS_COVERAGE_MATRIX.md:117` (wybór roli) i `:127` (quick play) zostaly `PARTIAL`. Dodano model, render i hit-mape, aby quick play prowadzil przez wybor roli zgodnie z `docs/ui/30`. `src/**` nietkniete.
+- Autorytet: sklad-role dyzuru definiuje serwer (`src/Alarm112.Application/Factories/VerticalSliceFactory.cs:105-113` `NormalizeRole`, case-sensitive; solo = gracz jako CallOperator plus trzy boty AI). Klient nie przejmuje roli serwera: tap na chipie przelacza obsade lokalnego gracza i uzupelnienie botami tylko lokalnie; autorytetu `VerticalSliceFactory` nie ruszono.
+- Implementacja: NOWY `client-stride/Alarm112.Game/Scripts/UI/RoleSelectionPreview.cs` (engine-free: `record RoleCardPreview(Role,Title,StateLabel,Occupant,BotPreview,Selected)` + `static class RoleSelectionPreview` z `StateLabel(SlotState)` (PL etykiety), `Build(IReadOnlyList<RoleSlot>?,string?)`, `RosterSummary` (przeciazenie dla `RoleSlot` i dla `RoleCardPreview`), `PreviewSolo(string?)` - cztery karty, CallOperator jako GRACZ, reszta BOT); `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs:174` `StartQuickPlay` wywoluje `InitializeSlots(coop:false)` i ustawia `SZYBKI DYZUR - wybierz role.`, `MoveSelection :248` obsluguje `RoleSelection` i `QuickPlay`; `client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs` dostal stale `QuickPlayStartY`/`QuickPlayStartHeight` oraz `QuickPlayStartCard()` (CTA START DYZURU = `UiAction.Advance`); `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` dostal `case MenuFlowState.QuickPlay` w `Draw`, metode `DrawQuickPlayRoleSelection()` z helperem `RoleCardAccent(string)` oraz case `QuickPlay` w `RebuildHitMap` (CTA + cztery `RoleChip`).
+- Pomiar biezacy: `dotnet test tests/Alarm112.Game.UI.Tests` = 679/679 z bazy 665 (czternascie faktow `RoleSelectionPreviewTests`), `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug` = 0 bledow i 0 ostrzezen; `src` nietkniety, wiec baza API 544/544 bez zmian.
+- Straznicy: `tests/Alarm112.Game.UI.Tests/RoleSelectionPreviewTests.cs` - czternascie faktow (etykiety stanu `SlotState`, `Build` z `Slots` i selected, `RosterSummary` w obu przeciazeniach, `PreviewSolo` = CallOperator/GRACZ + trzy boty z `BotProfileFor`, cap `RoleType.All`).
+- MVP: bez pol trudnosci scenariusza, rekomendacji roli, bonusu/ryzyka, weak-spotow i czestotliwosci komunikacji bota - pola nie maja zrodla w config (`data/config/bot_profiles.json` = id/style/cooldownMs/riskTolerance; `ai_bots.json` = id/level/riskTolerance/explainActions; `hud_layouts.json` = role->panele), wiec zostaly oznaczone jako punkt integracji w `docs/implementation/68_QUICKPLAY_ROLE_SELECTION_BOT_FILL_PREVIEW.md`.
+
+---
+
+## [v92] - 2026-11-13 - Role-based HUD: dominanty paneli wg roli w klienckim HUD (R2.17)
+
+- Zakres: klient Stride przestal rysowac HUD niezaleznie od roli. Zgodnie z `docs/ui/01_UI_ROLE_HUDS.md` kazda z 4 rol ma 1-2 dominanty; wczesniej lewy rail (intake/zdarzenia), mapa i prawy rail (dyspozycja) byly podkreslane tak samo dla kazdej roli. Dodano pojedyncze zrodlo prawdy o dominantach i jego projekcje w renderze. `src/**` nietkniete.
+- Autorytet: role gracza definiuje serwer (`src/Alarm112.Application/Factories/VerticalSliceFactory.cs:105-113` `NormalizeRole`, case-sensitive); klient tylko projektuje emfaze prezentacji i nie gate'uje hit-testow ani interakcji (geometria `UiScreenLayout` bez zmian). Klient jest celowo LENIWYM supersetem normalizacji (`RoleType.TryNormalizeRole`: Trim + ToLowerInvariant), a zla migawka roli wraca do CallOperator (`ShiftHudModel.SetRole`).
+- Implementacja: `client-stride/Alarm112.Game/Scripts/UI/RoleHudLayout.cs` (engine-free record: `Role`/`Title`/`IntakeDominant`/`DispatchDominant`/`EventsDominant`/`CityPressureDominant` + `DominantCount`; `For(rawRole)` normalizuje przez `RoleType.TryNormalizeRole`, fallback CallOperator); `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:62` (nowe wlasciwosci `RoleHudLayoutFor`/`RoleHudTitle` wyprowadzone z `Role`, bez zmian `SetRole`/`Role`/`IsPanelVisible`); `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` `DrawActiveShift` (tytul roli w top-barze ` :1069` + dekoracyjne akcenty dominant `ColCyan` na gorze rai lewego ` :1078`, mapy ` :1121` i rai prawego ` :1108`; brak zmian hit-map).
+- Pomiar biezacy: `dotnet test tests/Alarm112.Game.UI.Tests` = 665/665 z bazy 651 (czternascie faktow: `RoleConstantsTests` 6 + `RoleHudLayoutTests` 8), `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug` = 0 bledow i 0 ostrzezen; `src` nietkniety, wiec baza API 544/544 bez zmian.
+- Straznicy: `RoleConstantsTests` (`All`, kanoniczne, aliasy `role.*`, Trim+case-insensitive, unknown->false/empty, `BotProfileFor` 4 profile+default); `RoleHudLayoutTests` (dominanty per rola wg docs/ui/01, alias przed emfaza, fallback Operator, zasada 1-2 dominanty, projekcja `ShiftHudModel.RoleHudLayoutFor`).
+- MVP: emfaze to akcent dekoracyjny (cienki gorny pasek regionu + tytul roli), nie przepisywanie ukladu ani hit-testow; lokalizacja etykiet i pelna edytor-sterowana kompozycja paneli = punkty integracji.
+
+---
+
+## [v91] - 2026-11-13 - Raport koncowy dyzuru: narracja serwera (BestMoment/BiggestRisk) w ekranie raportu (R2.16)
+
+- Zakres: klient Stride przestal gubic narracje raportu konceowa dyzuru. Serwer niesie ja w `SessionReportDto.BestMoment`/`BiggestRisk` (`src/Alarm112.Contracts/SessionReportDto.cs:9-10`, wartosciami `VerticalSliceFactory.cs:98-99`), a wczesniej ginela na drucie klienta. Sciezka end-to-end: `Session/RoundWireModel.cs` (`RoundReportWire` dostaje opcjonalne `string? BestMoment`/`BiggestRisk` ` :49-50`; `RoundWireBridge.ApplyReport` przekazuje je do `FinishWithServerGrade` ` :269`), `Session/RoundFlowModel.cs` (pola `BestMoment`/`BiggestRisk` ` :96-97`, reset w `Start` ` :109-110`, `FinishWithServerGrade(...,string?,string?)` ` :138` z trimem i pustym->null ` :146-147`), `Session/GameSessionManager.cs` (`ApplyReport` ` :962` przekazuje `report.BestMoment/BiggestRisk` ` :967`), `UI/RoundReportModel.cs` (`HighlightLines` ` :26`, `NarrativeLines` ` :124` z etykietami `NAJLEPSZY MOMENT:`/`NAJWEKSZE RYZYKO:` ` :127-130`), `Alarm112.Windows/StrideHudRenderSystem.cs` (`DrawReport` ` :1149` renderuje `HighlightLines` pomiedzy metrykami SLA a porada ` :1181-1186`, kolor `ColOrange` dla `NAJWEKSZE` inaczej `ColGreen`, guard `lineY>1020f`).
+- Autorytet: serwer pozostaje autorytetem wyniku i narracji (ocena `RoundGrade` liczona na serwerze); klient tylko prezentuje, nie liczy. `src/**` nietkniete.
+- Pomiar biezacy: `dotnet test tests/Alarm112.Game.UI.Tests` = 651/651 z bazy 646 (piec faktow narracji), `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug` = 0 bledow i 0 ostrzezen; `src` nietkniety, wiec baza API 544/544 bez zmian.
+- Straznicy: `RoundWireBridgeTests.ApplyReport_CarriesNarrativeAndTrims`/`_MissingNarrativeStaysNull` (` :158`, ` :170`), `RoundReportModelTests.Build_Narrative_ProducesHighlightLines`/`_NoNarrative_HighlightsEmpty` (` :138`, ` :158`), `RoundFlowModelTests.FinishWithServerGrade_TrimsNarrative_AndStartClearsIt` (` :195`).
+- Uwagi: push NIE wykonany; w drzewie roboczym lacznie v73-v91 (commity czekaja na zgode usera). MVP bez karty raportu po dotyku na physical deviczie i bez lokalizacji etykiet HUD (bez diakrytykow).
+
+---
+
+## [v90] - 2026-11-12 - Slownik kategorii zgloszen, normalizacja po stronie serwera i filtr kategorii w panelu operatora (R2.15)
+
+**Zakres**
+- Slownik contentu: NOWY `data/config/incident_categories.json` (82 linie, `categories` `:2`) z osmioma pozycjami `Medical`, `Fire`, `Police`, `Hazmat`, `Transit`, `WaterRescue`, `Crisis`, `Other` (jeden `Other` jako `isDefault`), polami `id`, `key`, `label`, `orderIndex`, `isDefault`, `scenario_override_allowed`, `notes` i etykietami HUD bez diakrytykow (`MEDYCZNE`, `POZAR`, `POLICJA`, `CHEMICZNE`, `KOMUNIKACJA`, `WODNE`, `KRYZYSOWE`, `INNE`).
+- Reguly normalizacji: NOWY `src/Alarm112.Application/Services/IncidentCategoryPolicy.cs` (219 linii) - `IncidentCategoryEntry` (`:8`), `IncidentCategoryRow` (`:14`), `IncidentCategoryRules` (`:27`) z capami `MaxEntries = 8` (`:29`), `MaxLabelLength = 14` (`:30`), `MaxFilterChips = 4` (`:31`) i kluczem awaryjnym `FallbackKey = "Other"` / `FallbackLabel = "INNE"` (`:32-33`); `Sanitize` (`:36`) odrzuca puste klucze i etykiety, przycina etykiety (`:58-60`), deduplikuje `OrdinalIgnoreCase` (`:52`), sortuje po `OrderIndex` i kluczu (`:71-73`), tnie do osmiu (`:74`) i domyka jednym `Other` (`:80`, `:141`); `Resolve` (`:97`) rozpoznaje klucz (`:106-112`), etykieta (`:114-121`) i forme zageszczona (`Compact` `:147`, blok `:125-133`), a brak trafienia daje `Other` (`:135-141`); `Default` (`:157`, wpisy `:158-166`), `FromRows` (`:170`) oraz `OptionsFor` (`:190`) liczacy chipy po kartach (`:200-211`) z capem (`:216`).
+- Fail-safe contentu: NOWY `src/Alarm112.Application/Services/IncidentCategoryCatalog.cs:9` z `GetRulesAsync` (`:19`), cache `_resolvedRules` (`:12`, zapis `:40`), odczytem przez `IContentBundleLoader` (`:31`) i odwolaniem do slownika domyslnego przy `IOException`, `InvalidOperationException` lub `JsonException` (`:34`); kontrakt `src/Alarm112.Application/Interfaces/IIncidentCategoryCatalog.cs:8`; rejestracja singleton w `src/Alarm112.Api/ServiceCollectionExtensions.cs:105`.
+- Kontrakt bez lamania klientow: `src/Alarm112.Contracts/OperatorIntakeStateDto.cs` dostaje `CategoryOptions` (`:27`, domyslnie `null`) w migawce, `CategoryLabel` (`:48`, domyslnie pusty) w karcie `OperatorIntakeCardDto` (`:30`) oraz NOWY `OperatorIntakeCategoryOptionDto(Key, Label, Count)` (`:54`). Trasy `src/Alarm112.Api/Endpoints/HudEndpoints.cs:96` i `src/Alarm112.Api/Endpoints/SessionEndpoints.cs:152` bez zmian.
+- Serwer jako autorytet: `src/Alarm112.Application/Services/OperationsBoardService.cs` pobiera reguly w `:88` (demo) i `:217` (sesja) przez `ResolveCategoryRulesAsync` (`:271`), stempluje karte `entry = rules.Resolve(...)` (`:120-123`, `:235`) z `Category: entry.Key` i `CategoryLabel: entry.Label` (`:235-245`), wystawia `CategoryOptions` (`:140`, `:263`), a stub nieznanej sesji zwraca puste chipy (`:214`). `src/Alarm112.Application/Services/SessionService.cs` dostaje `IIncidentCategoryCatalog?` jako piaty argument (`:36`, pole `_categories` `:29`); `ApplyEscalationAsync` (`:343`) normalizuje kategorie z payloadu (`:367-369`) i zapisuje `i with { Status = "escalated", Category = category.Key }` (`:375`); `ActionPayload` zyskal `string? Category = null` (`:554`), a bez katalogu serwer uzywa `Default()` (`:471-474`).
+- Klient: filtr kategorii w `client-stride/Alarm112.Game/Scripts/UI/OperatorIntakePanelModel.cs` - `_allCards` (`:84`) trzyma rail przed filtrem, `_categoryOptions` (`:86`) i `_categoryFilterKey` (`:87`) trzymaja chipy i wybor, `Apply` (`:179`) liczy sekundnik (`:219`) i lookup karty (`:233`) z listy pelnej, `RebuildCategoryOptions` (`:580-633`) odrzuca puste etykiety, klucz `all`, licznik zero i duplikaty, tnie do `MaxFilterChips = 4` (`:76`), derivuje chipy z kart gdy serwer ich nie dal (`:603-624`) i kasuje filtr po zniknieciu kategorii (`:630-633`); `CycleCategoryFilter` (`:536`), `SetCategoryFilter` (`:549`, `:553-563`), `ApplyCategoryFilter` (`:566-570`), `MatchesFilter` (`:659-662`) porownuje klucz albo etykieta, `CategorySummaryText` (`:126`), `NoCardsForFilterText` (`:68`), `SummaryText` z `FILTR <ETYKIETA>` (`:156`) i reset filtra w `Reset` (`:438-441`).
+- Geometria i HUD: `client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs` dostaje `IntakeFilterHeight = 44f` (`:251`), `IntakeFilterY()` (`:269`) rowne `IntakePanelTop() + 56f` oraz `IntakeFilterCard()` (`:304-305`) z id `intake-filter` i akcja `UiAction.IntakeCycleFilter` (`client-stride/Alarm112.Game/Scripts/UI/UiHitMap.cs:41`); `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs` dostaje `IntakeFilterText` (`:387`), `IntakeCategorySummaryText` (`:389`) i `IntakeFilterActive` (`:391`) z resetem (`:442-444`), mapowaniem migawki (`:477-479`) i nowymi parametrami `ShiftIntakeSnapshot` (`:578-580`); `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` podpiecza klawisz `F` (`:252`), pola migawki (`:848-850` w `SyncIntakeFromSession` `:808`), render paska filtra (`:994-999` w `DrawIntakePanel` `:972`), case `IntakeCycleFilter` (`:1432-1433`) i hit mape palca (`:1485`).
+
+**Testy**
+- NOWE `tests/Alarm112.Api.Tests/IncidentCategoryPolicyTests.cs` (378 linii, 27 faktow): capy i sort slownika, deduplikacja, clamp etykiety, dokladnie jeden klucz domyslny, `Resolve` po kluczu, etykiecie i formie zageszczonej, wpadka na `Other`, liczniki i cap czterech chipow w `OptionsFor`.
+- NOWE `tests/Alarm112.Api.Tests/IncidentCategoryCatalogTests.cs` (191 linii, 8 faktow): slownik z pliku, cache jednego odczytu, fail-safe na uszkodzonym JSON i na brak pliku, zgodnosc `data/config` z limitami regul.
+- ROSNIACE: `tests/Alarm112.Api.Tests/V26DispatchAndHubTests.cs` +4 fakty (razem 32, 571 linii) o chipach demo w limitach HUD, karcie demo z kategoria slownikowa i jej etykieta, chipach sesji ze slownika oraz braku chipow dla nieznanej sesji; `tests/Alarm112.Api.Tests/SessionServiceTests.cs` +3 fakty (razem 29, 564 linie) o tagowaniu `water-rescue` na `WaterRescue`, spadku `ufo` na `Other` i braku `category` w payloadzie; `tests/Alarm112.Game.UI.Tests/OperatorIntakePanelModelTests.cs` do 56 faktow plus `Theory` z osmioma `InlineData` (819 linii); `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` do 48 faktow (680 linii); `tests/Alarm112.Game.UI.Tests/UiScreenLayoutTests.cs` bez nowych faktow (21 faktow, 343 linie) - `IntakeFilterY() == IntakePanelTop() + 56f` jest asertowane w `UiScreenLayoutTests.cs:295`.
+
+**Weryfikacja**
+- `dotnet test tests/Alarm112.Api.Tests/Alarm112.Api.Tests.csproj` - 586/586 (baza 544 plus 35 faktow slownika, 4 fakty projekcji i 3 fakty eskalacji).
+- `dotnet test tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` - 646/646 (baza 614 plus 32 fakty filtra i prezentacji).
+- `dotnet build src/Alarm112.Api/Alarm112.Api.csproj -c Debug` - 0 bledow, 0 ostrzezen; `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Debug` - 0 bledow, 0 ostrzezen.
+- Dokumentacja: NOWY `docs/implementation/67_OPERATOR_INTAKE_CATEGORY_FILTERS.md`; `docs/CHANGELOG.md` dostaje `[v90]`; `docs/FILE_INDEX.md` dostaje sekcje V90; `docs/REQUIREMENTS_COVERAGE_MATRIX.md:120` dostaje filtry kategorii; `docs/PLAN-DOKONCZENIA-PROJEKTU.md` zamyka kubelek K1; `docs/implementation/66_OPERATOR_INTAKE_PANEL.md` wymienia zastrzezenie R2.15 na realizacje v90.
+
+**Uwagi**
+- push NIE wykonany; w drzewie roboczym lacznie v73-v90 (commity czekaja na zgode usera).
+- MVP swiadomie bez filtra wielokrotnego, bez szukania tekstem i bez nadpisywania slownika per scenariusz (`scenario_override_allowed` jest na tym etapie metadana contentu). Limit czterech chipow wynika z wysokosci pionowego raila; kategorie spozza chipow pozostaja widoczne pod filtrem `ALL`.
+- Bez testu SignalR i filtrowania na fizycznym urzadzeniu (walidacja desktopowa); `SendActionAsync` w kliencie, trasy `HudEndpoints.cs:87,96,129` i `SessionEndpoints.cs:152` oraz tabela `## Podsumowanie statystyk` w `docs/REQUIREMENTS_COVERAGE_MATRIX.md:197` pozostaja nietkniete.
+## [v89] - 2026-11-12 - Panel zgloszen operatora w kliencie Stride: rail kart z lokalnym sekundnikiem, eskalacja przez akcje sesji i autorytet serwera
+
+**Zakres**
+- NOWY, engine-free `client-stride/Alarm112.Game/Scripts/UI/OperatorIntakePanelModel.cs` (525 linii): `IntakeActionKind` (`:20`) z tabela lustrzana z serwera (`Kinds` `:28`, `AllowedActorRoles = ["CallOperator"]` `:34`, `WireCode` = `escalate` `:37`, `Label` = `ESKALUJ` `:40`, `Detail` = `PRZEKAZ DO DYSPOZYTORA` `:43`); karta `IntakeCard` (`:47`); capy `MaxVisibleCards = 3` (`:62`), `NoCardsText` (`:64`) i `DefaultCountdownSeconds = 120` (`:67`); `Apply` (`:127`) z clampem progu (`:134`), sortem `RankState` (`:496`) -> `RankPriority` (`:504`) -> seed sekundnika -> identyfikator (`:148-151`) i capem (`:152`); selekcje `SelectCard` (`:211`), `SelectAction` (`:223`, `:225`) i `CycleCard` (`:237`); lokalny sekundnik `Tick` (`:191`) odejmuje sekunde i usuwa karty po terminie, `CountdownSeconds` (`:257`) bierze wartosc lokalna albo seed z drutu; walidacja `CanSubmit` (`:269`) i `ValidationMessage` (`:272`); `BuildRequest` (`:299`) z payloadem `{incidentId, category}` (`:328-332`), lustrzanym `SessionActionDto` (`:338-346`) oraz `CorrelationId` dla idempotentnego retry; `ApplyResult` (`:350`) projektujacy kody serwera na etykiety (`Classify` `:421`, `OutcomeFallback` `:462`) i gaszacy sekundnik tylko dla przyjetej eskalacji (`:370-375`); `Reset` (`:379`), `IndexOfCard` (`:474`, `OrdinalIgnoreCase` bez przycinania), `CountdownSeed` (`:491`) oraz `IsSafeSessionId` (`:521`).
+- NOWY `client-stride/Alarm112.Game/Scripts/UI/OperatorIntakeRefreshPolicy.cs` (30 linii): pull `PollIntervalSeconds = 7.0` (`:15`), korekta `EnvelopeCorrectionSeconds = 0.5` (`:18`), `ShouldPoll` (`:20`), `NextIntervalSeconds` (`:24`), `ClampInterval` (`:28`). Najwolniejsza z kadencji HUD (coop 4 s, dyspozycja 5 s, boty 6 s), bo kolejka operatora zmienia sie rzadziej niz statusy jednostek.
+- Autorytet zostaje na serwerze: projekcja `src/Alarm112.Application/Services/OperationsBoardService.cs` - `GetOperatorIntakeStateAsync` (`:79`, sciezka demo) i `GetOperatorIntakeFromSessionAsync` (`:187`) z mapa statusu karty (`:202-208`) oraz wagi (`:209-215`); karta `OperatorIntakeCardDto` (`:217-225`) z `Category` wprost z incydentu (`:220`), `EscalationCountdownSeconds = 120` tylko dla `active` (`:223`), `RequiresSharedAction` tylko dla `critical` (`:224`) i `AssignedUnitId: null` (`:225`); migawka `OperatorIntakeStateDto` (`:233-242`) z `MaxVisibleCards: 3` (`:241`) i `EmptyCount` (`:237`). Wykonanie w `src/Alarm112.Application/Services/SessionService.cs` - idempotencja `session:idem:{sessionId}:{correlationId}` (`:145`) z `Duplicate = true` (`:148`, `:157`), mapowanie `"escalate"` (`:188`) oraz `ApplyEscalation` (`:340`) z parsowaniem payloadu (`:342`), odmowa braku `incidentId` (`:346`), odmowa podwojnej eskalacji (`:355-357`), mutacja statusu (`:362`), alertem (`:367`) i wynikiem (`:369`). Trasy: `src/Alarm112.Api/Endpoints/HudEndpoints.cs:96` (GET `/api/operator-intake/{sessionId}`, kanon `/api/v1/operator-intake/{id}` `:129`) i `src/Alarm112.Api/Endpoints/SessionEndpoints.cs:152` (POST `/api/sessions/{sessionId}/actions` z walidacja body (`:164-172`), sparowaniem `sessionId` (`:174-180`), autoryzacja roli (`:182`), odmowa 400 z cialem `SessionActionResultDto` (`:187-188`) i envelope `session.snapshot.delta` (`:190-197`)).
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs`: `_intake` (`:693`), `Intake` (`:696`), `IntakeActorId` (`:699`), kolejki `_intakeStates` i `_intakeResults` (`:701-702`), `_intakePending` (`:703`) i `_intakePullNow` (`:704`), `ApplyOperatorIntake` (`:711`), `ApplyIntakeResult` (`:718`) z alertem (`:724`), `RequestIntakeAction` (`:728`), `QueueIntakePoll` (`:765`, GET `:772`), `TickIntake` (`:794`, korekta `:815`, `:820-821`) wolane w `Execute()` (`:141`); reset w `JoinSessionAsync` (`:184-186`); skrocenie okna pulla po envelope `session.snapshot.delta` (`:1081`, `_intakePullNow` `:1091`).
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:352-467`: pola panelu (`:355-384`), `IntakeVisible` (`:387`), `IntakeSummaryText` (`:389`), `IntakeDetailText` (`:400`), `SetIntake` (`:416`) z clampem licznikow do raila, cieciem wierszy do `IntakeRowLimit = 3` (`:470`) i resetem dla `null`; rekord `ShiftIntakeSnapshot` (`:549`).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs`: `SyncIntakeFromSession` (`:804`) w passie renderu (`:323`), `SubmitIntakeSelection` (`:847`) z audio `SfxCueTable.DispatchReject` (`:858`) i `DispatchConfirm` (`:862`), `DrawIntakePanel` (`:964`) z summary (`:974`), kartami (`:985-999`), karta akcji (`:1002-1006`), detalem (`:1008`) i karta wysylki (`:1011-1017`); akcenty `IntakeStateAccent` (`:1020`) i `IntakePriorityAccent` (`:1030`); panel w ukladzie ActiveShift (`:1083`); klawisze `J` karta (`:238`), `E` akcja (`:242`), `T` wysylka (`:246`); casey `IntakePickCard` / `IntakePickAction` / `IntakeSend` (`:1400-1415`) i hit mapa dotyku (`:1464-1473`). Layout `client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs:241-293`: szerokosc szyny liczona z raila zdarzen (`ActiveShiftLeftRailWidth()` `:241`, clamp 220-330 px), `IntakeRailInset 16` / `IntakeCardSlots 3` / `IntakeCardPitch 120` / `IntakeCardHeight 108` / `IntakeActionHeight 64` / `IntakeSendHeight 96` (`:247-252`), `IntakePanelOffset 700` (`:255`), osie Y (`:257-278`: panelTop 792, wiersze 856/976/1096, akcja 1216, detal 1288, wysylka 1304, dol 1400 w projekcie 1080x1800), `IntakeCardRow` (`:280`) z id `intake-card-{i}` i payloadem `incidentId`, `IntakeActionCard` (`:290`) oraz `IntakeSendCard` (`:293`).
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs`: `GetOperatorIntakeAsync` (`:397`) na GET `{base}/operator-intake/{id}` (`:403`) z timeoutem 8 s (`:400`) i cichym `null` przy bledzie; `SubmitSessionActionAsync` (`:426`) na POST `sessions/{id}/actions` (`:436`) z odczytem 400 jako wyniku biznesowego (`:438`) i tym samym `CorrelationId` przy retransmisji; `SendActionAsync` (`:120`) pozostaje nienaruszony.
+
+**Testy**
+- NOWY `tests/Alarm112.Game.UI.Tests/OperatorIntakePanelModelTests.cs` (459 linii, 27 faktow i 8 wariantow `InlineData`): sort i capy raila, seed sekundnika z drutu, odliczanie i usuwanie kart po terminie, selekcje cykliczne i po identyfikatorze, odmowa identyfikatora sesji z bialymi znakami, `BuildRequest` tylko dla roli `CallOperator`, budowa `SessionActionDto` z `CorrelationId`, projektowanie wynikow serwera (`duplicate`, `already_escalated`, `already_resolved`, `incident_not_found`, `session_state`, `invalid_payload`), brak wycieku surowego tekstu serwera do HUD oraz reset panelu.
+- NOWY `tests/Alarm112.Game.UI.Tests/OperatorIntakeRefreshPolicyTests.cs` (49 linii, 5 faktow): kadencja 7 s, korekta 0,5 s po envelope, clamp zapytania, brak pulli przed dolaczeniem do sesji i spojnosc tempa z pozostalymi policy.
+- Rozszerzony `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` do 45 faktow (4 nowe `SetIntake_*`) oraz `tests/Alarm112.Game.UI.Tests/UiScreenLayoutTests.cs` do 21 faktow (2 nowe `IntakeRail_*`: rail bez luk i w granicach pionowego projektu, payloady identyfikatorow i kodow zgodne z selekcjami modelu).
+- Pomiar: build Stride 0 bledow / 0 ostrzezen, UI 614/614 (baza 568 plus 46), API 544/544 bez zmian w `src/**`.
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj` - 0 bledow, 0 ostrzezen.
+- `dotnet test tests/Alarm112.Game.UI.Tests` - 614/614; `dotnet test tests/Alarm112.Api.Tests` - 544/544.
+- Dokumentacja: `docs/implementation/66_OPERATOR_INTAKE_PANEL.md`, `docs/11_POSTEP_PRAC.md` (sesja 80), `docs/FILE_INDEX.md` (V89), `docs/REQUIREMENTS_COVERAGE_MATRIX.md:120` -> DONE, `docs/PLAN-DOKONCZENIA-PROJEKTU.md` (R2.14 ZROBIONE).
+
+**Uwagi**
+- MVP: bez tagowania i filtrowania kategorii zgloszen (kolejny krok R2.15, wymaga kontraktu w `OperatorIntakeCardDto` i slownika w `data/config`), bez karty zgloszenia po dotknieciu, bez gestu przesuniecia karty w `UiHitMap` oraz bez testow SignalR i pulli panelu na fizycznym urzadzeniu - punkty integracji w `docs/implementation/66_OPERATOR_INTAKE_PANEL.md`.
+- Uproszczenia projekcji serwera pozostaja zapisane: `Category` to surowa kategoria incydentu (`OperationsBoardService.cs:220`), `AssignedUnitId: null` (`:225`), `OverallState` liczony z licznikow kart (`:228-231`), a demo-sciezka `GetOperatorIntakeStateAsync` (`:79`) pozostaje poza gra.
+
+---
+
+## [v88] - 2026-11-12 - Panel dyspozycji w kliencie Stride: rail jednostek z cooldownem, selekcje akcji i wysylka do autorytetu serwera
+
+**Zakres**
+- NOWY, engine-free `client-stride/Alarm112.Game/Scripts/UI/DispatchPanelModel.cs` (584 linii): `DispatchActionKind` z tabelą lustrzana z serwera (`Kinds` `:29`, `AllowedActorRoles` `:38`, cooldowny 0/10/15/20 s `:40-43`, score 10/5/8/-2 `:78`, kody drutu `:46`), kandydaci `DispatchUnitCandidate` (`:91`) i `DispatchIncidentCandidate` (`:102`), capy `MaxVisibleUnits = 4` i `MaxVisibleIncidents = 3` (`:112-113`), `Apply` (`:182`) z sortem ranga statusu -> id oraz ranga wagi -> czas otwarcia malejaco, selekcje `SelectUnit` / `SelectIncident` / `SelectAction` / `CycleUnit` / `CycleIncident` (`:274-338`), lokalna rezerwa cooldownu z `Tick` (`:255`), walidacja `ValidationMessage` (`:347`), `BuildRequest` (`:382`) z `CorrelationId` dla idempotentnego retry oraz `ApplyResult` (`:424`) projektujacy kody serwera na etykiety i czyszczacy odrzucone wskazania.
+- NOWY `client-stride/Alarm112.Game/Scripts/UI/DispatchRefreshPolicy.cs` (30 linii): pull `PollIntervalSeconds = 5.0` (`:15`), korekta `EnvelopeCorrectionSeconds = 0.5` (`:18`), `ShouldPoll` (`:20`), `NextIntervalSeconds` (`:24`), `ClampInterval` (`:28`). Tempo miedzy kolejka wspolnych akcji (4 s) a audytem botow (6 s).
+- Autorytet zostaje na serwerze: `src/Alarm112.Application/Services/DispatchActionService.cs` (`:49` idempotencja per sesja, `:72` klucz `dispatch:cooldown:{sessionId}:{unitId}`, `:88-95` rozdzial akcji, `:97-100` zapis cooldownu, `:104-105` mutacja snapshotu), a projekcja statusu w `src/Alarm112.Application/Services/OperationsBoardService.cs:250`. Trasy: `src/Alarm112.Api/Endpoints/HudEndpoints.cs:105` (GET `/api/v1/dispatcher-status/{id}`) i `src/Alarm112.Api/Endpoints/SessionEndpoints.cs:332` (POST `/api/v1/sessions/{id}/dispatch-action`, envelope `session.dispatch-action.result` `:373`).
+- FIX produkcyjny: `client-stride/Alarm112.Game/Scripts/UI/DispatchPanelModel.cs:202` liczyl strefe karty jednostki po `unit.AssignedIncidentId`, wczesniej odczyt statusu w `OperationsBoardService.cs:263` byl liczony po atrybucie incydentu zamiast `unit.UnitId`, wiec status HUD nigdy nie widzial cooldownu zapisanego przez serwis akcji. Poprawiony kod, nie test.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs`: `_dispatch` (`:551`), kolejki `_dispatcherStatuses` i `_dispatchResults` (`:559-560`), `ApplyDispatcherStatus` (`:569`), `ApplyDispatchResult` (`:576`), `RequestDispatchAction` (`:586`), `QueueDispatchPoll` (`:623`), `TickDispatch` (`:652`) w `Execute()` (`:140`), reset w `JoinSessionAsync` (`:179-182`), skrocenie okna po envelope `session.snapshot.delta` (`:942`) i `session.dispatch-action.result` (`:986`).
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:225-350`: pola panelu (`:227-260`), `DispatchVisible` (`:263`), `DispatchSummaryText` (`:265`), `DispatchDetailText` (`:276`), `SetDispatch` z clampami do raila i `DispatchRowLimit = 3` (`:294`, `:350`), rekord `ShiftDispatchSnapshot` (`:408`).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs`: `SyncDispatchFromSession` (`:714`), `DrawDispatchRail` (`:792`) z akcentami statusu (`:863`) i wagi (`:874`), `SubmitDispatchSelection` (`:769`) z audio `SfxCueTable.DispatchConfirm` / `DispatchReject` (`:780-784`), klawisze `U I A R W H Y` (`:209-236`) i hit mapa dotyku na tej samej tablicy akcji (`:1211-1237`, `:1264-1283`). Layout `UiScreenLayout.cs:169-236`: szyna 240 px, karty 128/96/64/96 px, wszystko w minimum dotyku 96 px i w pionowym projekcie 1080x1800.
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs`: `GetDispatcherStatusAsync` (`:348`) i `SubmitDispatchActionAsync` (`:376`), kanon `/api/v1/*`.
+
+**Testy**
+- NOWY `tests/Alarm112.Game.UI.Tests/DispatchPanelModelTests.cs` (26 faktow): sort i capy raila, selekcje cykliczne i po identyfikatorze, odrzucenie bialych znakow w identyfikatorze, rezerwa cooldownu i `Tick`, walidacja brakow, `BuildRequest` tylko dla autoryzowanych rol, projektowanie wynikow serwera, reset.
+- NOWE `tests/Alarm112.Game.UI.Tests/DispatchRefreshPolicyTests.cs` (4 fakty): pull tylko w aktywnej sesji, korekta po envelope, clamp dodatni, spojnosc tempa z pozostalymi policy.
+- Rozszerzony `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` do 41 faktow (4 nowe `SetDispatch_*`) oraz `tests/Alarm112.Game.UI.Tests/UiScreenLayoutTests.cs` do 19 faktow (kazda karta panelu spelnia 96 px i miesci sie w projekcie).
+- Rozszerzony `tests/Alarm112.Api.Tests/DispatchActionServiceTests.cs` do 7 faktow: cooldown zapisany przez serwis akcji jest widoczny w statusie sesji (status `cooldown`, `CooldownRemainingSeconds` w przedziale) oraz pozostaje odizolowany per sesja.
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj`: dwa jawne `Compile Include` (`DispatchPanelModel.cs`, `DispatchRefreshPolicy.cs`).
+- Pomiar: build Stride 0 bledow / 0 ostrzezen, UI 568/568 (532 + 36), API 544/544 (542 + 2).
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj` - 0 bledow, 0 ostrzezen.
+- `dotnet test tests/Alarm112.Game.UI.Tests` - 568/568; `dotnet test tests/Alarm112.Api.Tests` - 544/544.
+- Dokumentacja: `docs/implementation/65_DISPATCH_PANEL.md`, `docs/11_POSTEP_PRAC.md` (sesja 79), `docs/FILE_INDEX.md` (V88), `docs/REQUIREMENTS_COVERAGE_MATRIX.md:121` -> DONE, `docs/PLAN-DOKONCZENIA-PROJEKTU.md` (R2.13 ZROBIONE).
+
+**Uwagi**
+- MVP: bez osobnego ekranu historii dyspozycji, bez gestu odwolania akcji i bez testow SignalR / pulli statusu na fizycznym urzadzeniu - punkty integracji w `docs/implementation/65_DISPATCH_PANEL.md`.
+- Uproszczenia serwera pozostaja zapisane: `EtaSeconds` stale 120 s dla `on_route` i `AssignedIncidentId: null` (`OperationsBoardService.cs:277-278`); `/active-incidents` (`:23-33`) wciaz demo-stub poza sciezka panelu.
+
+## [v87] - 2026-11-12 - Panel aktywnych zdarzen w kliencie Stride: rail ze snapshotu sesji, progi SLA z drutu, licznik w HUD
+
+**Zakres**
+- Nowy silnikowo-neutralny model `client-stride/Alarm112.Game/Scripts/UI/ActiveEventsModel.cs`: progi SLA `ActiveEventThresholds` (defaulty 75/150/240/300 s lustrzane z `src/Alarm112.Application/Services/IncidentSlaPolicy.cs`, clamp 15-1800 s, `AdoptFromWire` przejmuje pary serwerowych progow z snapshotu), wiersz `ActiveEventRow` (etykieta wagi, zegar SLA, status PO TERMINIE) oraz `ActiveEventsBoard` z sortem zgodnym z serwera (ranga wagi malejaco, czas otwarcia, identyfikator) i capem 3 wierszy.
+- Autorytetem jest `SessionSnapshotDto.Incidents` z `GET /api/v1/sessions/{id}`, nie demo-stub `/active-incidents` w `src/Alarm112.Application/Services/OperationsBoardService.cs:23-33`.
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs`: pola i liczniki panelu (`ActiveEventsOpen`, `Critical`, `Late`, `Breached`, `HasActiveEventsSnapshot`, `ActiveEventRows`, `ActiveEventsVisible`, `ActiveEventsSilent`, `SummaryText`, `DetailText`) plus `SetActiveEvents` z clampami i rekord `ShiftActiveEventsSnapshot`.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs`: kolejka snapshotow aktywnych zdarzen obsluzona w watku gry (`TickBotFills` -> `ApplyActiveEvents`), progi z drutu (`AdoptFromWire`) oraz reset przy wejsciu/wyjsciu z sesji.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs`: trzy sztywne karty zdarzen zastapione railem projektowanym z snapshotu (akcent koloru wedlug statusu SLA, stopka `+n DALEJ W KOLEJCE`), naglowek i stopka panelu, wyciszony rail przy braku danych, placeholder gdy sesja bez zdarzen.
+
+**Testy**
+- Nowy `tests/Alarm112.Game.UI.Tests/ActiveEventsModelTests.cs` (20 faktow): progi, clampy, przejmuje progi z drutu, sort, cap 3, statusy po terminie, liczniki, reset.
+- Rozszerzony `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` do 37 faktow (clampy licznikow, widocznosc, cichy rail, podsumowanie).
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj`: jawny `Compile Include` dla `ActiveEventsModel.cs`.
+- Pomiar: build Stride 0 bledow / 0 ostrzezen, UI 532/532 (506 + 26), API 542/542 bez regresji.
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj` - 0 bledow, 0 ostrzezen (build wydal martwe `ActiveEventLabels` ze starego rendera).
+- `dotnet test tests/Alarm112.Game.UI.Tests` - 532/532; `dotnet test tests/Alarm112.Api.Tests` - 542/542.
+- Dokumentacja: `docs/implementation/64_ACTIVE_EVENTS_PANEL.md`, `docs/11_POSTEP_PRAC.md` (sesja 78), `docs/FILE_INDEX.md` (V87), `docs/REQUIREMENTS_COVERAGE_MATRIX.md:122` -> DONE, `docs/PLAN-DOKONCZENIA-PROJEKTU.md` (R2.12 ZROBIONE).
+
+**Uwagi**
+- MVP: bez pelnej karty zdarzenia po dotknieciu, bez gestu przejecia zdarzenia z raila i bez testow na fizycznym urzadzeniu - integracje oznaczone w `docs/implementation/64_ACTIVE_EVENTS_PANEL.md`.
+- `src/**` nietkniete; push NIE wykonany.
+
+## [v86] - 2026-11-12 - AI boty w kliencie Stride: tracker przejec, pull rosteru i audytu, badge BOTY w HUD
+
+**Zakres**
+- `client-stride/Alarm112.Game/Scripts/Session/BotFillTracker.cs` - NOWY, 236 linii, engine-free. `BotFillReason` (`:14`: `EmptySlot`, `Disconnect`, `Afk`, `HighPing`, `ManualTest`), `BotFill` (`:24`), `BotAction` (`:27`), `BotFillChange` (`:33`) i klasa `BotFillTracker` (`:41`) z `HistoryCapPerRole = 50` (`:43`), `SetExpectedRoleCount` (`:55`), `ExpectedRoleCount` (`:61`), `ActiveBotRoleCount` (`:63`), `IsStabilizationIndicated` (`:70`), `ActiveFills` (`:73`), `TryGetFill` (`:77`), `FillEmptyRole` (`:84`), `OnPlayerDisconnected` (`:88`), `Upsert` (`:91`), `OnPlayerRejoined` (`:104`), `RecordBotAction` (`:111`), `BotHistory` (`:125`), `ApplyRoleSlots` (`:134`), `MergeServerHistory` (`:165`), `BotActionCount` (`:192`), `LatestBotAction` (`:204`), `NewestFill` (`:219`) i `Reset` (`:231`). Klient nie decyduje o przejeciu - projektuje decyzje serwera z rosteru.
+- Prog stabilizacji jest lustrzanym odbiciem autorytetu: klient (`BotFillTracker.cs:70-71`) liczy `_expectedRoleCount > 0 && fills >= 2 && fills*2 >= expected`, serwer (`src/Alarm112.Application/Services/BotDirector.cs:121-128`) liczy `offlineRoles >= 2 && offlineRoles*2 >= totalRoles`. Wczesna wersja klienta miala `*2 >` i rozjezdzala sie z serwerem przy parzystej liczbie ról - wyrownane.
+- `client-stride/Alarm112.Game/Scripts/UI/BotFillRefreshPolicy.cs` - NOWY, 32 linii: pull `PollIntervalSeconds = 6.0` (`:17`), korekta po envelope `EnvelopeCorrectionSeconds = 0.5` (`:20`), `ShouldPoll` (`:22`), `NextIntervalSeconds` (`:26`), `ClampInterval` (`:30`). Celowo wolniej niz 4 s shared actions, bo roster i audyt bota nie sa sciezka decyzji gracza.
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs:289` `GetSessionSnapshotAsync` (GET `{base}/sessions/{id}`, roster z `RoleSlotDto`) i `:316` `GetBotActivityAsync` (GET `{base}/bot-activity/{id}`, audyt akcji AI) plus DTO `BotActivityFeedDto` (`:634`) - jedyne wejscia HTTP tej funkcji.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:509` - sekcja uzupeinia botsow: `OnBotFillChanged` (`:41`), `BotFill` (`:59`), kolejki watku gry `_botRosterSnapshots` i `_botActivitySnapshots` (`:515-516`), `IsBotFillBusy` (`:522`), `ApplyBotRoster` (`:525`), `ApplyBotActivity` (`:540`), `QueueBotFillPoll` (`:548`), `TickBotFills` (`:581`) wolane w `Execute()` (`:139`). Envelope `session.player.disconnected` (`:735-737`, `:743`), `session.player.joined` (`:750-754`, `:760`) i `session.snapshot.delta` (`:766`) ustawiaja natychmiastowa korekte przez `Interlocked.Exchange(ref _botFillPullNow, 1)`; `JoinSessionAsync` robi `Reset` (`:174-176`), wiec reconnect nie pokazuje botow ze starej sesji.
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:102-151` - `BotControlledRoles` (`:104`), `BotReasonLabel` (`:114`), `BotFillVisible` (`:118`), `BotFillText` (`:120-121` = BOTY n/total + STABILIZACJA DYŻURU albo AI UZUPEŁNIA ZESPÓŁ), `BotDetailText` (`:123-127` = rola wiodaca, powod, AKCJE AI i OSTATNIA) i `SetBotFill` (`:129`) z clampem do zera i do `BotTotalRoles`; `ReasonLabel` (`:155`) tlumaczy powody na polski, `ShiftBotFillSnapshot` (`:201-208`).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:278` `SyncBotFillFromSession()` (`:285`) karmi model z `session.BotFill` z guardem `if (_session is null)` oraz `controlled == 0` => badge niewidoczny; rysowanie w `DrawActiveShift()` (`:664-668`) pod `railTop + 636f` (pomaranczowy przy stabilizacji, zielony przy zwyklym uzupeinieniu) i linia detalu pod `railTop + 666f`.
+- Autorytet serwera nietkniety: `src/**` bez zmian w tej turze, `SessionPresenceReaper` i `BotDirector` nadal decyduja KIEDY bot przejmuje role, klient tylko pokazuje te decyzje.
+
+**Testy**
+- `tests/Alarm112.Game.UI.Tests/BotFillTrackerTests.cs` - 15 faktow: projekcja rosteru `RoleSlotDto` na przejecia (`ApplyRoleSlots_ActivatesBotForBotOnlyRoles`, `ApplyRoleSlots_ReleasesWhenHumanHoldsRole`, `ApplyRoleSlots_KeepsExistingReasonAndReportsOnlyNewTakes`, `ApplyRoleSlots_SyncsExpectedRoleCountFromRoster`), idempotentnosc audytu (`MergeServerHistory_IsIdempotentAndKeepsTheCap`, `MergeServerHistory_BlankReasonBecomesNoSummary`), `Reset_ClearsFillsAndAuditButKeepsTheThreshold`, `LatestBotActionAndNewestFill_PickTheNewestAcrossRoles` oraz przerobione `Stabilization_WhenBotsHoldAtLeastHalfWithFloorOfTwo` i `SetExpectedRoleCount_ResetsThreshold` pod prog `>=`.
+- `tests/Alarm112.Game.UI.Tests/BotFillRefreshPolicyTests.cs` - NOWY, 5 faktow: kadencja 6 s tylko w aktywnej rundzie, korekta 0,5 s po envelope, spojnosc z progiem `BotFillTracker.IsStabilizationIndicated`, clamp zadanej kadencji.
+- `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` +4 fakty lacznie 31: badge z licznikiem, powodem i audytem; clamp wartosci ujemnych i przekroczonych; nieznany powod => etykieta neutralna; `null` => badge ukryty.
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` - jeden nowy wpis `Compile Include` dla `BotFillRefreshPolicy.cs`.
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj` = 0 bledow / 0 ostrzezen. Build Stride'a jest jedynym straznikiem kodu sieciowego i renderowego, bo testy UI nie kompiluja `Scripts/Network/**` ani `Alarm112.Windows/**`.
+- `dotnet test tests/Alarm112.Game.UI.Tests` = 506/506 (baza 489 plus 17 faktow z v86); `dotnet test tests/Alarm112.Api.Tests` = 542/542 (regresja bez zmian).
+- Dwa realne bugi wychwycone przy weryfikacji: literaly interpolacji zapisane apostrofem zamiast cudzowslowu w `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs:295` i `:322` (CS1056 i CS1012, testy UI ich nie widzialy) oraz etykieta `HighPing` w `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:160` - poprawiona zostala produkcja, nie test.
+
+**Uwagi**
+- Brak osobnego ekranu historii bota w MVP: audyt (`BotHistory`, `LatestBotAction`, `NewestFill`) jest policzony i widoczny w linii detalu badge, pelny log pozostal po stronie serwera w `IBotActionLog`.
+- Brak testu SignalR i pull rosteru na physical deviczie (to samo ograniczenie co w R4); `Afk` i `HighPing` wystawia serwer, klient tylko tlumaczy etykiety powodu.
+- Push NIE wykonany; w drzewie roboczym lacznie v73-v86. Dokumentacja: `docs/implementation/63_BOT_FILL_CLIENT.md`.
+
+## [v85] - 2026-11-12 - Wspolne akcje coop w trakcie dyzuru: projekcja kolejki, badge HUD i kadencja korekty
+
+**Zakres**
+- `client-stride/Alarm112.Game/Scripts/UI/CoopSharedActionModel.cs` - NOWY, engine-free. `CoopSharedActionView` (`:17`) z `IsSelfInitiated`, `AwaitingSelfAck`, `IsOpen`, `IsBotAssisted`, `CanAck`, `CountdownText`; `CoopSharedActionModel` (`:51`) ze stanami `pending`/`resolved`/`conflict`/`expired`, `TimeoutSeconds = 20`, lista dozwolonych typow (`shared.escalate.major-incident`, `shared.reallocate.cross-district`, `shared.lock.high-priority-lane`), licznikami `PendingCount`, `ResolvedCount`, `ConflictCount`, `ExpiredCount`, `AwaitingSelfAck`, `OpenCount`, `BotAssistedCount`, `TeamworkResolved`, `SoloResolved` oraz tekstami `StatusText` i `CooperationText`. Reguly no-go pilnuja `CanInitiate` (`:177`, jedna otwarta akcja na incydent), `CanAck` (`:183`, brak ACK wlasnej akcji i akcji obcej roli), `BuildRequest` (`:197`, canonicalizacja typu) i `BuildAck` (`:238`). Teksty bez diakrytykow, bo trafia do bitmapowego fontu HUD.
+- `client-stride/Alarm112.Game/Scripts/UI/CoopSharedActionRefreshPolicy.cs` - NOWY: pull kolejki `PollIntervalSeconds = 4.0`, korekta po envelope `EnvelopeCorrectionSeconds = 0.5`, `ShouldPoll`, `NextIntervalSeconds`, `ClampInterval`. Celowo wolniej niz 2 s lobby, bo w trakcie dyzuru liczy sie kazdy milisekunda renderu.
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs:242` `GetSharedActionQueueAsync` i `:271` `SubmitSharedActionAsync` - jedyne wejscia HTTP tej funkcji.
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs:354` - sekcja wspoldzielonych akcji: kolejka watku gry `_sharedActionSnapshots` (`:360`), `SharedActions` (`:373`), `IsSharedActionBusy` (`:376`, przez `Volatile.Read`), `OnSharedActionsChanged` (`:379`), `RequestSharedAction` (`:382`), `AckSharedAction` (`:399`), `ApplySharedActionQueue` (`:416`), `QueueSharedActionSubmit` (`:423`), `QueueSharedActionPoll` (`:450`), `TickSharedActions` (`:480`) wolane w `Execute()` po `TickCoopLobbyAsync` (`:138`). Envelope `session.shared-action.pending`/`resolved`/`rejected`/`expired` (`:686-689`) ustawia natychmiastowa korekte; stan kolejki czyszczony przy `JoinSessionAsync`, wiec reconnect nie pokazuje akcji ze starej sesji.
+- `client-stride/Alarm112.Game/Scripts/UI/ShiftHudModel.cs:83-98` - `SharedActionsPending`, `SharedActionsAwaitingAck`, `SharedActionsVisible`, `SharedActionsText` (`WSPOLNA AKCJA: DO POTWIERDZENIA N`, `WSPOLNE AKCJE W TOKU: N`) i `SetSharedActions` (`:93`) z clampem do zera oraz clampem `awaitingAck` do `pending`.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:277` karmi licznik z `OpenCount` i `AwaitingSelfAck`; badge w `:626-628` pod `railTop + 604f`, pomaranczowy gdy gracz ma potwierdzic, cyjanowy gdy czekaja inni.
+- Autorytet serwera nietkniety: `src/Alarm112.Application/Services/SharedActionCoordinator.cs:15` z kodami `:30-34` oraz trasy `src/Alarm112.Api/Endpoints/SessionEndpoints.cs:252` (POST) i `:276` (GET) zostaly bez zmian, wiec klient nie ma drugiej prawdy o stanie akcji.
+
+**Testy**
+- `tests/Alarm112.Game.UI.Tests/CoopSharedActionModelTests.cs` - NOWY, 15 faktow: projekcja kolejki i liczniki, zakaz duplikacji na ten sam incydent, zakaz ACK wlasnej akcji, ACK tylko dla roli partnera, canonicalizacja typu, teksty statusu i wspolpracy, bot assist oraz stany resolved / conflict / expired.
+- `tests/Alarm112.Game.UI.Tests/CoopSharedActionRefreshPolicyTests.cs` - NOWY, 5 faktow, w tym spojnosc kadencji z `CoopLobbyRefreshPolicy.PollIntervalSeconds` i zgoda z `CoopSharedActionModel.TimeoutSeconds`.
+- `tests/Alarm112.Game.UI.Tests/ShiftHudModelTests.cs` +4 fakty: teksty badge, clamp wartosci ujemnych i clamp `awaitingAck` do `pending`.
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` - dwa nowe wpisy `Compile Include`.
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen (po poprawce `Interlocked.Read` na `Volatile.Read`, bo `Interlocked.Read` nie ma przeciazenia dla `ref int`).
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 489/489 (baza 465 plus 24 fakty z v85); `dotnet test tests/Alarm112.Api.Tests -c Release` = 542/542 (regresja bez zmian).
+
+**Uwagi**
+- Brak kart dotyku do inicjacji i ACK: `UiHitMap` i `UiScreenLayout` nie maja jeszcze pol dla wspoldzielonych akcji, gracz widzi kolejke i licznik, inicjacja idzie przez API sesji. Zostaje w MVP swiadomie.
+- Brak testu SignalR na physical deviczie (to samo ograniczenie co w R4); bot assist jest wyłącznie po stronie serwera, klient tylko pokazuje `BotAssistedCount`.
+- Push NIE wykonany; w drzewie roboczym lacznie v73-v85. Dokumentacja: `docs/implementation/62_COOP_SHARED_ACTIONS.md`.
+
+## [v84] - 2026-11-12 - Baner lobby w HUD: licznik gotowosci, wejscie dotyku i klawisze C G S L
+
+**Zakres**
+- `client-stride/Alarm112.Game/Scripts/UI/UiHitMap.cs` - nowe wartosci `UiAction`: `LobbyCreate`, `LobbyReady`, `LobbyStart`, `LobbyLeave`. Swiadomie bez `LobbyJoin`, bo menu nie ma pola tekstowego na kod dolaczenia (MVP).
+- `client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs` - geometria banera lobby (120..960 px) oraz karty `LobbyCreateCard`, `LobbyReadyCard`, `LobbyStartCard`, `LobbyLeaveCard` i `LobbySlotPositionX(int)`. Cztery sloty po 192 px w dwurzędowej siatce, przyciski w jednym rzedzie pod slotami.
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` - `HandleLobbyChanged` podlaczony do `OnLobbyChanged` w `BindSessionRound` (flaga `_lobbyBound`, odlaczenie w `UnloadContent`); cztery galaczie klawiatury `C`/`G`/`S`/`L` w `Update()` (jedynie poza `ActiveShift`, bo tam rzad steruje akcjami); dispatch w `Dispatch(UiAction, ...)` na `RequestCreateCoopLobby`, `RequestCoopLobbyReady`, `RequestStartCoopLobby`, `RequestLeaveCoopLobby`; `RebuildHitMap()` dostaje `case MenuFlowState.CoopSelect` (bez lobby = karta utworzenia, z lobby = gotowosc + start dla hosta + wyjscie).
+- Draw pass: baner lobby rysuje panel z stalych layoutu, `JoinCodeDisplay`, badge `HOST`/`GOSC`, licznik `GOTOWI R/H` w zieleni gdy wszyscy ludzie sa gotowi i w pomaranczowym w pozostalych przypadkach, status `GOTOWY`/`CZEKA` pod slotem, CTA `GOTOWY`/`CZEKAJ`, `START` tylko dla hosta, `WYJSC`, stopkę skrótów `C UTWORZ  G GOTOWY  S START HOST  L OPUSC` oraz `SYNCHRONIZACJA`, gdy watek gry ma w kolejce request lobby.
+
+**Testy**
+- `tests/Alarm112.Game.UI.Tests/UiScreenLayoutTests.cs` +2 fakty: karty lobby mieszczą się w banerze i nie nachodza na siebie; rzad slotow jest w banerze nad przyciskami. `EveryTarget()` dostal cztery karty lobby (canvas pionowy, minimum palca, unikalne identyfikatory).
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 465/465 (baza 456 plus 9 faktow z v83 i v84); `dotnet test tests/Alarm112.Api.Tests -c Release` = 542/542 (regresja bez zmian).
+
+**Uwagi**
+- Dolaczenie kodem nie ma wejscia dotyku: `RequestJoinCoopLobby` czeka na pole tekstowe w menu, kod join jest tylko wyswietlany.
+- Push NIE wykonany; w drzewie roboczym lacznie v73-v84. Dokumentacja: `docs/implementation/61_LOBBY_READY_PRESENCE.md`.
+
+## [v83] - 2026-11-12 - Lobby coop w kliencie: kolejka watku gry, gotowosc, polling i serce
+
+**Zakres**
+- `client-stride/Alarm112.Game/Scripts/UI/CoopLobbyModel.cs` - rozszerzenie o gotowosc: `IsReady` w `CoopLobbySlot`, `IsReadyCheck`, `ReadyCount`, `NotReadyCount`, `AllHumansReady`, `SelfIsReady`, `CanStart` takze w stanie `ReadyCheck`; `Describe()` dolacza `Gotowi R/H.` gdy w lobby sa ludzie, `Czekamy na reconnect gracza.`, `Udostepnij kod albo wystartuj z botami.` i `Czekamy na start hosta.`
+- NOWY engine-free `client-stride/Alarm112.Game/Scripts/UI/CoopLobbyRefreshPolicy.cs` - `PollIntervalSeconds = 2.0`, `HeartbeatIntervalSeconds = 15.0`, `ShouldPoll`, `ShouldHeartbeat`; serce rzadsze od pollingu i co najmniej trzy bicia w oknie reconnectu 60 s.
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs` - `SetLobbyReadyAsync` i `HeartbeatLobbyAsync` na sciezkach wzglednych `lobbies/{kod}/ready` oraz `lobbies/{kod}/heartbeat` wobec bazy `/api/v1` (kanal kanoniczny z v77).
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs` - requesty lobby ida do kolejki watku gry: `QueueLobbyRequest`, `ConcurrentQueue<LobbyDto?> _lobbySnapshots`, `ConcurrentQueue<CoopLobbyStartResultDto> _lobbyStarts`, `CoopLobbyId`, `CoopLobbyCode`, `IsCoopLobbyOpen`, `IsCoopLobbyBusy`, `event Action<LobbyDto?> OnLobbyChanged`; wejscia `RequestCreateCoopLobby`, `RequestJoinCoopLobby`, `RequestCoopLobbyReady(bool)`, `RequestStartCoopLobby`, `RequestLeaveCoopLobby`; `TickCoopLobbyAsync` wolany w `Execute()` po `NextFrame` rozglasza snapshoty, dolacza gracza do sesji po starcie i pilnuje pollingu 2 s oraz serca 15 s, gdy lobby jest otwarte i watek nie jest zajety innym requestem.
+- USUNIANE: `CreateCoopLobbyAsync`, `JoinCoopLobbyAsync`, `RefreshCoopLobbyAsync`, `StartCoopLobbyAsync`, `LeaveCoopLobbyAsync` i wlasciwosc `CoopLobby` - blokowaly watek UI i nie byly wolane przez UI przed przepięciem na kolejke.
+
+**Testy**
+- NOWE `tests/Alarm112.Game.UI.Tests/CoopLobbyRefreshPolicyTests.cs` (4 fakty): progi pollingu i serca, brak requestow gdy lobby jest nieczynne, serce w oknie reconnectu (co najmniej trzy bicia na okno). Plik podpiety do `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj`.
+- `tests/Alarm112.Game.UI.Tests/CoopLobbyModelTests.cs` +3 fakty: licznik gotowosci w `ReadyCheck` z calym rosterem i hostem mogacym wystartowac, gosc widzi pelny licznik ale nie moze wystartowac, boty nigdy nie wchodza do licznika gotowosci.
+
+**Weryfikacja**
+- Testy UI odpalone lacznie po v84 (patrz wyzej): `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 465/465.
+
+**Uwagi**
+- Start lobby nadal nie wymusza gotowosci - licznik jest informacyjny, zeby coop solo nie blokowal sie na jednym niegotowym graczu. Dokumentacja: `docs/implementation/61_LOBBY_READY_PRESENCE.md`.
+
+## [v82] - 2026-11-12 - Lobby coop w API: gotowosc graczy i presence (ready, heartbeat, sweep)
+
+**Zakres**
+- `src/Alarm112.Contracts/LobbyStates.cs` - stan `ReadyCheck` miedzy `WaitingForPlayers` a `InMatch`.
+- `src/Alarm112.Contracts/LobbyPlayerDto.cs` - DTO uroslo do siedmiu pol: `PlayerId`, `DisplayName`, `RoleId`, `IsBot`, `IsReady`, `IsConnected`, `LastSeenUtc`.
+- NOWE DTO: `src/Alarm112.Contracts/LobbyReadyRequestDto.cs` i `src/Alarm112.Contracts/LobbyHeartbeatRequestDto.cs`.
+- NOWY `src/Alarm112.Application/Models/LobbyPresenceOptions.cs` plus sekcja `Lobby.ReconnectWindowSeconds` w `src/Alarm112.Api/appsettings.json` (domyslnie 60 s, ograniczenie 5..600 s); rejestracja w `src/Alarm112.Api/ServiceCollectionExtensions.cs:87`.
+- `src/Alarm112.Application/Interfaces/ILobbyService.cs` i `src/Alarm112.Application/Services/LobbyService.cs` - `SetReadyAsync` (gotowosc tylko dla czlowieka, boty poza licznikiem), `HeartbeatAsync` (odswieza `LastSeenUtc` i przywraca `IsConnected`), sweep presence pod tym samym `WithLobbyLockAsync` co mutacje rosteru, `RecomputeState` wchodzacy w `ReadyCheck` gdy sa ludzie i wszyscy sa gotowi; stan `InMatch` nietykalny dla operacji lobby.
+- `src/Alarm112.Api/Endpoints/CoopLobbyEndpoints.cs` - `POST /api/v1/lobbies/{lobbyCode}/ready` i `POST /api/v1/lobbies/{lobbyCode}/heartbeat` pod `RequireRateLimiting("fixed")`; `Resolve(lobbyCode)` akceptuje identyfikator lobby albo kod szesciometrowy.
+
+**Testy**
+- `tests/Alarm112.Api.Tests/CoopLobbyEndpointTests.cs` +10 faktow (25 lacznie): gotowość gościa i hosta, licznik gotowych i niegotowych, presence po sercu, sweep po skroconym oknie, `404 player_not_in_lobby` dla gotowosci i serca spoza rosteru, `409 lobby_started` dla gotowosci, serca i dolaczenia po starcie, gotowosc bota odrzucana.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet test tests/Alarm112.Api.Tests -c Release` = 542/542 (baza 532 plus 10 faktów gotowości i presence).
+
+**Uwagi**
+- Okno presence 5..600 s jest szersze niz opis reconnectu 30..90 s w `docs/network/04_LOBBY_MATCHMAKING_AND_RECONNECT.md`; domyslna 60 s miesci sie w opisie, szeroki zakres sluzy testom i stagingowi. Klient Stride byl nastepnym krokiem (v83, v84).
+
+## [v81] - 2026-11-12 - Porzadki w dokumentacji lobby: literowka roster i sciezki dokumentow UI
+
+**Zakres**
+- Literowka `rostra` -> `roster` w `docs/11_POSTEP_PRAC.md`, `docs/CHANGELOG.md`, `docs/FILE_INDEX.md` i `docs/implementation/60_COOP_LOBBY_REAL.md`.
+- Ujednolicone odwolania do dokumentu UI: `docs/ui/30` -> `docs/ui/30_ROLE_SELECTION_BOT_FILL_PREVIEW.md`.
+
+**Weryfikacja**
+- `rg -n "rostra" docs/` = zero trafien; bez zmian w kodzie i testach, bazy 532/456 bez zmian.
+
+---
+
+## [v80] - 2026-11-12 - Realne lobby coop w kliencie Stride (model + HUD + klient API)
+
+**Zakres**
+- NOWY engine-free model `client-stride/Alarm112.Game/Scripts/UI/CoopLobbyModel.cs` (`CoopLobbySlot`, `CoopLobbyModel`): projekcja `LobbyDto` na cztery sloty rol wg kolejnosci `RoleType.All`; stany `PlayerAssigned`/`ReconnectPending`/`BotAssigned`/`Open`; `HumanCount`, `ReconnectCount`, `AllRolesFilled`, `CanStart` (host + `WaitingForPlayers`), `JoinCodeDisplay` (kod 6 -> "ABC DEF"), statusy PL; `Apply(null)` = `Clear`, self sticky gdy brak `selfPlayerId`.
+- `client-stride/Alarm112.Game/Scripts/UI/RoleConstants.cs` - `TryNormalizeRole` (lustro `VerticalSliceFactory.NormalizeRole`: aliasy `role.operator`, `role.dispatcher`, `role.coordinator`, `role.crisis_officer`) i `BotProfileFor` (`BOT-OPER`, `BOT-DYSPO`, `BOT-OPS`, `BOT-KRYZ`).
+- `client-stride/Alarm112.Game/Scripts/UI/MenuFlowController.cs` - `ApplyCoopLobby(lobby, self)`: roster lobby -> `_slots` jako `RoleSlot`, `BotFillActive` przy botach, `SelectedRole` = pierwszy czlowiek w kanonicznej kolejnosci rol; `ApplyCoopLobby(null)` -> fallback starter (1 czlowiek + 3 boty, docs/ui/30).
+- `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs` - `CreateLobbyAsync`, `JoinLobbyAsync`, `GetLobbyAsync`, `StartLobbyAsync`, `LeaveLobbyAsync` przez wspolny `PostJsonAsync`; FIX: `ResolveApiBase` wrocilo na kanon `/api/v1` (wrocil alias `/api`, mimo migracji z v78 - straznik kanalu tego nie lapal, bo plik mial `/api/v1/` przy innych zasobach).
+- `client-stride/Alarm112.Game/Scripts/Session/GameSessionManager.cs` - `CoopLobby`, `CreateCoopLobbyAsync`, `JoinCoopLobbyAsync`, `RefreshCoopLobbyAsync`, `LeaveCoopLobbyAsync`, `StartCoopLobbyAsync` (start + `JoinSessionAsync` do nowej sesji); `PlayerDisplayName` w save (DataMember 25).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` - baner lobby na ekranie `CoopSelect`: kod join, HOST/GOSC, cztery sloty z kolorami stanu, occupant = `WOLNE` | profil bota (+" OFF" gdy `BotFillEnabled=false`) | nick gracza.
+
+**Testy**
+- NOWE `tests/Alarm112.Game.UI.Tests/CoopLobbyModelTests.cs` (18 faktow): projekcja slotow, aliasy rol, reconnect, transfer hosta, self sticky, `JoinCodeDisplay`, statusy PL, start, integracja `ApplyCoopLobby` (kopia roster, bot-fill, fallback starter, `SelectedRole`).
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Api.Tests -c Release` = 532/532 (straznik kanalu `/api/v1` przechodzi); `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 456/456 (baza 438 plus 18 faktow lobby).
+
+**Uwagi**
+- Push NIE wykonany; w drzewie roboczym lacznie v73-v80, commit czeka na zgode usera.
+- MVP bez odswiezania lobby na czas (reczny `RefreshCoopLobbyAsync`), bez kicka hosta i bez `IsReady` w UI; `InMemoryLobbyStore` nie przezywa restartu API. Dokumentacja: `docs/implementation/60_COOP_LOBBY_REAL.md`.
+
+## [v79] - 2026-11-12 - Realne lobby coop: backend zycia lobby (create/join/start/leave)
+
+**Zakres**
+- NOWE `src/Alarm112.Api/Endpoints/CoopLobbyEndpoints.cs`: `POST /api/lobbies`, `POST /api/lobbies/{lobbyCode}/join`, `POST /api/lobbies/{lobbyCode}/start`, `DELETE /api/lobbies/{lobbyId}/players/{playerId}` (rate limiting `fixed`); kanon publiczny `/api/v1/lobbies/...` przez `ApiVersioningMiddleware` (v77).
+- NOWE kontrakty `src/Alarm112.Contracts/`: `LobbyStates` (`WaitingForPlayers`/`InMatch`), `CreateCoopLobbyRequestDto`, `JoinCoopLobbyRequestDto`, `CoopLobbyStartResultDto`; `LobbyDto` rozszerzony o `BotFillEnabled`, `HostPlayerId`, `SessionId`.
+- NOWE `src/Alarm112.Application/Models/LobbyDomainException.cs`, `src/Alarm112.Application/Interfaces/ILobbyStore.cs` i `src/Alarm112.Infrastructure/Persistence/InMemoryLobbyStore.cs`; `src/Alarm112.Application/Services/LobbyService.cs`: unikalny kod 6 znakow (`lobby_code_exhausted`), dolaczenia (zajeta role -> `role_taken`), transfer hosta po jego wyjsciu, start = boty na wolne role (`bot.<rola>`, AGENTS.md pkt 8) + sesja `coop-<guid>` z kodem 5 znakow.
+- Mapa bledow HTTP: `lobby_not_found`/`player_not_in_lobby` -> 404; `role_taken`/`player_in_lobby`/`lobby_started`/`lobby_code_exhausted` -> 409; `host_required`/`lobby_empty` -> 400; `TimeoutException` -> 409 `lobby_busy`.
+- Demo lobby (`LOBBY-DEMO`, kod `112ABC`) i `GET /api/lobbies/{lobbyIdOrCode}` (`QuickPlayEndpoints.cs:41`) zostaly; `tests/e2e/tests/api/lobby.spec.ts` zmigrowany na `/api/v1/lobbies`.
+
+**Testy**
+- NOWE `tests/Alarm112.Api.Tests/CoopLobbyEndpointTests.cs` (15 faktow): create/join/get/start/leave, bledy 400/404/409, transfer hosta, sklad sesji po starcie (ludzie + boty).
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow; `dotnet test tests/Alarm112.Api.Tests -c Release` = 532/532 (baza 517 plus 15 faktow lobby).
+
+**Uwagi**
+- Trwalosc lobby swiadomie in-memory (MVP); reconnect i fallback w `InMatch` naleza do docs/network/03, nie do lobby.
+
+## [v78] - 2026-11-12 - Migracja wlasnych klientow na kanon /api/v1 (R2.7)
+
+**Zakres**
+- CALY wlasny ruch HTTP przechodzi na kanon `/api/v1/<zasob>`: klient Stride (`client-stride/Alarm112.Web/AlarmApiClient.cs`, `client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs`), panel `src/Alarm112.AdminWeb` (`Services/DashboardDataFetcher.cs`, `Endpoints/AdminProxyEndpoints.cs`, `Templates/Dashboard.html`, `Templates/UserDashboard.html`, `wwwroot/js/admin.js`), narzedzia (`tools/docker-verify.ps1`, `tools/verify-running.ps1`, `tools/smoke-prod.sh`, `tools/boot-local.sh`, `tools/boot-local.ps1`, `tools/k6/load-test.js`, `tools/client-contract-check.ps1`) oraz specy e2e w `tests/e2e/tests/api` i `tests/e2e/tests/admin/admin-panel.spec.ts`.
+- NOWY straznik `tests/Alarm112.Api.Tests/ApiClientCanonicalChannelTests.cs` (19 faktow): zadny wlasny klient, narzedzie ani spec e2e nie moze bic w `/api/<zasob>` ani `/api/v26/<zasob>`, a kazdy migracyjny plik musi miec dowod kanonu `/api/v1/`. Bez tej strazy licznik uzycia aliasow z v77 jest samosprawczy: wlasny ruch trzymalby aliasy przy zyciu na zawsze.
+- Serwer bez zmian: rejestr tras w `src/Alarm112.Api/Endpoints/*.cs` nadal nie ma prefiksu wersji, a `src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs` robia rewrite `/api/v1/<zasob>` na `/api/<zasob>`. Usuniecie aliasow wciaz jest osobna decyzja wlasciciela produktu.
+- `src/Alarm112.AdminWeb/Services/DashboardDataFetcher.cs` porzuca ostatni alias linii wydawniczej: `/api/v26/bot-activity/{id}` -> `/api/v1/bot-activity/{id}`. `tools/k6/load-test.js` tez odchodzi od `v26`.
+
+**Swiadomie niemigrowane**
+- Trasy wlasne AdminWeb: `app.Map*("/api/admin/*-proxy")`, `/api/public/*`, `/api/user/dashboard`, `/api/ops/dashboard`, `/api/admin/dashboard` w `src/Alarm112.AdminWeb/Endpoints/AdminProxyEndpoints.cs`, `Endpoints/DashboardEndpoints.cs` i `src/Alarm112.AdminWeb/Program.cs`. To nie sa sciezki API, tylko endpointy panelu; ich klientami sa wlasne skrypty panelu (`wwwroot/js/user-dashboard.js`, `wwwroot/js/operations-dashboard.js`, `wwwroot/js/landing.js`) i `tests/e2e/tests/admin/login.spec.ts`.
+- `src/Alarm112.Infrastructure/Relay/RelayClient.cs` - `/api/v1/*` nalezy do zewnetrznego relaya gbcom, nie do naszego API.
+- `tests/Alarm112.Api.Tests` (swiadomie testuja aliasy: `ApiVersioningTests.cs`, `V26DispatchAndHubTests.cs`, `SecurityEndpointTests.cs`), archiwalne `tools/smoke-vN.*` i `tools/smoke-rbac-v26.ps1` (testy aliasow), definicje tras w `src/Alarm112.Api/Endpoints/*`, `Middleware/RedisRateLimiterMiddleware.cs` (match po sciezce po rewrite), Caddy `@api path /api/*`, `wwwroot/robots.txt`, legacy katalogi `game/ play/ bots/ server/ admin-panel/`.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Api.Tests -c Release --nologo` = 517/517 (baza 498 plus 19 faktow straznika kanalu).
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release --nologo` = 438/438.
+- Dwie poprawki towarzyszace, obie naprawiaja bledy ujawnione przez testy: straznik interpolowal `matches[0]` w komunikacie nawet gdy matchy bylo zero (`ArgumentOutOfRangeException`), a `StubApiHost` w `tests/Alarm112.Api.Tests/AdminDashboardEndpointTests.cs` zostal uzbrojony w rewrite `/api/v1/*` plus jawne `app.UseRouting()` - bez tego minimal hosting wstawia `UseRouting` przed rewrite i panel dostawal 404. To samo zagrozenie, co w `src/Alarm112.Api/Program.cs` z v77.
+
+**Uwagi**
+- Push NIE wykonany. W drzewie roboczym lacznie v73-v78; commit czeka na zgode usera (trzy commity warstwowe albo jeden zbiorczy), przy commicie `git mv pracakroki.md docs/archive/` i aktualizacja `.gitleaksignore:2`.
+- Po v78 usuniecie aliasow `/api/<zasob>` i `/api/v26/*` nie jest blokowane wlasnym kodem: wystarczy okno obserwacji logu `Uzycie sciezek API` i ogloszenie `Sunset` (2027-06-30).
+
+## [v77] - 2026-11-12 - Versioning API: kanon /api/v1, aliasy z Deprecation i pomiar uzycia (R2.6)
+
+**Zakres**
+- NOWY middleware `src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs`: trzy kanaly publiczne na jednej trasie wewnetrznej. `/api/v1/<zasob>` to kanon (rewrite na `/api/<zasob>`), `/api/v26/<zasob>` i `/api/<zasob>` to aliasy linii wydawniczej i historycznej, `/api/v99/<zasob>` daje 400.
+- NOWE `src/Alarm112.Api/Services/ApiVersionUsageTracker.cs` i `src/Alarm112.Api/Services/ApiVersionUsageReportHostedService.cs`: licznik form `canonical` / `alias` / `unversioned` / `unsupported` i okresowy log snapshotu jako podstawa decyzji o usunieciu aliasow.
+- Zero usunietych tras: rejestry w `src/Alarm112.Api/Endpoints/*.cs` pozostaja bez prefiksu wersji. `src/Alarm112.Api/Endpoints/HudEndpoints.cs` publikuje trasy kanonicznie, a pola `*HudUrl` wskazuja `/api/v1/<zasob>/{sessionId}`.
+- Infra bez zmian: route Caddy `@api path /api/*` obejmuje `/api/v1/*` (`deploy/caddy-alarm112.conf:27`, `infra/Caddyfile:13`, `deploy/ovh/Caddyfile.project.caddy:8`).
+
+**Naglowki deprecacji (RFC 9745 / 8594 / 8288)**
+- Alias dostaje `Deprecation: @<unix>`, `Sunset` (HTTP-date) i `Link: </api/v1/<zasob>>; rel="successor-version"`; kanon dostaje `api-version: v1` bez deprecacji; sciezka bez wersji nie dostaje `api-version`.
+- Naglowki sa dokladane lub usuwane w `context.Response.OnStarting`, bo `/api/reference-data` ma output cache 5 minut (`src/Alarm112.Api/Endpoints/ContentEndpoints.cs:12`), a odtworzony wpis niesie naglowki - bez tego deprecacja z aliasu wyciekalaby do klienta kanonicznego.
+- Nieznana wersja: 400 z `application/problem+json` (reczna serializacja `ProblemDetails`, bo `WriteAsJsonAsync` w .NET 10 narzuca `application/json`) oraz naglowkami `api-supported-versions` i `api-version-latest`.
+
+**Kolejnosc rurociagu**
+- `src/Alarm112.Api/Program.cs` dostaje jawne `app.UseRouting()` zaraz po `app.UseApiVersioning()`. `WebApplicationBuilder` wstawia `UseRouting` na poczatek rurociagu, wiec rewrite sciezki zarejestrowany pozniej nie trafilby w endpointy: `/api/v1/reference-data` daloby 404. To newralgiczny punkt utrzymania.
+
+**Konfiguracja (fail-closed)**
+- `ApiVersioning:CanonicalVersion` (`v1`), `ApiVersioning:AcceptedVersions` (`v1,v26`), `ApiVersioning:SunsetUtc` (`2027-06-30T00:00:00Z`), `ApiVersioning:DeprecationDocUrl` (opcjonalny), `ApiVersioning:UsageReportIntervalMinutes` (15, `<= 0` wylacza). Bledna wartosc = `InvalidOperationException` przy starcie.
+
+**Testy i weryfikacja**
+- NOWY `tests/Alarm112.Api.Tests/ApiVersioningTests.cs` (17 faktow, w tym auth: `/api/v1|v26|bez/sessions` anonimowo = 401, czyli rewrite nie omija `RequireAuthorization("AdminOnly")`).
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen; `dotnet test tests/Alarm112.Api.Tests -c Release --nologo` = 498/498 (baza 481 plus 17); `dotnet test tests/Alarm112.Game.UI.Tests -c Release --nologo` = 438/438 (klient nietkniety).
+
+**Dokumentacja**
+- NOWY `docs/implementation/59_API_VERSIONING.md` (kanaly, naglowy, OnStarting a output cache, kolejnosc rurociagu, konfiguracja, testy, uproszczenia MVP, ryzyka); `docs/FILE_INDEX.md` sekcja `## V77 additions`; `docs/11_POSTEP_PRAC.md` Sesja 68; `docs/REQUIREMENTS_COVERAGE_MATRIX.md:62` z `PARTIAL` na `DONE`; `docs/PLAN-DOKONCZENIA-PROJEKTU.md` domyka R2.6 i aktualizuje szacunek pozostalosci.
+
+**Swiadome uproszczenia MVP**
+- `v1` i `v26` wskazuja te same DTO - versioning domyka kanaly i deprecacje, nie rownolegle kontrakty. Brak wymuszania wersji naglowkiem lub parametrem; forma sciezki to jedyny kanal. Licznik uzycia w pamieci procesu (zerowanie przy restarcie). Fizyczne usuniecie aliasow pozostaje decyzja wlasciciela produktu po oknie obserwacji logow `Uzycie sciezek API`.
+
+---
+## [v76] - 2026-11-12 - Porzadki w dokumentacji katalogu glownego: archiwizacja osmiu dokumentow audytowych (R0)
+
+**Zakres**
+- `git mv` (rename bez zmian zawartosci) przenosi osiem dokumentow audytowych z katalogu glownego do `docs/archive/`: `dokoca.md`, `agypracakroki.md`, `p.md`, `kroki.md`, `lb.md`, `ld.md`, `start.md`, `RAPORT_WYCENY.md`; wczesniej w archiwum jest juz `zakoncz.md`.
+- Zmiana wylacznie dokumentacyjna - zero zmian w kodzie, buildzie i testach.
+
+**Dlaczego `pracakroki.md` zostaje w rootie**
+- To jedyne trafienie Gitleaksa wsrod przenoszonych plikow: regula `generic-api-key` na wierszu 509/511 lapie hash SHA-256 w tresci prozy (falszywy pozytyw), tlumiony wpisem `.gitleaksignore:2` powiazanym ze sciezka pliku.
+- W Gitleaks 8.30.1 `gitleaks git` (ten sam tryb co CI `gitleaks-action@v3.0.0`, `fetch-depth: 0`) nie raportuje zadnego leaku w 208 commitach nawet z wytaczonym ignorowaniem, a `gitleaks dir` wskazuje wylacznie ten plik; `git mv` zmienilby sciezke w fingerprintie i wymagal ponownego wpisu dla jeszcze nieistniejacego commita.
+- Przeniesienie `pracakroki.md` pozostaje przy tworzeniu commita v73+v74+v75, gdy SHA nowego commita jest znana.
+
+**Dokumentacja**
+- `docs/FILE_INDEX.md` sekcja `## V76 additions`; `docs/11_POSTEP_PRAC.md` Sesja 67; `docs/PLAN-DOKONCZENIA-PROJEKTU.md` odhacza archiwizacje w R0 (`:28`) i w sekcji "Porzadki w dokumentacji katalogu glownego".
+
+---
+
+## [v75] - 2026-11-12 - Hot-reload misji w runtime przez encje CMS: stan misji i scenariusz czasowy (R2.5)
+
+**Warstwa Application i API**
+- `src/Alarm112.Application/Services/ContentBundleSchemaRules.cs` - NOWE dwa bundle i ich reguly: stale `MissionRuntimeBundle` = `content/full-mission-runtime.v1.json` (`:18`) i `MissionScriptBundle` = `content/mission-script.01.full.json` (`:19`), podlaczone do dispatchu `Validate` (`:46`, `:49`). Reguly runtimeu misji w `MissionRuntime` (`:246`): wymagane `missionId`, `titleKey`, `difficulty`, `runtimeState`, `pressureState`; `cityStability` w 0..100; niepusty `activeIncidents` z unikalnymi `id`, wymaganymi `type`, `node` i `priority` ze zbioru severity `AllowedSeverities` (`:21`, OrdinalIgnoreCase) oraz opcjonalnym niepustym `assignedUnitId`; niepusty `availableUnits` z unikalnymi `id`, wymaganymi `type` i `status` oraz nieujemnymi `etaSeconds` i `cooldownSeconds`. Reguly scenariusza czasowego w `MissionScript` (`:329`): wymagany `missionId`, niepusta `timeline`, kazdy wpis z niepustym `event` oraz `atSeconds` nieujemnym i posortowanym rosnaco.
+- `src/Alarm112.Application/Services/AdminContentWorkflowService.cs:31-32` - rejestr encji CMS dostaje `mission-runtime` i `mission-script` (encjo-generyczny workflow: baseline z pliku, Draft -> Validation -> Playtest -> Approved -> Released -> Archived, publish, rollback); komunikat bledu nieznanej encji (`:170`) wymienia wszystkie siedem encji.
+- `src/Alarm112.Api/Endpoints/AdminContentEndpoints.cs:10` - `SchemaEntities` dostaje obie encje, wiec `/api/admin/content/{entity}/workflow`, `/drafts`, `/workflow/{id}/transition|publish|rollback` dzialaja dla nich bez nowego kodu.
+- `src/Alarm112.AdminWeb/Templates/Dashboard.html:291` - selektor encji w karcie CMS zyskuje "Runtime misji" i "Scenariusz czasowy misji"; proxy AdminWeb i `wwwroot/js/admin.js` sa encjo-generyczne, dlatego nie byly zmieniane.
+- Bez zmian: `src/Alarm112.Application/Services/MissionRuntimeService.cs:15,73` (wczytuje te same bundle przez `IContentBundleLoader`) i `src/Alarm112.Application/Services/JsonContentBundleLoader.cs` (release-aware z v73) - klucz encji jest identyczny z kluczem bundle, ktory loader rozwiazuje przez `ToBundleKey`, wiec wersja `Released` nadpisuje plik bez restartu.
+
+**Testy**
+- NOWY `tests/Alarm112.Api.Tests/MissionRuntimeHotReloadTests.cs` (7 faktow): `Released` wygrywa z plikiem check-in (`:40`), republish = hot-reload bez restartu (`:62`), Draft ktory nie jest `Released` nie zmienia runtimeu (`:83`), scenariusz czasowy zmienia timeline 3 -> 5 -> 2 wpisu przy kolejnych publikacjach (`:95`), baseline obu encji z `data/` wchodzi do CMS bezblednie i obie encje opisuja misje `mission.01.04` (`:121`), uszkodzony payload runtimeu nie przechodzi `Validation` ani `Publish` (`:139`), timeline niesortowana i pusta sa odrzucane (`:161`). Helpery: temp root z katalogiem `content/` (`:182`), `InMemoryAdminContentWorkflowStore` i workflow z `FindSolutionRoot()` (`:193,201`).
+- `tests/Alarm112.Api.Tests/AdminContentBundleWorkflowTests.cs:69` - petla encji z baseline'em rozszerzona o `mission-runtime` i `mission-script`, czyli straznik v73 pilnuje, ze nowe encje da sie zczytac z prawdziwych plikow `data/`.
+
+**Weryfikacja**
+- `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Api.Tests -c Release --nologo` = 481/481 (baza 474 plus 7 nowych faktow). `dotnet test tests/Alarm112.Game.UI.Tests -c Release --nologo` = 438/438 (klient v74 nietkniety).
+- Poprawka po analyzerze: `xUnit2013` zastapiony przez `Assert.Single(fromRelease.AvailableUnits)` w tescie `Released` wygrywajacym z plikiem.
+
+**Dokumentacja**
+- NOWY `docs/implementation/58_MISSION_CONTENT_HOT_RELOAD.md` - zrodla prawdy i stan startu, decyzje (rozdzielnie `missions` od `mission-runtime`, dlaczego bez nowej sciezki odczytu, dlaczego bez walidacji wezlow), uproszczenia MVP i ryzyka / nastepne kroki.
+- `docs/backend/04_ADMIN_CONTENT_PIPELINE.md` - sedem encji zamiast pieciu, dwa nowe mapowania encja -> plik, sprostowanie ze runtime misji nie czyta showcase master, a wersja `Released` encji runtime jest jego zrodlem; adnotacja R2.5 DONE zamiast "hot-reload misji pozostaje otwarty".
+- `docs/PLAN-DOKONCZENIA-PROJEKTU.md` - dlug "hot-reload misji pozostaje otwarty" zamieniony na adnotacje `ZROBIONE 2026-11-12 (v75, sesja 66)`; szacunek pozostalosci przestawiony na decyzje o versioningu API plus wdrozenie R3.
+
+**Uwagi**
+- Push NIE wykonany (origin/master nie ruszony). W drzewie roboczym pozostaja razem v73, v74 i v75 - commit czeka na zgode usera.
+- Swiadomie nietkniete: walidacja `node` incydentu wzgledem `data/content/city-map.v1.json` (hotspoty misji 01.04 to rejestr narracyjny, zobacz sesje 63 i `docs/PLAN-DOKONCZENIA-PROJEKTU.md:44`), enumy `runtimeState` / `pressureState`, oraz spojnosc `missionId` miedzy encja `missions`, `mission-runtime` i `mission-script` (pilnuje jej test, nie walidator). `data/config/roles.json` pozostaje read-only.
+## [v74] - 2026-11-12 - Input dotyku w menu pionowym: hit-test, mapper wskaznika i suwak glosnosci (R1.7)
+
+**Klient Stride i modele UI**
+- NOWY `client-stride/Alarm112.Game/Scripts/UI/UiHitMap.cs` - jezyk akcji i trafienia: `enum UiAction` (`:13`) wspoldzielony przez klawiature i palec, `record UiTarget` z payloadem (`:33`), `HitTest` (`:80`) wybiera cel o najmlniejszej odleglosci od RAW prostokata, `ExpandedBounds` (`:119`) poszerza rect do minimum palca wokól srodka (nigdy nie pomniejsza), `Rebuild` (`:62`) odrzuca cele `W <= 0` lub `H <= 0`, `IsBlocked` (`:57`) wiesza trafienia w czasie przejscia, stale `DefaultMinTapSize = 96f` (`:48`) z `docs/ui/77_UI_UX_DETAILED_TASKS_AND_AUDIT.md:12`.
+- NOWY `client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs` - JEDNA prawda o geometrii elementow tappable w design space 1080 x 1800: CTA i karty menu (`:23,26,29`), wiersze widgetow `HomeWidgetRowY = 748 + 78 * index` i `HomeTargets` (`:33,45`), karta START briefingu (`:57`), trzy karty CTA raportu (`:60,71`), chipy rol z payloadem roli (`:85,88`), wiersz redukcji animacji / chip mute / tor suwaka / karta ZAMKNIJ (`:103-112`), karty FTUE (`:116,119`). Passy `DrawHome`, `DrawBriefing`, `DrawActiveShift`, `DrawReport`, `DrawOverlay` rysuja z tych samych liczb, ktore czyta hit-test.
+- NOWY `client-stride/Alarm112.Game/Scripts/UI/ViewportPointerMapper.cs` - `Configure` (`:32`) i `TryMapToDesign` (`:46`) sa dokladna odwrotnoscia formula rysujacego `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs:385` `TryViewportRect`: letterbox, potem parallax / offset arkusza i skale przejscia wzgledem srodka; tap w czarnych paskach i punkt wyciety animacja sa odrzucane (`:61,66`), `transitionScale <= 0` wraca do 1 (`:39`).
+- NOWY `client-stride/Alarm112.Game/Scripts/UI/TouchSliderModel.cs` - suwak glosnosci: prog przeciagania `DragThresholdPx = 8` (`:15`), uchwyt nie mniejszy niz polowa minimum palca (`:55`), `BeginDrag` nie skaczy miksu (`:59`), `DragTo` kraci do siatki `AudioSettingsModel.VolumeStep` (`:69`), `IsPointerOnHandle` / `ContainsX` (`:87,90`).
+- `client-stride/Alarm112.Windows/StrideHudRenderSystem.cs` - cala obsluga wejscia przechodzi przez jedna metode: NOWE `Dispatch(UiAction, payload)` (`:822`) dla klawiatury i dotyku, `RebuildHitMap` (`:895`) odbudowuje trafienia z `UiScreenLayout` w kazdej klatce i doklada overlay na koncu (`:919-930`), `HandlePointerInput` (`:971`) prowadzi `Pressed` / `Moved` / `Released` / `Canceled` przez mapper do `HitTest`, `SyncVolumeSlider` (`:1035`) i `ApplySliderVolume` (`:1043`) spina suwak z `MenuFlowController.AudioSettings` (delta przez `AdjustVolume` i `PushAudioSettings`), `ReportTargets` (`:938`) filtruje trzy karty CTA po `RoundReportModel.Ctas`, a `CtaFor` (`:958`) mapuje akcje na `MissionCta`. `UpdateLetterbox` (`:351`) jest wolany w `Update` PRZED trafieniami (`:135`), `IsBlocked = SceneRouter.IsAnimating` (`:973`), `MinTapSize = ViewportScaleModel.MinTouchTargetPx` (`:974`); `ToggleReducedMotion` przelacza `SceneRouter.ReducedMotion` (`:839-842`).
+
+**Testy**
+- NOWY `tests/Alarm112.Game.UI.Tests/UiHitMapTests.cs` (14 faktow): cele `W <= 0` / `H <= 0` sa nietrafialne, przykrywanie overlaya wygrywa kolejnoscia odbudowy, `IsBlocked` wiesza trafienia w animacji, cienki wiersz rosnie symetrycznie wokól srodka i nie pomniejsza duzego celu, krawedzie licza sie jako trafienie (brak martwych pikseli miedzy CTA), `Rebuild` / `Clear` wymieniaja ekran, payload przezywa hit-test, dwa sasiednie pasy wybierzaja najblizszy, a prostokat pod palcem wygrywa z poszerzonym pasem sasieda.
+- NOWY `tests/Alarm112.Game.UI.Tests/UiScreenLayoutTests.cs` (15 faktow): kazdy element miesci sie w 1080 x 1800, nie zachodzi na inny tappable cel, ma minimum 96 px po poszerzeniu, wiersze widgetow ida bez kolizji, chipy rol mieszcza sie w pasie dolnym i nosia id roli, trzy karty CTA raportu wypelniaja dostepna szerokosc, a tor suwaka i uchwyt sa wewnatrz karty ustawien.
+- NOWY `tests/Alarm112.Game.UI.Tests/ViewportPointerMapperTests.cs` (11 metod, 13 faktow): round-trip przez te sama formule co `TryViewportRect` (`InlineData` x3), letterbox i NaN/±Inf / wartosci poza 0..1 odrzucane, punkt wyciety przez skale przejscia jest nietrafialny, `transitionScale = 0` wraca do 1, a w polowie animacji trafienia zostaja w widocznym obszarze.
+- NOWY `tests/Alarm112.Game.UI.Tests/TouchSliderModelTests.cs` (18 faktow): nacisniecie nie zmienia wartosci (brak skoku glosnosci), przeciaganie zaczyna sie dopiero po progu 8 px, uchwyt trzyma siatke `VolumeStep`, wartosc jest klampowana do 0..1, `EndDrag` konczy przeciaganie, `SetValue` nie otwiera draga, a uchwyt jest trafialny cala szerokoscia minimum palca.
+- `tests/Alarm112.Game.UI.Tests/Alarm112.Game.UI.Tests.csproj` - rejestracja czterech nowych plikow testowych.
+
+**Weryfikacja**
+- `dotnet build client-stride/Alarm112.Windows/Alarm112.Windows.csproj -c Release` = 0 bledow / 0 ostrzezen; `dotnet build Alarm112.sln -c Release` = 0 bledow / 0 ostrzezen.
+- `dotnet test tests/Alarm112.Game.UI.Tests -c Release` = 438/438 (baza 378 plus 60 nowych faktow). `dotnet test tests/Alarm112.Api.Tests -c Release` = 474/474 bez zmian w backendzie.
+- API Stride: `Stride.Input` 4.3.0.2507 ma `PointerEvents`, `PointerEventType.{Pressed,Released,Moved,Canceled}`, `Position`, `IsDown`; NIE ma `PointerStats`, dlatego stan uchwytu trzyma `TouchSliderModel.IsDragging`, a nie silnik.
+
+**Dokumentacja**
+- NOWY `docs/implementation/57_TOUCH_INPUT_AND_HIT_MAP.md` - jedna prawda o jezyku akcji, geometrii i trafieniach; lista uproszczen MVP (suwak tylko palcem, `ToggleReducedMotion` nie zapisywane miedzy sesjami, trzy karty CTA raportu, `Text()` bez fontu = hit-test bierze pelny rect, w dyzurze tappable tylko chipy rol, brak wielodotyku i gestow, DPI urzadzenia niepodpiete pod `GetMinTapSize`).
+- `docs/PLAN-DOKONCZENIA-PROJEKTU.md` - NOWY punkt R1.7 z adnotacja ZROBIONE (v74, sesja 65); adnotacja R1.4 o suwakach dotykowych domknieta; szacunek pozostalosci przestawiony na R1.1-R1.7.
+
+**Uwagi**
+- Push NIE wykonany (origin/master nie ruszony). R1.7 zamkniete; R4 (mobilnosc na urzadzeniach) i R5 (prawne / reklamy) pozostaja otwarte, wdrozenie R3 na gbcom2 czeka na zgode usera. Brak fontu w renderze (`docs/ui/20`) zostaje punktem integracji: potwierdzenie trafienia jest kolorowe (`DrawSelectionFocus` `:803`), nie tekstowe.
+## [v73] - 2026-11-12 - CMS encji contentu w AdminWeb: events, actions, bots i missions (R2.2 + R2.3 + R2.4)
+
+**Backend i workflow**
+- NOWY `src/Alarm112.Application/Services/ContentBundleSchemaRules.cs` - jedno zrodlo regul walidacji schematu encji: severity `Low|Medium|High|Critical`, `cooldownMs` 100..60000, `riskTolerance` 0..1, styl bota `conservative|balanced|aggressive`, duplikaty id i "co najmniej jeden" dla akcji oraz botow; dla misji wymagalne `difficulty`, co najmniej jedna rola w `recommendedRoles` i timeline posortowany rosnaco po `atSeconds`.
+- NOWY `src/Alarm112.Application/Models/AdminContentBundleDefinition.cs` - opis encji (Entity, BundleKey, SourceRelativePath, IsScenario).
+- Przepisany `src/Alarm112.Application/Services/AdminContentWorkflowService.cs` - generyczny workflow dla encji `scenarios|events|actions|bots|missions` (baseline per encja, Draft -> Validation -> Playtest -> Approved -> Released -> Archived, publish/rollback), scenariusze deleguja na generyki.
+- `src/Alarm112.Api/Endpoints/AdminContentEndpoints.cs` - petla encji (`/api/admin/content/{entity}/workflow`, `/drafts`, `/workflow/{id}/transition|publish|rollback`) plus rejestr `GET /api/admin/content/bundles`.
+- `src/Alarm112.AdminWeb/Endpoints/AdminProxyEndpoints.cs` - proxy `bundle-workflow-proxy/{entity}`, `bundle-draft-proxy/{entity}` i `.../transition/{state}|publish|rollback`.
+- `src/Alarm112.Application/Services/AdminOperationsCatalogService.cs` - priorytet wersji `Released` ze store nad plikiem zrodlowym; parsowanie przez `ContentBundleSchemaRules`.
+- `src/Alarm112.Api/ServiceCollectionExtensions.cs` - `IAdminOperationsCatalogService` zasila sie `IAdminContentWorkflowStore`.
+- Przepisany `src/Alarm112.Application/Services/JsonContentBundleLoader.cs` - release-aware: jezeli w `IAdminContentWorkflowStore` jest wersja `Released` dla bundle, runtime wczytuje payload z CMS zamiast pliku i odswieza cache przy zmianie id wersji; plik zostaje fallbackiem gdy brak `Released`; `config/roles.json` swiadomie wyjety z hot-reload (id rol twardo w kodzie).
+- `src/Alarm112.Application/Interfaces/IAdminContentWorkflowStore.cs` + implikacje `InMemoryAdminContentWorkflowStore.cs`/`PostgresAdminContentWorkflowStore.cs` - lekki `GetReleasedVersionAsync(bundleKey)` (pojedynczy indeksowany odczyt wiersza `Released`), bez sciagania wszystkich wersji na sciezce wspoldzialan.
+- `src/Alarm112.Application/Services/BotDirector.cs` oraz `src/Alarm112.Application/Services/SharedActionCoordinator.cs` - usuniete trwale cache profili i `riskTolerance` (`_profiles`, `_resolvedRiskTolerances`), wiec opublikowana polityka bota wchodzi w dyzuru bez restartu procesu.
+- `src/Alarm112.Api/ServiceCollectionExtensions.cs` - `IContentBundleLoader` tworzone z `sp.GetService<IAdminContentWorkflowStore>()` (leniwie, bez cyklu DI), zeby loader byl release-aware w runtime.
+
+**UI AdminWeb**
+- `src/Alarm112.AdminWeb/Templates/Dashboard.html` - selektor encji (`scenarios|events|actions|bots|missions`) i etykieta aktywnej wersji w karcie CMS (nowa opcja `Misje`).
+- `src/Alarm112.AdminWeb/wwwroot/js/admin.js` - logika encjo-aware (URL draft/transition/publish/rollback per encja), zachowane ID i `window.scenarioCms*`.
+
+**Testy**
+- NOWY `tests/Alarm112.Api.Tests/AdminContentBundleWorkflowTests.cs` (7 faktow): pelny cykl encji `events`, odrzucenie zlego profilu bota, baseline dla 4 encji, odrzucenie nieznanej encji i `roles` (read-only), priorytet `Released` w katalogu operacji, pelny cykl encji `missions` oraz odrzucenie brakujacego `difficulty`, pustych rol i malejacego timeline.
+- NOWY `tests/Alarm112.Api.Tests/BotPolicyHotReloadTests.cs` (4 fakty): wersja `Released` wygrywa z plikiem, republish odswieza do nowej wersji (hot-reload), brak `Released` czyta plik, a `roles.json` nigdy nie jest hot-reloadowany.
+- Alarm112.Api.Tests: 474/474 (baza 463 plus 7 encji CMS plus 4 hot-reload R2.4). Build Release: 0 bledow, 0 ostrzezen.
+- E2E (Playwright, lokalnie, API+AdminWeb): API 82/82 PASS; AdminWeb funkcjonalnie 57/57 - dwa faily `429 Too Many Requests` (limiter `200 req/10 s` oraz `admin-login` 30/min) to flake przeciazenia lokalnego, nie regresja: `scenario-workflow-proxy` i `scenarios-proxy` zwracaja 200 z poprawnym plikiem (workflow `Released`, 5 rozdzialow); `Alarm112.Game.UI.Tests` 378/378. Readiness R3 potwierdzona lokalnie (bez zapisu na gbcom2).
+
+**Uwagi**
+- `data/config/roles.json` celowo read-only (id rol twardo w kodzie) i swiadomie wyjety z hot-reload; polityki bota (`bot_profiles.json`) sa juz hot-reloadowane w runtime (R2.4 DONE).
+- Encja `missions` mapuje sie na bundle `content/mission.showcase.master.json`; runtime misji (`src/Alarm112.Application/Services/MissionRuntimeService.cs`) czyta `full-mission-runtime.v1.json` / `mission-script.01.full.json`, nie showcase master, wiec hot-reload misji to osobny krok - pozostaje otwarte poza zakresem R2.4.
+- Push NIE wykonany (origin/master nie ruszony). R2.4 (hot-reload opublikowanych polityk bota w runtime) zamkniete. Nastepny krok: commit v73 / Sesja 64 albo R3 (gbcom2, wymaga zgody); M3 (pelny dyzur sieciowy) pozostaje otwarty.
+
+---
 
 **Content i testy**
 - `data/content/playable-runtime-map.v1.json` - przepisany na kanoniczne wezly `data/content/city-map.v1.json`: strefy `zone.central` (`district.center`, `critical`), `zone.residential.north` (`residential.cluster`, `medium`), `zone.industrial.east` (`industrial.site`, `high`); incydenty `inc.med.010` (`zone.central`, `critical`), `inc.fire.011` (`zone.industrial.east`, `high`), `inc.pol.012` (`zone.central`, `medium`). Regula: `zone.risk` = najwyzszy priorytet incydentu w strefie, brak incydentu daje `medium`; `zone.type` = `typeId` wezla mapy.
@@ -803,7 +1321,7 @@
 - `tests/Alarm112.Game.UI.Tests/MenuFlowControllerTests.cs` — helpery `FinishedRound`/`ReportFlow` plus 6 testów: raport z prawdziwej oceny i wyniku, fallback placeholder, retry po porażce, odrzucenie `Retry` przy sukcesie, `ChangeRole`, odrzucenie CTA poza stanem raportu.
 
 **Zmieniono**
-- `FinishShift()` buduje raport z `RoundFlowModel` jeżeli pętla rundy jest zbindowana i model jest gotowy; placeholder `KPI 03 • ETA 02 - SUKCES.` pozostaje wyłącznie jako fallback (brak rundy albo runda poza `Summary`).
+- `FinishShift()` buduje raport z `RoundFlowModel` jeżeli petla rundy jest zbindowana i model jest gotowy; placeholder `KPI 03 • ETA 02 - SUKCES.` pozostaje wyłącznie jako fallback (brak rundy albo runda poza `Summary`).
 - `BeginShift()` i `GoHome()` resetują `ReportView`, dzięki czemu stare oceny i CTA nie przeżywają przejść menu.
 - `MenuFlowController` zaczął korzystać z `Alarm112.Game.Scripts.Session` (jedno `using`, bez zależności silnikowych).
 
@@ -854,7 +1372,7 @@
 - Lifecycle rundy nie ma envelope w `docs/server/00_SIGNALR_EVENT_CATALOG.md` — klient pcha sie przez PULL GET; docelowo emisja `session.phase.changed`/`session.kpi.updated` po stronie serwera.
 
 ---
-## [v33] — 2026-11-11 — G3 pętla „1 pełny dyżur" (RoundFlowModel: fazy + grading + gate fail/retry/next) + testy 113/113
+## [v33] — 2026-11-11 — G3 petla „1 pełny dyżur" (RoundFlowModel: fazy + grading + gate fail/retry/next) + testy 113/113
 
 ### Dodano
 - `client-stride/Alarm112.Game/Scripts/Session/RoundFlowModel.cs` — silnikowo niezależna orkiestracja pełnego dyżuru wg `docs/gameplay/18,31` i `docs/ui/47,51,54,31`: `RoundPhase` (Idle/Countdown/Active/Recovery/Summary) z wymuszoną kolejnością, `RoundOutcome` (Success/Partial/Fail), `FailReason` (6 gałęzi porażki z `docs/ui/47`), `MissionCta` (retry/retry z botami/zmiana roli/następna/briefing/home), `GradingInputs`/`RoundGrade` (ocena literowa S–F + gwiazdki 0–3 + porada retry wg `docs/gameplay/31`), `AllowedCtas()` zależne od wyniku, `Retry(seed, variant)` (ten sam seed lub wariant), `TopFailures`/`RetryHints`, `FinishWithServerGrade` (pkt integracji dla wyniku z serwera). MVP progi balansu jako stałe do przeniesienia do `data/config`.
@@ -973,10 +1491,10 @@
 
 ---
 
-## [v27] — 2026-11-07 — Plan: grafika, pętla gry, menu
+## [v27] — 2026-11-07 — Plan: grafika, petla gry, menu
 
 ### Dodano
-- `docs/PLAN-DOKONCZENIA-GRAFIKA-PETLA-MENU.md` — plan G1–G4 (grafika menu/keyart, flow menu→runtime w Stride, pętla rozgrywki + HUD, audio/polish/continuity) z kryteriami akceptacji, ryzykami i kamieniami milowymi
+- `docs/PLAN-DOKONCZENIA-GRAFIKA-PETLA-MENU.md` — plan G1–G4 (grafika menu/keyart, flow menu→runtime w Stride, petla rozgrywki + HUD, audio/polish/continuity) z kryteriami akceptacji, ryzykami i kamieniami milowymi
 - Aktualizacja `docs/deployment/STATUS.md` — retest lokalnych buildów i testów
 - `tools/smoke-pc-client.ps1` — smoke launchu klienta PC (wariant Stride i wariant `--fallback` WinForms)
 

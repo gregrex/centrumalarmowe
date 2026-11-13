@@ -27,6 +27,21 @@ public sealed class PostgresAdminContentWorkflowStore : IAdminContentWorkflowSto
         return result;
     }
 
+    public async Task<AdminContentVersionRecord?> GetReleasedVersionAsync(string bundleKey, CancellationToken cancellationToken = default)
+    {
+        await using var command = _dataSource.CreateCommand("""
+            select id, bundle_key, revision, payload::text, lifecycle_state, notes, created_by,
+                   created_at_utc, reviewed_by, reviewed_at_utc, released_by, released_at_utc, archived_at_utc
+            from content_bundle_versions
+            where bundle_key = @bundle and lifecycle_state = 'Released'
+            order by released_at_utc desc nulls last, created_at_utc desc
+            limit 1
+            """);
+        command.Parameters.AddWithValue("bundle", bundleKey);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? Read(reader) : null;
+    }
+
     public async Task<long> CreateDraftAsync(string bundleKey, string revision, string payloadJson, string? notes,
         string actor, CancellationToken cancellationToken = default)
     {

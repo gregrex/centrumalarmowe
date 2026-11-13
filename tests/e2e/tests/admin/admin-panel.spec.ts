@@ -190,7 +190,7 @@ test.describe('AdminWeb dashboard', () => {
     });
 
     test('Session operations proxy lists and ends a demo session', async ({ request }) => {
-      const created = await request.post(`${API_BASE}/api/sessions/demo`);
+      const created = await request.post(`${API_BASE}/api/v1/sessions/demo`);
       expect(created.status()).toBe(200);
       const session = await created.json();
 
@@ -209,7 +209,7 @@ test.describe('AdminWeb dashboard', () => {
     });
 
     test('Dashboard expands the active roster for an invited session member', async ({ page, request }) => {
-      const created = await request.post(`${API_BASE}/api/sessions/demo`, {
+      const created = await request.post(`${API_BASE}/api/v1/sessions/demo`, {
         headers: { Authorization: `Bearer ${apiToken('e2e-roster-owner', 'Dispatcher')}` },
       });
       expect(created.status()).toBe(200);
@@ -221,13 +221,13 @@ test.describe('AdminWeb dashboard', () => {
       const ownerAuth = { Authorization: `Bearer ${apiToken('e2e-roster-owner', 'Dispatcher')}` };
 
       try {
-        const inviteResponse = await request.post(`${API_BASE}/api/sessions/${sessionId}/invites`, {
+        const inviteResponse = await request.post(`${API_BASE}/api/v1/sessions/${sessionId}/invites`, {
           headers: ownerAuth,
           data: { role: 'CallOperator' },
         });
         expect(inviteResponse.status()).toBe(200);
         const invite = await inviteResponse.json();
-        const accepted = await request.post(`${API_BASE}/api/sessions/${sessionId}/invites/accept`, {
+        const accepted = await request.post(`${API_BASE}/api/v1/sessions/${sessionId}/invites/accept`, {
           headers: { Authorization: `Bearer ${apiToken('e2e-roster-member', 'CallOperator')}` },
           data: { code: invite.code, role: 'CallOperator' },
         });
@@ -244,7 +244,7 @@ test.describe('AdminWeb dashboard', () => {
         await expect(rosterRow.getByRole('list').getByRole('listitem')
           .filter({ hasText: 'e2e-roster-member · CallOperator' })).toBeVisible();
       } finally {
-        await request.post(`${API_BASE}/api/admin/sessions/${sessionId}/end`, {
+        await request.post(`${API_BASE}/api/v1/admin/sessions/${sessionId}/end`, {
           headers: { Authorization: `Bearer ${apiToken('e2e-admin', 'Admin')}` },
         });
       }

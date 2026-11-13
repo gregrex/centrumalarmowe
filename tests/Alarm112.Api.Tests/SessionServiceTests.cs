@@ -19,6 +19,18 @@ public class SessionServiceTests
             NullLogger<SessionService>.Instance);
     }
 
+    private static SessionService CreateServiceWithCategories(out InMemorySessionStore store)
+    {
+        store = new InMemorySessionStore();
+        return new SessionService(
+            store,
+            new InMemoryDistributedCacheService(NullLogger<InMemoryDistributedCacheService>.Instance),
+            new InMemoryDistributedLockService(),
+            NullLogger<SessionService>.Instance,
+            new IncidentCategoryCatalog());
+    }
+
+
     private static SessionActionDto MakeAction(string sessionId, string actionType, string? payload = null) =>
         new SessionActionDto
         {
@@ -169,6 +181,69 @@ public class SessionServiceTests
         var updatedIncident = updated.Incidents.First(i => i.IncidentId == incident.IncidentId);
         Assert.Equal("escalated", updatedIncident.Status);
     }
+
+    [Fact]
+    public async Task ApplyAction_Escalate_KnownCategoryTagsIncident()
+    {
+        var service = CreateServiceWithCategories(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+        var incident = created.Incidents.First();
+
+        var action = MakeAction(created.SessionId, "escalate",
+            $"{{\"incidentId\":\"{incident.IncidentId}\",\"category\":\"water-rescue\"}}");
+        action.Role = "OperationsCoordinator";
+
+        var result = await service.ApplyActionAsync(created.SessionId, action, default);
+        Assert.True(result.Success);
+
+        var updated = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(updated);
+        var updatedIncident = updated.Incidents.First(i => i.IncidentId == incident.IncidentId);
+        Assert.Equal("escalated", updatedIncident.Status);
+        Assert.Equal("WaterRescue", updatedIncident.Category);
+    }
+
+    [Fact]
+    public async Task ApplyAction_Escalate_UnknownCategoryFallsBackToOther()
+    {
+        var service = CreateServiceWithCategories(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+        var incident = created.Incidents.First();
+
+        var action = MakeAction(created.SessionId, "escalate",
+            $"{{\"incidentId\":\"{incident.IncidentId}\",\"category\":\"ufo\"}}");
+        action.Role = "OperationsCoordinator";
+
+        var result = await service.ApplyActionAsync(created.SessionId, action, default);
+        Assert.True(result.Success);
+
+        var updated = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(updated);
+        var updatedIncident = updated.Incidents.First(i => i.IncidentId == incident.IncidentId);
+        Assert.Equal(IncidentCategoryRules.FallbackKey, updatedIncident.Category);
+    }
+
+    [Fact]
+    public async Task ApplyAction_Escalate_MissingCategoryKeepsIncidentCategory()
+    {
+        var service = CreateServiceWithCategories(out _);
+        var created = await service.CreateDemoSessionAsync(default);
+        var incident = created.Incidents.First();
+
+        var action = MakeAction(created.SessionId, "escalate",
+            $"{{\"incidentId\":\"{incident.IncidentId}\"}}");
+        action.Role = "OperationsCoordinator";
+
+        var result = await service.ApplyActionAsync(created.SessionId, action, default);
+        Assert.True(result.Success);
+
+        var updated = await service.GetSnapshotAsync(created.SessionId, default);
+        Assert.NotNull(updated);
+        var updatedIncident = updated.Incidents.First(i => i.IncidentId == incident.IncidentId);
+        Assert.Equal("escalated", updatedIncident.Status);
+        Assert.Equal(incident.Category, updatedIncident.Category);
+    }
+
 
     [Fact]
     public async Task ApplyAction_Resolve_ReturnsSuccess()

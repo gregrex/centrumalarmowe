@@ -2,50 +2,50 @@ import { test, expect } from '@playwright/test';
 
 /**
  * E2E API tests — Session lifecycle
- * Covers: POST /api/sessions/demo, GET /api/sessions/{id}, POST /api/sessions/{id}/actions
+ * Covers: POST /api/v1/sessions/demo, GET /api/v1/sessions/{id}, POST /api/v1/sessions/{id}/actions
  */
 
 test.describe('Session endpoints', () => {
-  test('POST /api/sessions/demo creates a session and returns 200', async ({ request }) => {
-    const response = await request.post('/api/sessions/demo');
+  test('POST /api/v1/sessions/demo creates a session and returns 200', async ({ request }) => {
+    const response = await request.post('/api/v1/sessions/demo');
     expect(response.status()).toBe(200);
   });
 
-  test('POST /api/sessions/demo returns sessionId', async ({ request }) => {
-    const response = await request.post('/api/sessions/demo');
+  test('POST /api/v1/sessions/demo returns sessionId', async ({ request }) => {
+    const response = await request.post('/api/v1/sessions/demo');
     const body = await response.json();
     expect(body).toHaveProperty('sessionId');
     expect(typeof body.sessionId).toBe('string');
     expect(body.sessionId.length).toBeGreaterThan(0);
   });
 
-  test('GET /api/sessions/{id} returns snapshot', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+  test('GET /api/v1/sessions/{id} returns snapshot', async ({ request }) => {
+    const created = await request.post('/api/v1/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
 
-    const response = await request.get(`/api/sessions/${sessionId}`);
+    const response = await request.get(`/api/v1/sessions/${sessionId}`);
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body).toHaveProperty('sessionId', sessionId);
   });
 
-  test('GET /api/sessions/{id} snapshot has incidents and units arrays', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+  test('GET /api/v1/sessions/{id} snapshot has incidents and units arrays', async ({ request }) => {
+    const created = await request.post('/api/v1/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
 
-    const response = await request.get(`/api/sessions/${sessionId}`);
+    const response = await request.get(`/api/v1/sessions/${sessionId}`);
     const body = await response.json();
     expect(Array.isArray(body.incidents)).toBe(true);
     expect(Array.isArray(body.units)).toBe(true);
   });
 
-  test('POST /api/sessions/{id}/actions returns 200 for dispatch action', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+  test('POST /api/v1/sessions/{id}/actions returns 200 for dispatch action', async ({ request }) => {
+    const created = await request.post('/api/v1/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
-    const snapshot = await (await request.get(`/api/sessions/${sessionId}`)).json();
+    const snapshot = await (await request.get(`/api/v1/sessions/${sessionId}`)).json();
     const incidentId = snapshot.incidents.find((inc: { status: string }) => inc.status === 'pending').incidentId;
     const unitId = snapshot.units.find((unit: { status: string }) => unit.status === 'available').unitId;
 
@@ -58,15 +58,15 @@ test.describe('Session endpoints', () => {
       correlationId: crypto.randomUUID().replace(/-/g, ''),
     };
 
-    const response = await request.post(`/api/sessions/${sessionId}/actions`, { data: action });
+    const response = await request.post(`/api/v1/sessions/${sessionId}/actions`, { data: action });
     expect(response.status()).toBe(200);
   });
 
-  test('POST /api/sessions/{id}/actions returns success flag', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+  test('POST /api/v1/sessions/{id}/actions returns success flag', async ({ request }) => {
+    const created = await request.post('/api/v1/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
-    const snapshot = await (await request.get(`/api/sessions/${sessionId}`)).json();
+    const snapshot = await (await request.get(`/api/v1/sessions/${sessionId}`)).json();
     const incidentId = snapshot.incidents.find((inc: { status: string }) => inc.status === 'pending').incidentId;
     const unitId = snapshot.units.find((unit: { status: string }) => unit.status === 'available').unitId;
 
@@ -79,38 +79,38 @@ test.describe('Session endpoints', () => {
       correlationId: crypto.randomUUID().replace(/-/g, ''),
     };
 
-    const response = await request.post(`/api/sessions/${sessionId}/actions`, { data: action });
+    const response = await request.post(`/api/v1/sessions/${sessionId}/actions`, { data: action });
     const body = await response.json();
     expect(body).toHaveProperty('success', true);
   });
 
   test('Session snapshot has state field', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+    const created = await request.post('/api/v1/sessions/demo');
     const createdBody = await created.json();
     const sessionId = createdBody.sessionId;
 
-    const getResp = await request.get(`/api/sessions/${sessionId}`);
+    const getResp = await request.get(`/api/v1/sessions/${sessionId}`);
     const snap = await getResp.json();
     expect(snap).toHaveProperty('state');
   });
 
   test('State machine persists Recovery and blocks actions after Summary', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+    const created = await request.post('/api/v1/sessions/demo');
     const sessionId = (await created.json()).sessionId;
 
-    const recovery = await request.post(`/api/sessions/${sessionId}/state`, {
+    const recovery = await request.post(`/api/v1/sessions/${sessionId}/state`, {
       data: { targetState: 'Recovery', reason: 'Playwright lifecycle test' },
     });
     expect(recovery.status()).toBe(200);
     expect((await recovery.json()).toState).toBe('Recovery');
 
-    const summary = await request.post(`/api/sessions/${sessionId}/state`, {
+    const summary = await request.post(`/api/v1/sessions/${sessionId}/state`, {
       data: { targetState: 'Summary' },
     });
     expect(summary.status()).toBe(200);
 
-    const snap = await (await request.get(`/api/sessions/${sessionId}`)).json();
-    const action = await request.post(`/api/sessions/${sessionId}/actions`, {
+    const snap = await (await request.get(`/api/v1/sessions/${sessionId}`)).json();
+    const action = await request.post(`/api/v1/sessions/${sessionId}/actions`, {
       data: {
         sessionId,
         actorId: 'playwright',
@@ -125,9 +125,9 @@ test.describe('Session endpoints', () => {
   });
 
   test('Admin disconnect endpoint activates bot takeover', async ({ request }) => {
-    const created = await request.post('/api/sessions/demo');
+    const created = await request.post('/api/v1/sessions/demo');
     const sessionId = (await created.json()).sessionId;
-    const response = await request.post(`/api/admin/sessions/${sessionId}/disconnect?role=CallOperator`);
+    const response = await request.post(`/api/v1/admin/sessions/${sessionId}/disconnect?role=CallOperator`);
     expect(response.status()).toBe(200);
     const body = await response.json();
     expect(body.accepted).toBe(true);

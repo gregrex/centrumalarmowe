@@ -271,7 +271,7 @@
     clearNode(validateList);
 
     try {
-      var response = await fetch(String(window.API_BASE) + '/api/content/validate', { signal: AbortSignal.timeout(5000) });
+      var response = await fetch(String(window.API_BASE) + '/api/v1/content/validate', { signal: AbortSignal.timeout(5000) });
       var payload = await response.json();
 
       if (!response.ok) {
@@ -897,25 +897,86 @@ window.endAdminSession = function(sessionId) {
     .catch(function(error) { adminSessionMessage('Błąd kończenia sesji: ' + String(error.message || error), true); });
 };
 
+function scenarioCmsEntity() {
+  var select = document.getElementById('scenario-cms-entity');
+  var value = select ? select.value : 'scenarios';
+  return value || 'scenarios';
+}
+
+function scenarioCmsSetActive(text) {
+  var element = document.getElementById('scenario-cms-active');
+  if (element) element.textContent = text || '';
+}
+
+function scenarioCmsDraftUrl(entity) {
+  return entity === 'scenarios'
+    ? '/api/admin/scenario-drafts-proxy'
+    : '/api/admin/bundle-draft-proxy/' + encodeURIComponent(entity);
+}
+
+function scenarioCmsTransitionUrl(entity, id, targetState) {
+  if (entity === 'scenarios') {
+    return '/api/admin/scenario-workflow/' + encodeURIComponent(id) +
+      '/transition-proxy/' + encodeURIComponent(targetState);
+  }
+  return '/api/admin/bundle-workflow-proxy/' + encodeURIComponent(entity) + '/' +
+    encodeURIComponent(id) + '/transition/' + encodeURIComponent(targetState);
+}
+
+function scenarioCmsPublishUrl(entity, id) {
+  return entity === 'scenarios'
+    ? '/api/admin/scenario-workflow/' + encodeURIComponent(id) + '/publish-proxy'
+    : '/api/admin/bundle-workflow-proxy/' + encodeURIComponent(entity) + '/' + encodeURIComponent(id) + '/publish';
+}
+
+function scenarioCmsRollbackUrl(entity, id) {
+  return entity === 'scenarios'
+    ? '/api/admin/scenario-workflow/' + encodeURIComponent(id) + '/rollback-proxy'
+    : '/api/admin/bundle-workflow-proxy/' + encodeURIComponent(entity) + '/' + encodeURIComponent(id) + '/rollback';
+}
+
 window.loadScenarioCms = function() {
-  scenarioCmsMessage('Wczytywanie aktywnego bundle...', false);
-  scenarioCmsRequest('/api/admin/scenarios-proxy')
+  var entity = scenarioCmsEntity();
+  scenarioCmsVersionId = null;
+  scenarioCmsSetActive('');
+  scenarioCmsMessage('Wczytywanie aktywnego bundle (' + entity + ')...', false);
+  if (entity === 'scenarios') {
+    scenarioCmsRequest('/api/admin/scenarios-proxy')
+      .then(function(data) {
+        var payload = { chapters: Array.isArray(data.chapters) ? data.chapters : [] };
+        var editor = document.getElementById('scenario-cms-payload');
+        if (editor) editor.value = JSON.stringify(payload, null, 2);
+        scenarioCmsSetActive('Scenariusze · revision ' + String(data.revision || 'n/a'));
+        scenarioCmsMessage('Wczytano revision ' + String(data.revision || 'n/a') + '. Zapisz Draft, aby utworzyć wersję CMS.', false);
+      })
+      .catch(function(error) { scenarioCmsMessage('Błąd wczytywania: ' + String(error.message || error), true); });
+    return;
+  }
+  scenarioCmsRequest('/api/admin/bundle-workflow-proxy/' + encodeURIComponent(entity))
     .then(function(data) {
-      var payload = { chapters: Array.isArray(data.chapters) ? data.chapters : [] };
+      var version = data.activeVersion || data.workingVersion || null;
       var editor = document.getElementById('scenario-cms-payload');
-      if (editor) editor.value = JSON.stringify(payload, null, 2);
-      scenarioCmsMessage('Wczytano revision ' + String(data.revision || 'n/a') + '. Zapisz Draft, aby utworzyć wersję CMS.', false);
+      var text = '{}';
+      if (version && version.payloadJson) {
+        try { text = JSON.stringify(JSON.parse(version.payloadJson), null, 2); }
+        catch (_) { text = version.payloadJson; }
+        if (version.id) scenarioCmsVersionId = version.id;
+      }
+      if (editor) editor.value = text;
+      scenarioCmsSetActive((data.bundle || entity) + ' · ' + (version ? (version.lifecycleState + ' #' + version.id) : 'brak wersji'));
+      scenarioCmsMessage('Wczytano bundle ' + (data.bundle || entity) + '. Zapisz Draft, aby utworzyć nową wersję CMS.', false);
     })
     .catch(function(error) { scenarioCmsMessage('Błąd wczytywania: ' + String(error.message || error), true); });
 };
 
 window.saveScenarioCmsDraft = function() {
+  var entity = scenarioCmsEntity();
   var editor = document.getElementById('scenario-cms-payload');
   var notes = document.getElementById('scenario-cms-notes');
   if (!editor || !editor.value.trim()) { scenarioCmsMessage('Payload JSON jest wymagany.', true); return; }
   try { JSON.parse(editor.value); } catch (error) { scenarioCmsMessage('Niepoprawny JSON: ' + String(error.message || error), true); return; }
-  scenarioCmsMessage('Zapisywanie Draft i walidacja...', false);
-  scenarioCmsRequest('/api/admin/scenario-drafts-proxy', {
+  scenarioCmsMessage('Zapisywanie Draft i walidacja (' + entity + ')...', false);
+  scenarioCmsRequest(scenarioCmsDraftUrl(entity), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ payloadJson: editor.value, notes: notes ? notes.value : '', actor: 'admin-dashboard' })
   }).then(function(data) {
@@ -928,20 +989,21 @@ window.saveScenarioCmsDraft = function() {
 
 window.advanceScenarioCms = function(targetState) {
   if (!scenarioCmsVersionId) { scenarioCmsMessage('Najpierw zapisz Draft, aby uzyskać ID wersji.', true); return; }
+  var entity = scenarioCmsEntity();
   var notes = document.getElementById('scenario-cms-notes');
-  scenarioCmsRequest('/api/admin/scenario-workflow/' + encodeURIComponent(scenarioCmsVersionId) +
-    '/transition-proxy/' + encodeURIComponent(targetState), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notes: notes ? notes.value : '', actor: 'admin-dashboard' })
-    }).then(function() {
-      scenarioCmsMessage('Wersja #' + scenarioCmsVersionId + ' przeszła do ' + targetState + '.', false);
-    }).catch(function(error) { scenarioCmsMessage('Błąd przejścia do ' + targetState + ': ' + String(error.message || error), true); });
+  scenarioCmsRequest(scenarioCmsTransitionUrl(entity, scenarioCmsVersionId, targetState), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ notes: notes ? notes.value : '', actor: 'admin-dashboard' })
+  }).then(function() {
+    scenarioCmsMessage('Wersja #' + scenarioCmsVersionId + ' przeszła do ' + targetState + '.', false);
+  }).catch(function(error) { scenarioCmsMessage('Błąd przejścia do ' + targetState + ': ' + String(error.message || error), true); });
 };
 
 window.publishScenarioCms = function() {
   if (!scenarioCmsVersionId) { scenarioCmsMessage('Najpierw wybierz lub utwórz wersję Approved.', true); return; }
+  var entity = scenarioCmsEntity();
   var notes = document.getElementById('scenario-cms-notes');
-  scenarioCmsRequest('/api/admin/scenario-workflow/' + encodeURIComponent(scenarioCmsVersionId) + '/publish-proxy', {
+  scenarioCmsRequest(scenarioCmsPublishUrl(entity, scenarioCmsVersionId), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ notes: notes ? notes.value : '', actor: 'admin-dashboard' })
   }).then(function() {
@@ -950,11 +1012,12 @@ window.publishScenarioCms = function() {
 };
 
 window.rollbackScenarioCms = function() {
+  var entity = scenarioCmsEntity();
   var rollback = document.getElementById('scenario-cms-rollback-id');
   var id = rollback ? parseInt(rollback.value || '', 10) : NaN;
   if (!Number.isFinite(id) || id < 1) { scenarioCmsMessage('Podaj ID zarchiwizowanej wersji do rollbacku.', true); return; }
   var notes = document.getElementById('scenario-cms-notes');
-  scenarioCmsRequest('/api/admin/scenario-workflow/' + encodeURIComponent(id) + '/rollback-proxy', {
+  scenarioCmsRequest(scenarioCmsRollbackUrl(entity, id), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ notes: notes ? notes.value : 'Manual rollback', actor: 'admin-dashboard' })
   }).then(function() {
@@ -962,6 +1025,16 @@ window.rollbackScenarioCms = function() {
     scenarioCmsMessage('Wersja #' + id + ' została przywrócona jako Released.', false);
   }).catch(function(error) { scenarioCmsMessage('Błąd rollbacku: ' + String(error.message || error), true); });
 };
+
+(function bindScenarioCmsEntity() {
+  var select = document.getElementById('scenario-cms-entity');
+  if (!select) return;
+  select.addEventListener('change', function() {
+    scenarioCmsVersionId = null;
+    scenarioCmsSetActive('');
+    scenarioCmsMessage('Wybrano encję: ' + scenarioCmsEntity() + '. Kliknij Wczytaj.', false);
+  });
+})();
 
 // Bind all dashboard interactions from JavaScript so the page can keep a strict CSP
 // without unsafe-inline handlers. The static template only carries data attributes.

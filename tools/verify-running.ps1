@@ -20,7 +20,7 @@ try {
 } catch { Add-Failure "API health failed: $_" }
 
 Write-Step "Checking content and demo endpoints"
-foreach ($path in @("/api/content/validate", "/api/home-hub", "/api/quickplay/bootstrap", "/api/showcase-mission/demo")) {
+foreach ($path in @("/api/v1/content/validate", "/api/v1/home-hub", "/api/v1/quickplay/bootstrap", "/api/v1/showcase-mission/demo")) {
     try {
         $response = Invoke-WebRequest "$api$path" -UseBasicParsing -TimeoutSec 10
         if ($response.StatusCode -eq 200) { Write-Ok "GET $path" } else { Add-Failure "GET $path returned $($response.StatusCode)" }
@@ -29,10 +29,10 @@ foreach ($path in @("/api/content/validate", "/api/home-hub", "/api/quickplay/bo
 
 Write-Step "Checking session smoke flow"
 try {
-    $created = Invoke-RestMethod -Method POST -Uri "$api/api/sessions/demo" -TimeoutSec 10
+    $created = Invoke-RestMethod -Method POST -Uri "$api/api/v1/sessions/demo" -TimeoutSec 10
     $sid = [string]$created.sessionId
     if ([string]::IsNullOrWhiteSpace($sid)) { throw "missing sessionId" }
-    $snapshot = Invoke-RestMethod "$api/api/sessions/$sid" -TimeoutSec 10
+    $snapshot = Invoke-RestMethod "$api/api/v1/sessions/$sid" -TimeoutSec 10
     if (($snapshot.roles | Measure-Object).Count -lt 4) { throw "expected four role slots" }
     Write-Ok "demo session created: $sid"
 } catch { Add-Failure "session smoke flow failed: $_" }

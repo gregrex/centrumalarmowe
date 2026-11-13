@@ -30,3 +30,15 @@ public sealed record AdminScenarioDraftRequestDto(
 public sealed record AdminContentTransitionRequestDto(
     string? Notes,
     string? Actor);
+
+public sealed record AdminContentWorkflowDto(
+    string Bundle,
+    AdminContentVersionDto? ActiveVersion,
+    AdminContentVersionDto? WorkingVersion,
+    IReadOnlyCollection<AdminContentVersionDto> History,
+    IReadOnlyCollection<ContentValidationIssueDto> Issues);
+
+public sealed record AdminContentDraftRequestDto(
+    string PayloadJson,
+    string? Notes,
+    string? Actor);

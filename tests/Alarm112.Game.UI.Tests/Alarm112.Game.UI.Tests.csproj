@@ -30,6 +30,8 @@
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\SceneRouter.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\FtueStepSequence.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\BottomSheetModel.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\RoleHudLayout.cs" />
+    <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\RoleSelectionPreview.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\ShiftHudModel.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\ViewportScaleModel.cs" />
     <Compile Include="..\..\client-stride\Alarm112.Game\Scripts\UI\DesignTokens.cs" />
@@ -53,12 +55,30 @@
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CityPressurePresentation.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/LiveRouteRenderer.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/RuntimeMapPresentation.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/MapMarkerSelection.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/SplashScreenModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/HomeHubModel.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/AudioSettingsModel.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/ClientSettingsStore.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/VfxMotionProfile.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/VisualEffectModel.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/FeedVfxRouter.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/SceneContinuityRules.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/UiHitMap.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/UiScreenLayout.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/ViewportPointerMapper.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/TouchSliderModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CoopLobbyModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CoopLobbyRefreshPolicy.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CoopSharedActionModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/CoopSharedActionRefreshPolicy.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/BotFillRefreshPolicy.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/ActiveEventsModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/DispatchPanelModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/DispatchRefreshPolicy.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/OperatorIntakePanelModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/OperatorIntakeRefreshPolicy.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/ScenarioBriefModel.cs" />
   </ItemGroup>
 
 </Project>

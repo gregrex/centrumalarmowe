@@ -26,17 +26,20 @@ public sealed class SessionService : ISessionService
     private readonly IDistributedCacheService _cache;
     private readonly IDistributedLockService _lockService;
     private readonly ILogger<SessionService> _logger;
+    private readonly IIncidentCategoryCatalog? _categories;
 
     public SessionService(
         ISessionStore store,
         IDistributedCacheService cache,
         IDistributedLockService lockService,
-        ILogger<SessionService> logger)
+        ILogger<SessionService> logger,
+        IIncidentCategoryCatalog? categories = null)
     {
         _store = store;
         _cache = cache;
         _lockService = lockService;
         _logger = logger;
+        _categories = categories;
     }
 
     /// <summary>Zwraca snapshot sesji lub <c>null</c> gdy sesja nie istnieje.</summary>
@@ -59,7 +62,7 @@ public sealed class SessionService : ISessionService
 
     /// <summary>
     /// Tworzy sesję showcase z polską treścią (4 incydenty, 5 jednostek) do demonstracji HUD-a
-    /// operatora i dyspozytora. Używana przez <c>POST /api/v26/showcase/start</c>.
+    /// operatora i dyspozytora. Używana przez <c>POST /api/v1/showcase/start</c>.
     /// </summary>
     public Task<SessionSnapshotDto> CreateShowcaseSessionAsync(CancellationToken cancellationToken)
     {
@@ -185,7 +188,7 @@ public sealed class SessionService : ISessionService
             var outcome = action.ActionType switch
             {
                 "dispatch" => ApplyDispatch(snapshot, action),
-                "escalate" => ApplyEscalation(snapshot, action),
+                "escalate" => await ApplyEscalationAsync(snapshot, action, cancellationToken),
                 "resolve" => ApplyResolve(snapshot, action),
                 "coordinate" => ApplyCoordinate(snapshot, action),
                 "crisis_activate" => ApplyCrisisActivation(snapshot, action),
@@ -337,8 +340,12 @@ public sealed class SessionService : ISessionService
             $"Action 'dispatch' applied by {action.ActorId}.");
     }
 
-    private ActionOutcome ApplyEscalation(SessionSnapshotDto snapshot, SessionActionDto action)
+    private async Task<ActionOutcome> ApplyEscalationAsync(
+        SessionSnapshotDto snapshot,
+        SessionActionDto action,
+        CancellationToken cancellationToken)
     {
+        var rules = await ResolveCategoryRulesAsync(cancellationToken);
         if (!TryParsePayload(action, "escalate", out var payload, out var parseFailure))
             return new ActionOutcome(snapshot, false, parseFailure);
 
@@ -357,14 +364,24 @@ public sealed class SessionService : ISessionService
             return new ActionOutcome(snapshot, false, $"Incident '{payload.IncidentId}' is already escalated.");
         }
 
+        var category = string.IsNullOrWhiteSpace(payload.Category)
+            ? null
+            : rules.Resolve(payload.Category);
+
         var updatedIncidents = snapshot.Incidents
             .Select(i => i.IncidentId == payload.IncidentId
-                ? i with { Status = "escalated" }
+                ? category is null
+                    ? i with { Status = "escalated" }
+                    : i with { Status = "escalated", Category = category.Key }
                 : i)
             .ToList();
 
+        var alertMessage = category is null
+            ? $"Incident {payload.IncidentId} escalated."
+            : $"Incident {payload.IncidentId} escalated with category {category.Key}.";
+
         return new ActionOutcome(
-            AppendAlert(snapshot with { Incidents = updatedIncidents }, action, $"Incident {payload.IncidentId} escalated.", "Warning"),
+            AppendAlert(snapshot with { Incidents = updatedIncidents }, action, alertMessage, "Warning"),
             true,
             $"Action 'escalate' applied by {action.ActorId}.");
     }
@@ -450,9 +467,15 @@ public sealed class SessionService : ISessionService
             $"Action 'crisis_activate' applied by {action.ActorId}.");
     }
 
+    /// <summary>Slownik kategorii dla eskalacji operatora; brak katalogu = defaulty MVP.</summary>
+    private async Task<IncidentCategoryRules> ResolveCategoryRulesAsync(CancellationToken cancellationToken)
+        => _categories is null
+            ? IncidentCategoryPolicy.Default()
+            : await _categories.GetRulesAsync(cancellationToken);
+
     private bool TryParsePayload(SessionActionDto action, string actionName, out ActionPayload payload, out string failureMessage)
     {
-        payload = new ActionPayload(null, null, null, null);
+        payload = new ActionPayload(null, null, null, null, null);
 
         if (string.IsNullOrWhiteSpace(action.PayloadJson))
         {
@@ -475,6 +498,9 @@ public sealed class SessionService : ISessionService
                     : null,
                 doc.RootElement.TryGetProperty("procedureType", out var procedureType) && procedureType.ValueKind == JsonValueKind.String
                     ? procedureType.GetString()
+                    : null,
+                doc.RootElement.TryGetProperty("category", out var category) && category.ValueKind == JsonValueKind.String
+                    ? category.GetString()
                     : null);
             failureMessage = string.Empty;
             return true;
@@ -525,7 +551,7 @@ public sealed class SessionService : ISessionService
         return snapshot with { Alerts = alerts.TakeLast(10).ToArray() };
     }
 
-    private sealed record ActionPayload(string? IncidentId, string? UnitId, string? Signal, string? ProcedureType);
+    private sealed record ActionPayload(string? IncidentId, string? UnitId, string? Signal, string? ProcedureType, string? Category = null);
     private sealed record ActionOutcome(SessionSnapshotDto Snapshot, bool Success, string Message);
 
     // ── Presence — disconnect / reconnect ─────────────────────────────────────

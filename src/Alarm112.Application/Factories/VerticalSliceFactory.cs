@@ -29,7 +29,7 @@ public static class VerticalSliceFactory
 
     public static SessionSnapshotDto CreateSession(string sessionId, string preferredRole)
     {
-        var normalizedPreferredRole = NormalizePreferredRole(preferredRole);
+        var normalizedPreferredRole = NormalizeRole(preferredRole);
 
         return new SessionSnapshotDto(
             SessionId: sessionId,
@@ -42,24 +42,38 @@ public static class VerticalSliceFactory
                 new RoleSlotDto("OperationsCoordinator", normalizedPreferredRole == "OperationsCoordinator", normalizedPreferredRole != "OperationsCoordinator", normalizedPreferredRole == "OperationsCoordinator" ? "player.local" : null),
                 new RoleSlotDto("CrisisOfficer", normalizedPreferredRole == "CrisisOfficer", normalizedPreferredRole != "CrisisOfficer", normalizedPreferredRole == "CrisisOfficer" ? "player.local" : null)
             ],
-            Incidents:
-            [
-                // OpenedAtUtc seeduje licznik SLA (autorytet serwera, docs/implementation/52).
-                new IncidentDto("INC-VS-001", "Bus driver unconscious", "Medical", "Critical", "Transit", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-8)),
-                new IncidentDto("INC-VS-002", "Kitchen fire in apartment", "Fire", "Medium", "HousingA", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-30)),
-                new IncidentDto("INC-VS-003", "Domestic violence call", "Police", "High", "HousingB", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-15))
-            ],
-            Units:
-            [
-                new DispatchUnitDto("AMB-01", "Ambulance", "available", "Hospital1"),
-                new DispatchUnitDto("AMB-02", "AdvancedAmbulance", "available", "Hospital1"),
-                new DispatchUnitDto("FIRE-01", "FireTruck", "available", "NorthStation"),
-                new DispatchUnitDto("POL-01", "Police", "available", "Central")
-            ],
+            Incidents: BuildIncidents(),
+            Units: BuildUnits(),
             Alerts:
             [
                 new HudAlertDto("ALT-V5-01", "Quick Play session started", "Info"),
                 new HudAlertDto("ALT-V5-02", "Missing roles auto-filled by AI", "Info")
+            ]);
+    }
+
+    public static SessionSnapshotDto CreateCoopSession(
+        string sessionId,
+        string sessionCode,
+        IReadOnlyDictionary<string, string> roleOccupants)
+    {
+        var roles = new List<RoleSlotDto>();
+        foreach (var role in CanonicalRoles)
+        {
+            var hasHuman = roleOccupants.TryGetValue(role, out var occupant);
+            roles.Add(new RoleSlotDto(role, hasHuman, !hasHuman, hasHuman ? occupant : null));
+        }
+
+        return new SessionSnapshotDto(
+            SessionId: sessionId,
+            SessionCode: sessionCode,
+            State: SessionState.Active.ToString(),
+            Roles: roles,
+            Incidents: BuildIncidents(),
+            Units: BuildUnits(),
+            Alerts:
+            [
+                new HudAlertDto("ALT-COOP-01", "Coop session started", "Info"),
+                new HudAlertDto("ALT-COOP-02", "Missing roles auto-filled by AI", "Info")
             ]);
     }
 
@@ -86,8 +100,11 @@ public static class VerticalSliceFactory
             BotTakeovers: 2);
     }
 
-    private static string NormalizePreferredRole(string preferredRole) =>
-        preferredRole switch
+    public static IReadOnlyList<string> CanonicalRoles { get; } =
+        ["CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer"];
+
+    public static string NormalizeRole(string role) =>
+        role switch
         {
             "role.operator" or "CallOperator" => "CallOperator",
             "role.dispatcher" or "Dispatcher" => "Dispatcher",
@@ -95,4 +112,20 @@ public static class VerticalSliceFactory
             "role.crisis_officer" or "CrisisOfficer" => "CrisisOfficer",
             _ => "CallOperator"
         };
+
+    private static List<IncidentDto> BuildIncidents() =>
+    [
+        // OpenedAtUtc seeduje licznik SLA (autorytet serwera, docs/implementation/52).
+        new IncidentDto("INC-VS-001", "Bus driver unconscious", "Medical", "Critical", "Transit", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-8)),
+        new IncidentDto("INC-VS-002", "Kitchen fire in apartment", "Fire", "Medium", "HousingA", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-30)),
+        new IncidentDto("INC-VS-003", "Domestic violence call", "Police", "High", "HousingB", "pending", OpenedAtUtc: DateTimeOffset.UtcNow.AddSeconds(-15))
+    ];
+
+    private static List<DispatchUnitDto> BuildUnits() =>
+    [
+        new DispatchUnitDto("AMB-01", "Ambulance", "available", "Hospital1"),
+        new DispatchUnitDto("AMB-02", "AdvancedAmbulance", "available", "Hospital1"),
+        new DispatchUnitDto("FIRE-01", "FireTruck", "available", "NorthStation"),
+        new DispatchUnitDto("POL-01", "Police", "available", "Central")
+    ];
 }

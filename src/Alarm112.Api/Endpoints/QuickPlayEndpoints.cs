@@ -1,4 +1,5 @@
 using Alarm112.Application.Interfaces;
+using Alarm112.Application.Models;
 using Alarm112.Contracts;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -38,7 +39,16 @@ public static class QuickPlayEndpoints
 
         app.MapGet("/api/lobbies/{lobbyId}",
             async (string lobbyId, [FromServices] ILobbyService svc, CancellationToken ct) =>
-                Results.Ok(await svc.GetLobbyAsync(lobbyId, ct)));
+            {
+                try
+                {
+                    return Results.Ok(await svc.GetLobbyAsync(lobbyId, ct));
+                }
+                catch (LobbyDomainException exception)
+                {
+                    return Results.NotFound(new { error = exception.Code });
+                }
+            });
 
         return app;
     }

@@ -58,7 +58,6 @@ public sealed class SharedActionCoordinator(
     // V53: tolerancje ryzyka jako wspoldzielone zrodlo - tak samo jak BotDirector czyta data/config/bot_profiles.json.
     // jawna lista z konstruktora (testy/multi-node) ma primat; default tylko gdy brak loadera/pliku.
     private static readonly IReadOnlyList<double> DefaultRiskTolerances = new double[] { 0.25, 0.5, 0.8 }; // konservative/balanced/aggressive
-    private IReadOnlyList<double>? _resolvedRiskTolerances;
 
     public async Task<SharedActionAckDto> SubmitAsync(string sessionId, SharedActionDto action, CancellationToken cancellationToken)
     {
@@ -177,10 +176,6 @@ public sealed class SharedActionCoordinator(
         if (botRiskTolerances is not null)
             return botRiskTolerances;
 
-        var cached = _resolvedRiskTolerances;
-        if (cached is not null)
-            return cached;
-
         IReadOnlyList<double> resolved = DefaultRiskTolerances;
         if (configLoader is not null)
         {
@@ -200,7 +195,6 @@ public sealed class SharedActionCoordinator(
             }
         }
 
-        _resolvedRiskTolerances = resolved;
         return resolved;
     }
 

@@ -7,6 +7,7 @@
 // the unit tests. Rendering/scene swapping stays in the presentation layer
 // (StrideHudRenderSystem + SceneRouter).
 using System.Collections.Generic;
+using Alarm112.Contracts;
 using Alarm112.Game.Scripts.Session;
 using Alarm112.Game.Scripts.Audio;
 
@@ -33,6 +34,7 @@ public enum MenuFlowState
 public enum MenuOverlay
 {
     None,
+    Splash,
     Ftue,
     Settings,
 }
@@ -92,6 +94,14 @@ public sealed class MenuFlowController
     /// <summary>Widok ekranu raportu; autorytetem tresci jest RoundReportModel.</summary>
     public RoundReportModel ReportView { get; } = new();
 
+    /// <summary>Widok ekranu briefingu; autorytetem tresci jest serwer (MissionBriefingDto), klient projektuje (docs/ui/33).</summary>
+    public ScenarioBriefModel BriefView { get; } = new();
+
+    /// <summary>Widok splasza startowego; autorytetem tresci jest SplashScreenModel (docs/implementation/71).</summary>
+    public SplashScreenModel SplashView { get; } = new();
+    /// <summary>Widok home hub (docs/ui/20 + docs/ui/23); projekcja metryk, autorytetem liczb jest serwer meta.</summary>
+    public HomeHubModel HomeView { get; } = new();
+
     private RoundFlowModel? _round;
 
     public MenuFlowState State { get; private set; } = MenuFlowState.Home;
@@ -114,6 +124,9 @@ public sealed class MenuFlowController
 
     /// <summary>Scene theme key consumed by the menu scene renderer (docs/art/23_MAIN_MENU_SCENE_RENDERER_PACK.md).</summary>
     public string SceneTheme { get; set; } = "nowogrod-evening";
+
+    /// <summary>Live coop lobby roster shown on CoopSelect (docs/implementation/60_COOP_LOBBY_REAL.md).</summary>
+    public CoopLobbyModel CoopLobby { get; } = new();
 
     public IReadOnlyList<HomeWidget> Widgets => HomeWidgets;
 
@@ -157,13 +170,7 @@ public sealed class MenuFlowController
         SelectedRole ??= RoleType.CallOperator;
     }
 
-    private static string BotProfileFor(string role) => role switch
-    {
-        RoleType.Dispatcher => "BOT-DYSPO",
-        RoleType.OperationsCoordinator => "BOT-OPS",
-        RoleType.CrisisOfficer => "BOT-KRYZ",
-        _ => "BOT-OPER",
-    };
+    private static string BotProfileFor(string role) => RoleType.BotProfileFor(role);
 
     /// <summary>Starts the campaign branch (docs/ui/20). The slice has a single mission, MISSION 01.</summary>
     public void StartCampaign()
@@ -177,7 +184,34 @@ public sealed class MenuFlowController
     {
         Push(MenuFlowState.QuickPlay);
         State = MenuFlowState.QuickPlay;
+        InitializeSlots(coop: false);
         StatusMessage = "SZYBKI DYŻUR — wybierz rolę.";
+    }
+
+    /// <summary>
+    /// Projects the live coop lobby onto the four role slots so the renderer keeps reading
+    /// Slots/BotFillActive/StatusMessage (docs/ui/30, docs/implementation/60). An empty
+    /// snapshot falls back to the solo bot-fill preview of InitializeSlots.
+    /// </summary>
+    public void ApplyCoopLobby(LobbyDto? lobby, string? selfPlayerId = null)
+    {
+        CoopLobby.Apply(lobby, selfPlayerId ?? CoopLobby.SelfPlayerId);
+        if (!CoopLobby.HasLobby)
+        {
+            InitializeSlots(coop: true);
+            StatusMessage = CoopLobby.StatusText;
+            return;
+        }
+
+        _slots.Clear();
+        foreach (var slot in CoopLobby.Slots)
+        {
+            _slots.Add(new RoleSlot(slot.RoleType, slot.State, slot.Occupant, slot.BotProfile));
+        }
+
+        BotFillActive = _slots.Any(static slot => slot.State == SlotState.BotAssigned);
+        SelectedRole ??= _slots.FirstOrDefault(static slot => slot.State == SlotState.PlayerAssigned)?.RoleType;
+        StatusMessage = CoopLobby.StatusText;
     }
 
     public void StartCoop()
@@ -221,7 +255,7 @@ public sealed class MenuFlowController
         if (delta == 0)
             return;
 
-        var count = State == MenuFlowState.RoleSelection ? Math.Max(1, _slots.Count) : HomeWidgets.Count;
+        var count = State is MenuFlowState.RoleSelection or MenuFlowState.QuickPlay ? Math.Max(1, _slots.Count) : HomeWidgets.Count;
         var next = (SelectionIndex + (delta > 0 ? 1 : -1) % count + count) % count;
         SelectionIndex = next;
     }
@@ -285,6 +319,15 @@ public sealed class MenuFlowController
         FtueStep = 0;
     }
 
+    /// <summary>
+    /// Shows the boot splash overlay over the initial Home state. Presentation gate only: Home
+    /// stays authoritative underneath, so dismissing simply clears the overlay (docs/implementation/71).
+    /// </summary>
+    public void StartSplash()
+    {
+        Overlay = MenuOverlay.Splash;
+    }
+
     public void NextFtueStep()
     {
         if (Overlay != MenuOverlay.Ftue)
@@ -314,7 +357,8 @@ public sealed class MenuFlowController
     {
         Push(MenuFlowState.Briefing);
         State = MenuFlowState.Briefing;
-        StatusMessage = "BRIEFING: WIECZÓR, DWA ZGŁOSZENIA - CEL: WYŚLIJ POMOC.";
+        BriefView.Load(MissionBriefSource.VerticalSlice());
+        StatusMessage = "BRIEFING: " + BriefView.Title + " - " + BriefView.DifficultyLabel + ", " + BriefView.HeroSummary + ".";
     }
 
     private void BeginShift()
@@ -345,6 +389,12 @@ public sealed class MenuFlowController
     /// </summary>
     public void Advance()
     {
+        if (Overlay == MenuOverlay.Splash)
+        {
+            Overlay = MenuOverlay.None;
+            return;
+        }
+
         if (Overlay == MenuOverlay.Ftue)
         {
             NextFtueStep();

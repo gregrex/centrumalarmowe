@@ -20,6 +20,18 @@ public sealed class InMemoryAdminContentWorkflowStore : IAdminContentWorkflowSto
         return Task.FromResult<IReadOnlyList<AdminContentVersionRecord>>(result);
     }
 
+    public Task<AdminContentVersionRecord?> GetReleasedVersionAsync(
+        string bundleKey,
+        CancellationToken cancellationToken = default)
+    {
+        var released = _versions.Values
+            .Where(version => version.BundleKey.Equals(bundleKey, StringComparison.OrdinalIgnoreCase) &&
+                              version.LifecycleState.Equals("Released", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(version => version.ReleasedAtUtc ?? version.CreatedAtUtc)
+            .FirstOrDefault();
+        return Task.FromResult<AdminContentVersionRecord?>(released);
+    }
+
     public Task<long> CreateDraftAsync(string bundleKey, string revision, string payloadJson, string? notes,
         string actor, CancellationToken cancellationToken = default)
     {

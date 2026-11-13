@@ -1,6 +1,6 @@
 // Prezentacja mapy runtime (docs/ui/22, docs/art/23). Wspolrzedne markerow ida wylacznie
 // z geometrii mapy (CityMapDto = data/content/city-map.v1.json, v66), encje z drutu
-// (PlayableRuntimeMapDto = GET /api/playable-runtime-map/demo). Encja bez wezla w mapie
+// (PlayableRuntimeMapDto = GET /api/v1/playable-runtime-map/demo). Encja bez wezla w mapie
 // odpada do UnresolvedEntityIds - render nigdy nie wymysla pozycji.
 using Alarm112.Contracts;
 

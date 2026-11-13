@@ -21,7 +21,10 @@ public sealed record OperatorIntakeStateDto(
     /// <summary>Maks. kart wyświetlanych jednocześnie w trybie mobilnym portrait.</summary>
     int MaxVisibleCards,
 
-    IReadOnlyList<OperatorIntakeCardDto> Cards
+    IReadOnlyList<OperatorIntakeCardDto> Cards,
+
+    /// <summary>Chipy filtra kategorii (R2.15): tylko kategorie obecne w kartach, maks. 4. null = klient bez filtra.</summary>
+    IReadOnlyList<OperatorIntakeCategoryOptionDto>? CategoryOptions = null
 );
 
 public sealed record OperatorIntakeCardDto(
@@ -39,5 +42,19 @@ public sealed record OperatorIntakeCardDto(
     int? EscalationCountdownSeconds,
 
     bool RequiresSharedAction,
-    string? AssignedUnitId
+    string? AssignedUnitId,
+
+    /// <summary>Etykieta kategorii dla HUDu (ASCII, maks. 14 znakow).</summary>
+    string CategoryLabel = ""
+);
+
+/// <summary>
+/// Chip filtra kategorii w panelu operatora: klucz serwerowy, etykieta HUD i liczba kart w kategorii.
+/// </summary>
+public sealed record OperatorIntakeCategoryOptionDto(
+    string Key,
+    string Label,
+
+    /// <summary>Liczba kart operatora w tej kategorii w biezacej migawce.</summary>
+    int Count
 );

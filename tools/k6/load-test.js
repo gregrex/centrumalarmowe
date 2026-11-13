@@ -122,7 +122,7 @@ export default function () {
     // Create session via demo endpoint
     const sessionId = makeSessionId();
     const createRes = http.post(
-      `${BASE_URL}/api/sessions/demo`,
+      `${BASE_URL}/api/v1/sessions/demo`,
       JSON.stringify({ sessionId }),
       { headers }
     );
@@ -139,7 +139,7 @@ export default function () {
     // Dispatch action
     const start = Date.now();
     const actionRes = http.post(
-      `${BASE_URL}/api/sessions/${sessionId}/dispatch-action`,
+      `${BASE_URL}/api/v1/sessions/${sessionId}/dispatch-action`,
       dispatchActionPayload(sessionId, `UNIT-K6-${__VU}`),
       { headers }
     );
@@ -158,7 +158,7 @@ export default function () {
 
   group('V26 Content & Endpoints', () => {
     // Reference data endpoints
-    const refRes = http.get(`${BASE_URL}/api/v26/reference-data`);
+    const refRes = http.get(`${BASE_URL}/api/v1/reference-data`);
     check(refRes, {
       'reference-data 200': (res) => res.status === 200,
     });
@@ -166,7 +166,7 @@ export default function () {
     sleep(0.05);
 
     // Lobby endpoint
-    const lobbyRes = http.get(`${BASE_URL}/api/sessions`);
+    const lobbyRes = http.get(`${BASE_URL}/api/v1/sessions`);
     check(lobbyRes, {
       'sessions list 200': (res) => res.status === 200,
     });
@@ -179,7 +179,7 @@ export default function () {
 
 export function setup() {
   const r = http.post(
-    `${BASE_URL}/api/sessions/demo`,
+    `${BASE_URL}/api/v1/sessions/demo`,
     JSON.stringify({ sessionId: SESSION_ID }),
     { headers }
   );

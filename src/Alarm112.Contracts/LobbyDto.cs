@@ -6,4 +6,6 @@ public sealed record LobbyDto(
     string State,
     string ScenarioId,
     IReadOnlyCollection<LobbyPlayerDto> Players,
-    bool BotFillEnabled);
+    bool BotFillEnabled,
+    string? HostPlayerId = null,
+    string? SessionId = null);

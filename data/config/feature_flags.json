@@ -28,7 +28,7 @@
     {
       "key": "showcase_demo_enabled",
       "value": true,
-      "description": "Endpoint POST /api/v26/showcase/start jest aktywny. Wyłącz na produkcji po zakończeniu demowania."
+      "description": "Endpoint POST /api/v1/showcase/start jest aktywny. Wyłącz na produkcji po zakończeniu demowania."
     },
     {
       "key": "admin_bot_viewer_enabled",
@@ -48,7 +48,7 @@
     {
       "key": "crisis_officer_hud_enabled",
       "value": true,
-      "description": "HUD CrisisOfficer aktywny w V26. Wyłącz aby zablokować endpoint /api/v26/crisis-status/."
+      "description": "HUD CrisisOfficer aktywny w V26. Wyłącz aby zablokować endpoint /api/v1/crisis-status/."
     }
   ]
 }

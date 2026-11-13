@@ -44,7 +44,10 @@ public sealed record RoundReportWire(
     int MetricsCount,
     int BotTakeovers,
     // Trwale naruszenia SLA z metryk raportu (metric.incidents.sla_breaches, docs/implementation/53).
-    int SlaBreaches = 0);
+    int SlaBreaches = 0,
+    // Narracja raportu z serwera (SessionReportDto.BestMoment/BiggestRisk); prezentacja, nie autorytet wyniku.
+    string? BestMoment = null,
+    string? BiggestRisk = null);
 
 public static class RoundWireMap
 {
@@ -263,7 +266,7 @@ public sealed class RoundWireBridge
         if (_round.Phase != RoundPhase.Active && _round.Phase != RoundPhase.Recovery) return null;
 
         var grade = RoundWireMap.GradeFromReport(report);
-        _round.FinishWithServerGrade(grade, report.SlaBreaches);
+        _round.FinishWithServerGrade(grade, report.SlaBreaches, report.BestMoment, report.BiggestRisk);
         _objectives.Push(FeedKind.MissionCompleteGate,
             "Koniec dyzuru — ocena " + grade.Letter + ", przejecia BOT: " + report.BotTakeovers + ".",
             ObjectivePriority.High, atUtc, "report");

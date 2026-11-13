@@ -18,7 +18,6 @@ public sealed class BotDirector : IBotDirector
     private readonly IBotActionLog _log;
     private readonly IDistributedCacheService _cache;
     private readonly ILogger<BotDirector> _logger;
-    private BotProfileConfig[]? _profiles;
 
     public BotDirector(
         ISessionStore store,
@@ -174,10 +173,8 @@ public sealed class BotDirector : IBotDirector
     }
     private async Task<BotProfileConfig[]> GetProfilesAsync(CancellationToken cancellationToken)
     {
-        if (_profiles is not null) return _profiles;
         var raw = await _loader.LoadConfigAsync<BotProfilesJson>("bot_profiles.json", cancellationToken);
-        _profiles = raw?.Profiles ?? [];
-        return _profiles;
+        return raw?.Profiles ?? [];
     }
 
     /// <summary>

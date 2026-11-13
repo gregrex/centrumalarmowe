@@ -1,3 +1,4 @@
+using Alarm112.Contracts;
 using Alarm112.Game.Scripts.UI;
 using Alarm112.Game.Scripts.Audio;
 using Alarm112.Game.Scripts.Session;
@@ -38,11 +39,17 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     private float _bufferScale = 1f;
     private Vector2 _bufferOffset;
     private readonly ViewportScaleModel _viewport = new();
+    // Hit-test i mapowanie wskaznika: dotyk i klawiatura dziela jedno slowo
+    // akcji UiAction, wiec palec i klawisz nie moga sie rozjsc (docs/implementation/57).
+    private readonly UiHitMap _hitMap = new();
+    private readonly ViewportPointerMapper _pointerMapper;
+    private TouchSliderModel? _volumeSlider;
     private readonly ShiftHudModel _hud = new();
     private readonly BottomSheetModel _sheet = new();
     private bool _sheetSeeded;
     private bool _roundBound;
     private bool _feedAudioBound;
+    private bool _lobbyBound;
     // Muzyka adaptacyjna i mikser: StrideAudioBridge to punkt integracji assetow Assets/Audio.
     private AudioMixController _audio = new();
     private readonly ClientSettingsStore _settings = new();
@@ -61,6 +68,8 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     // Prostokat mapy z biezacego klatki DrawActiveShift: efekt warstwy mapy rysuje sie na prawdziwej
     // mapie, a nie na drugim, zmyslonym ukladzie (docs/ui/20, docs/art/23).
     private Stride.Core.Mathematics.RectangleF? _mapRect;
+    // Zaznaczona pinezka mapy (docs/ui/12): tylko wskazanie lokalne, autorytet decyzji zostaje na serwerze.
+    private string? _selectedMapEntity;
     private readonly IServiceRegistry _services;
 
     private static readonly Color4 ColNavy = new(0.039f, 0.086f, 0.149f, 1f);
@@ -80,6 +89,7 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
     public StrideHudRenderSystem(IServiceRegistry services) : base(services)
     {
         _services = services;
+        _pointerMapper = new ViewportPointerMapper(_viewport);
         Enabled = true;
         Visible = true;
         DrawOrder = 100;
@@ -114,53 +124,60 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         var savedAudio = _settings.Load();
         _flow.ApplyAudioPreferences(savedAudio);
         _audio.SetMasterGain((float)_flow.AudioSettings.EffectiveGain);
+        // Suwak dotykowy trzyma te same liczby co rysowany tor: jeden uklad
+        // (UiScreenLayout) rysuje i trafienia, mikser nie ma drugiej prawdy (docs/implementation/57).
+        var volumeTrack = UiScreenLayout.SettingsVolumeTrack();
+        _volumeSlider = new TouchSliderModel(volumeTrack.X, volumeTrack.W);
+        _volumeSlider.SetValue(_flow.AudioSettings.Volume);
         _router.RequestNavigate(nameof(MenuFlowState.Home));
+
+        // Boot splash rides on the initial Home state as a presentation gate (docs/implementation/71).
+        _flow.StartSplash();
     }
 
     public override void Update(GameTime gameTime)
     {
         var elapsed = System.Math.Clamp((float)gameTime.Elapsed.TotalSeconds, 0f, 0.1f);
+        // Letterbox liczony przed trafieniami: palec trafia w to, co realnie narysowane.
+        UpdateLetterbox();
         var input = (Game as Stride.Engine.Game)?.Input;
         if (input is not null)
         {
             if (input.IsKeyPressed(Stride.Input.Keys.Enter) || input.IsKeyPressed(Stride.Input.Keys.Space))
             {
-                _flow.Advance();
+                Dispatch(UiAction.Advance);
             }
             else if (input.IsKeyPressed(Stride.Input.Keys.Escape))
             {
-                _flow.GoHome();
+                Dispatch(UiAction.GoHome);
             }
             else if (input.IsKeyPressed(Stride.Input.Keys.O))
             {
-                _flow.ToggleSettings();
+                Dispatch(UiAction.ToggleSettings);
             }
             else if (_flow.Overlay == MenuOverlay.Settings && input.IsKeyPressed(Stride.Input.Keys.M))
             {
-                _flow.ToggleMute();
-                PushAudioSettings();
+                Dispatch(UiAction.ToggleMute);
             }
             else if (_flow.Overlay == MenuOverlay.Settings && input.IsKeyPressed(Stride.Input.Keys.Left))
             {
-                _flow.AdjustVolume(-AudioSettingsModel.VolumeStep);
-                PushAudioSettings();
+                Dispatch(UiAction.VolumeDown);
             }
             else if (_flow.Overlay == MenuOverlay.Settings && input.IsKeyPressed(Stride.Input.Keys.Right))
             {
-                _flow.AdjustVolume(AudioSettingsModel.VolumeStep);
-                PushAudioSettings();
+                Dispatch(UiAction.VolumeUp);
             }
             else if (input.IsKeyPressed(Stride.Input.Keys.Down))
             {
-                _flow.MoveSelection(1);
+                Dispatch(UiAction.MoveSelectionDown);
             }
             else if (input.IsKeyPressed(Stride.Input.Keys.Up))
             {
-                _flow.MoveSelection(-1);
+                Dispatch(UiAction.MoveSelectionUp);
             }
             else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.D))
             {
-                _flow.Advance();
+                Dispatch(UiAction.Advance);
             }
             else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.S))
             {
@@ -168,19 +185,81 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             }
             else if (_flow.State == MenuFlowState.Report && input.IsKeyPressed(Stride.Input.Keys.R))
             {
-                if (!_flow.ChooseReportCta(MissionCta.Home))
-                {
-                    _flow.GoHome();
-                }
+                Dispatch(UiAction.ReportHome);
             }
             else if (_flow.State == MenuFlowState.Report && input.IsKeyPressed(Stride.Input.Keys.P))
             {
-                _flow.ChooseReportCta(MissionCta.Retry);
+                Dispatch(UiAction.ReportRetry);
             }
             else if (_flow.State == MenuFlowState.Report && input.IsKeyPressed(Stride.Input.Keys.N))
             {
-                _flow.ChooseReportCta(MissionCta.NextMission);
+                Dispatch(UiAction.ReportNextMission);
             }
+            else if (_flow.State == MenuFlowState.CoopSelect && input.IsKeyPressed(Stride.Input.Keys.C))
+            {
+                Dispatch(UiAction.LobbyCreate);
+            }
+            else if (_flow.State == MenuFlowState.CoopSelect && input.IsKeyPressed(Stride.Input.Keys.G))
+            {
+                Dispatch(UiAction.LobbyReady);
+            }
+            else if (_flow.State == MenuFlowState.CoopSelect && input.IsKeyPressed(Stride.Input.Keys.S))
+            {
+                Dispatch(UiAction.LobbyStart);
+            }
+            else if (_flow.State == MenuFlowState.CoopSelect && input.IsKeyPressed(Stride.Input.Keys.L))
+            {
+                Dispatch(UiAction.LobbyLeave);
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.U))
+            {
+                // Klawisz bez payloadu przesuwa selekcje: klawiatura i palec nie moga sie rozjsc.
+                Dispatch(UiAction.DispatchPickUnit);
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.I))
+            {
+                Dispatch(UiAction.DispatchPickIncident);
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.A))
+            {
+                Dispatch(UiAction.DispatchPickAction, DispatchActionKind.Assign.WireCode());
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.R))
+            {
+                Dispatch(UiAction.DispatchPickAction, DispatchActionKind.Reroute.WireCode());
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.W))
+            {
+                Dispatch(UiAction.DispatchPickAction, DispatchActionKind.Reinforce.WireCode());
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.H))
+            {
+                Dispatch(UiAction.DispatchPickAction, DispatchActionKind.Hold.WireCode());
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.Y))
+            {
+                Dispatch(UiAction.DispatchSend);
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.J))
+            {
+                Dispatch(UiAction.IntakePickCard);
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.E))
+            {
+                Dispatch(UiAction.IntakePickAction, IntakeActionKind.Escalate.WireCode());
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.T))
+            {
+                Dispatch(UiAction.IntakeSend);
+            }
+            else if (_flow.State == MenuFlowState.ActiveShift && input.IsKeyPressed(Stride.Input.Keys.F))
+            {
+                Dispatch(UiAction.IntakeCycleFilter);
+            }
+
+
+            // Te same akcje obsluga palec: jedna tablica Dispatch, dwie sciezki wejscia.
+            HandlePointerInput(input);
         }
 
         if (_flow.State == MenuFlowState.ActiveShift && !_sheetSeeded)
@@ -216,6 +295,11 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             _session.Objectives.OnFeedEntry -= HandleSessionFeedEntry;
             _feedAudioBound = false;
         }
+        if (_lobbyBound && _session is not null)
+        {
+            _session.OnLobbyChanged -= HandleLobbyChanged;
+            _lobbyBound = false;
+        }
 
         _music?.StopAll();
         _bridge?.StopAll();
@@ -241,6 +325,43 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         _roundEnded = _session.Round.Phase is RoundPhase.Recovery or RoundPhase.Summary;
         _hud.SetCityPressure(_cityPressure, _cityPressureBand);
         _hud.SetIncidentSla(_session.SlaSecondsRemaining, _session.SlaOverdue, _session.SlaSeverity, _session.SlaBreaches);
+        _hud.SetSharedActions(_session.SharedActions.OpenCount, _session.SharedActions.AwaitingSelfAck);
+        SyncBotFillFromSession();
+        SyncActiveEventsFromSession();
+        SyncDispatchFromSession();
+        SyncIntakeFromSession();
+    }
+
+    /// <summary>
+    /// Przejęcia BOT z drutu sesji do HUD (docs/ai/06 "Minimalny UX"). Tracker klienta jest tylko
+    /// projekcją autorytetu serwera (BotDirector), więc HUD nie zgaduje przyczyny przejecia.
+    /// </summary>
+    private void SyncBotFillFromSession()
+    {
+        if (_session is null)
+        {
+            _hud.SetBotFill(null);
+            return;
+        }
+
+        var tracker = _session.BotFill;
+        var controlled = tracker.ActiveBotRoleCount;
+        if (controlled == 0)
+        {
+            _hud.SetBotFill(null);
+            return;
+        }
+
+        var newest = tracker.NewestFill();
+        var lastAction = tracker.LatestBotAction();
+        _hud.SetBotFill(new ShiftBotFillSnapshot(
+            controlled,
+            tracker.ExpectedRoleCount,
+            tracker.IsStabilizationIndicated,
+            tracker.BotActionCount,
+            newest?.Role,
+            newest?.Reason.ToString(),
+            lastAction?.ActionType));
     }
 
     /// <summary>Kolor badge'a cisnienia wg bandu serwera (docs/gameplay/37).</summary>
@@ -314,6 +435,9 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
                 break;
             case MenuFlowState.Report:
                 DrawReport();
+                break;
+            case MenuFlowState.QuickPlay:
+                DrawQuickPlayRoleSelection();
                 break;
             default:
                 DrawHome();
@@ -454,7 +578,38 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
 
             var isIncident = marker.MarkerKind == RuntimeMapPresentation.MarkerIncident;
             var size = isIncident ? 24f : 18f;
+            if (marker.EntityId == _selectedMapEntity)
+            {
+                Fill(x - size, y - size, size * 2f, size * 2f, new Color4(0.85f, 0.9f, 0.95f, 0.22f));
+            }
+
             Fill(x - size / 2f, y - size / 2f, size, size, MarkerColor(marker, isIncident));
+        }
+
+        // Pasek statusu miasta (docs/ui/41): liczby ida tylko z istniejacych pinow, render nic nie wymysla.
+        if (presentation.Markers.Count > 0)
+        {
+            Text(MapMarkerSelection.StatusStrip(presentation.Markers), mapX + 16f, mapY + 12f, mapWidth - 32f, 24f, ColCyan);
+        }
+
+        // Autoczyszczenie stalego zaznaczenia: encja zniknela z mapy (docs/ui/12 edge case).
+        if (!MapMarkerSelection.IsPresent(presentation.Markers, _selectedMapEntity))
+        {
+            _selectedMapEntity = null;
+        }
+
+        var card = MapMarkerSelection.BuildCardFor(presentation.Markers, _selectedMapEntity);
+        if (card is not null)
+        {
+            var cardH = 96f;
+            var cardW = mapWidth - 16f;
+            var cardX = mapX + 8f;
+            var cardY = mapY + mapHeight - cardH - 8f;
+            Panel(cardX, cardY, cardW, cardH, ColPanel);
+            Panel(cardX, cardY, 6f, cardH, ColCyan);
+            Text(card.Title + "  " + card.BadgeLine, cardX + 16f, cardY + 10f, cardW - 28f, 24f, ColWhite);
+            Text(card.StateLine, cardX + 16f, cardY + 38f, cardW - 28f, 22f, ColMuted);
+            Text(card.HintLine, cardX + 16f, cardY + 64f, cardW - 28f, 22f, ColOrange);
         }
     }
 
@@ -490,133 +645,617 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
 
     private void DrawHome()
     {
+        var hub = _flow.HomeView;
+
         Panel(0f, 0f, ViewWidth, 112f, ColTopBar);
         Text("112", 40f, 34f, 72f, 44f, ColRed);
-        Text("CENTRUM ALARMOWE", 128f, 40f, 420f, 32f, ColMuted);
-
-        Text("CENTRUM OPERACYJNE", 56f, 170f, 640f, 56f, ColWhite);
-        Text("DYZUR TESTOWY", 56f, 244f, 520f, 40f, ColMuted);
-        Text("JEDNO MIASTO - CZTERY ROLE", 56f, 296f, 640f, 32f, ColMuted);
-        Text("SYSTEM GOTOWY", 760f, 190f, 264f, 36f, ColGreen);
-        Text("BACKEND - TRYB OFFLINE", 700f, 240f, 324f, 28f, ColMuted);
-
-        Panel(56f, 360f, 968f, 168f, ColPanel);
-        Panel(56f, 360f, 12f, 168f, ColRed);
-        Text("ROZPOCZNIJ DYZUR", 96f, 412f, 720f, 64f, ColWhite);
-
-        Panel(56f, 560f, 472f, 140f, ColPanel);
-        Text("CENTRUM", 96f, 596f, 384f, 44f, ColWhite);
-        Text("ZGLOSZENIA NA ZYWO", 96f, 652f, 384f, 28f, ColMuted);
-        Panel(552f, 560f, 472f, 140f, ColPanel);
-        Text("COOP", 592f, 596f, 384f, 44f, ColWhite);
-        Text("BOTY GOTOWE", 592f, 652f, 384f, 28f, ColMuted);
-
-        Text("WIDZETY", 56f, 700f, 400f, 28f, ColMuted);
-        for (var i = 0; i < _flow.Widgets.Count; i++)
+        Text("CENTRUM ALARMOWE", 128f, 40f, 360f, 32f, ColMuted);
+        var metaX = 560f;
+        foreach (var cell in hub.TopBar())
         {
-            var widget = _flow.Widgets[i];
-            var y = 748f + i * 78f;
-            var selected = i == _flow.SelectionIndex;
-            Panel(56f, y, 968f, 64f, selected ? ColPanel : ColPanelDim);
-            Panel(56f, y, 10f, 64f, widget.CriticalCta ? ColRed : ColBlue);
-            Text(widget.Label, 88f, y + 10f, 900f, 44f, selected ? ColWhite : ColMuted);
+            Text(cell.Label.ToUpperInvariant(), metaX, 40f, 110f, 24f, ColMuted);
+            Text(cell.Value, metaX, 66f, 110f, 30f, ColCyan);
+            metaX += 116f;
         }
 
-        Text("ENTER START  •  ESC MENU  •  O USTAWIENIA", 56f, 1660f, 968f, 36f, ColMuted);
+        Text(HomeHubModel.Tagline, 56f, 170f, 640f, 56f, ColWhite);
+        Text("DYZUR TESTOWY", 56f, 244f, 520f, 40f, ColMuted);
+        Text(hub.QuickPlayCard().Subtitle, 56f, 296f, 640f, 32f, ColMuted);
+        var warn = hub.StatusIsWarning();
+        Text(hub.StatusLabel(), 560f, 190f, 464f, 36f, warn ? ColOrange : ColGreen);
+        Text(hub.TransportLabel(), 560f, 240f, 464f, 28f, ColMuted);
+
+        var cont = hub.ContinueCard();
+        var quick = hub.QuickPlayCard();
+        Panel(56f, 360f, 472f, 160f, ColPanel);
+        Panel(56f, 360f, 12f, 160f, cont.Available ? ColGreen : ColPanelDim);
+        Text(cont.Title, 96f, 392f, 408f, 44f, ColWhite);
+        Text(cont.Subtitle, 96f, 444f, 408f, 32f, ColMuted);
+        Text(cont.Available ? "DOSTEPNA ZMIANA" : "BRAK ZAPISU", 96f, 480f, 408f, 28f, ColMuted);
+        Panel(552f, 360f, 472f, 160f, ColPanel);
+        Panel(552f, 360f, 12f, 160f, ColRed);
+        Text(quick.Title, 592f, 392f, 408f, 44f, ColWhite);
+        Text(quick.Subtitle, 592f, 444f, 408f, 32f, ColMuted);
+        Text("START OD RAZU", 592f, 480f, 408f, 28f, ColMuted);
+
+        Text("CENTRUM GOTOWOSCI", 56f, 540f, 500f, 28f, ColMuted);
+        var cards = hub.CardGrid();
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var card = cards[i];
+            var colX = 56f + (i % 2) * 496f;
+            var rowY = 576f + (i / 2) * 64f;
+            Panel(colX, rowY, 472f, 56f, ColPanel);
+            Panel(colX, rowY, 8f, 56f, card.Warning ? ColOrange : ColCyan);
+            Text(card.Title, colX + 28f, rowY + 6f, 200f, 28f, ColWhite);
+            Text(card.StateLine, colX + 250f, rowY + 6f, 210f, 28f, card.Warning ? ColOrange : ColMuted);
+        }
+
+        Text("WIDZETY", 56f, 720f, 400f, 28f, ColMuted);
+        for (var w = 0; w < _flow.Widgets.Count; w++)
+        {
+            var widget = _flow.Widgets[w];
+            var row = UiScreenLayout.HomeWidgetRow(w);
+            var selected = w == _flow.SelectionIndex;
+            Panel(row.X, row.Y, row.W, row.H, selected ? ColPanel : ColPanelDim);
+            Panel(row.X, row.Y, 10f, row.H, widget.CriticalCta ? ColRed : ColBlue);
+            Text(widget.Label, row.X + 32f, row.Y + 10f, row.W - 68f, 44f, selected ? ColWhite : ColMuted);
+        }
+
+        Text(hub.VersionBuildLabel, 56f, 1660f, 400f, 30f, ColMuted);
+        Text("ENTER START  \u2022  ESC MENU  \u2022  O USTAWIENIA  \u2022  DOTYK DZIALA", 456f, 1660f, 568f, 30f, ColMuted);
     }
 
     private void DrawBriefing()
     {
+        // Briefing czyta projekcje ScenarioBriefModel (docs/ui/33); autorytetem faktow misji
+        // jest serwer (MissionBriefingDto / mission-briefing.v1.json). Render tylko uklada sekcje.
+        var brief = _flow.BriefView;
+
         Panel(0f, 0f, ViewWidth, 112f, ColTopBar);
-        Text("MISJA 01", 40f, 36f, 320f, 44f, ColWhite);
-        Text(RoundReportModel.Title.ToUpperInvariant(), 700f, 40f, 340f, 32f, ColMuted);
+        Text(brief.Title, 40f, 28f, 640f, 52f, ColWhite);
+        Text("MISJA  " + brief.MissionId, 40f, 80f, 640f, 26f, ColMuted);
+        var diffColor = brief.DifficultyIsHard ? ColOrange : ColCyan;
+        Panel(760f, 34f, 200f, 50f, diffColor);
+        Text("TRUDNOSC: " + brief.DifficultyLabel, 770f, 46f, 184f, 28f, ColWhite);
 
-        Panel(56f, 150f, 968f, 1400f, ColPanel);
-        Text("WIECZOR - DWA ZGLOSZENIA", 96f, 210f, 888f, 56f, ColWhite);
-        Text("Jeden dyspozytor oraz trzy", 96f, 300f, 888f, 40f, ColMuted);
-        Text("role wspierane przez AI boty.", 96f, 356f, 888f, 40f, ColMuted);
-        Panel(96f, 440f, 888f, 4f, ColMuted);
-        Text("CEL: WYSLIJ POMOC", 96f, 480f, 888f, 56f, ColGreen);
+        Panel(56f, 140f, 968f, 92f, ColPanel);
+        Text(brief.HeroSummary, 80f, 168f, 920f, 40f, ColWhite);
 
-        // TODO (docs/art/23): tile-art dzielnicy w tle briefingu = Game.Content.LoadScene + assety G1.
-        // TODO (docs/ui/20): klikalna karta START MISJI wymaga inputu wskazownika (dzis: Enter).
-        Panel(96f, 1330f, 888f, 160f, ColPanelDim);
-        Text("START MISJI", 140f, 1380f, 600f, 64f, ColWhite);
+        var y = 252f;
+        Text("CELE GLOWNE", 56f, y, 968f, 30f, ColCyan);
+        y += 44f;
+        foreach (var line in brief.PrimaryObjectiveLines)
+        {
+            Text("\u2022  " + line, 80f, y, 900f, 34f, ColWhite);
+            y += 40f;
+        }
+
+        y += 14f;
+        Text("CELE UBOCZNE", 56f, y, 968f, 30f, ColCyan);
+        y += 44f;
+        if (brief.HasSecondaryObjectives)
+        {
+            foreach (var line in brief.SecondaryObjectiveLines)
+            {
+                Text("\u2022  " + line, 80f, y, 900f, 34f, ColMuted);
+                y += 40f;
+            }
+        }
+        else
+        {
+            Text("\u2022  brak", 80f, y, 900f, 34f, ColMuted);
+            y += 40f;
+        }
+
+        y += 16f;
+        Text("RYZYKA", 56f, y, 968f, 30f, ColOrange);
+        y += 44f;
+        var cx = 80f;
+        foreach (var risk in brief.RiskLines)
+        {
+            var w = 44f + risk.Length * 16f;
+            if (cx + w > 1010f) { cx = 80f; y += 56f; }
+            Panel(cx, y, w, 40f, ColPanelDim);
+            Text(risk, cx + 14f, y + 8f, w - 20f, 24f, ColOrange);
+            cx += w + 16f;
+        }
+        y += 64f;
+
+        Text("ZESPOL I JEDNOSTKI", 56f, y, 968f, 30f, ColCyan);
+        y += 44f;
+        cx = 80f;
+        foreach (var role in brief.RecommendedRoleChips)
+        {
+            var rw = 44f + role.Length * 16f;
+            Panel(cx, y, rw, 40f, ColPanel);
+            Text(role, cx + 14f, y + 8f, rw - 20f, 24f, ColWhite);
+            cx += rw + 14f;
+        }
+        y += 48f;
+        cx = 80f;
+        foreach (var unit in brief.UnitChips)
+        {
+            var uw = 44f + unit.Length * 16f;
+            Panel(cx, y, uw, 40f, ColPanelDim);
+            Text(unit, cx + 14f, y + 8f, uw - 20f, 24f, ColMuted);
+            cx += uw + 14f;
+        }
+        y += 60f;
+
+        Text("MAPA: HOTSPOTY", 56f, y, 968f, 30f, ColCyan);
+        y += 44f;
+        cx = 80f;
+        foreach (var hotspot in brief.HotspotLines)
+        {
+            var hw = 44f + hotspot.Length * 16f;
+            Panel(cx, y, hw, 40f, ColPanelDim);
+            Text(hotspot, cx + 14f, y + 8f, hw - 20f, 24f, ColCyan);
+            cx += hw + 14f;
+        }
+        y += 62f;
+
+        // Speaker rail (docs/ui/33 sekcja 7); portret = pkt art, tu sam tekst radiowy.
+        if (brief.HasSpeaker)
+            Panel(56f, y, 968f, 86f, ColPanel);
+            Text(brief.SpeakerLine, 80f, y + 26f, 920f, 40f, ColWhite);
+
+        // TODO (docs/art/23): tile-art dzielnicy + portret mowy w tle briefingu = Game.Content.LoadScene + assety G1.
+
+        var startCard = UiScreenLayout.BriefingStartCard();
+        Panel(startCard.X, startCard.Y, startCard.W, startCard.H, ColPanelDim);
+        Text("START DYZURU", startCard.X + 44f, startCard.Y + 50f, 600f, 64f, ColWhite);
 
         Text("ESC - MENU GLOWNE", 56f, 1620f, 968f, 36f, ColMuted);
     }
 
+
+    /// <summary>
+    /// Rail aktywnych zdarzen: wiersze uktada ActiveEventsBoard na podstawie snapshotu sesji,
+    /// czyli autorytetu serwera (docs/implementation/64_ACTIVE_EVENTS_PANEL.md). Gdy serwer
+    /// potwierdzil cisze, rysujemy pusty rail; sztywne karty zostaja jako stub preview/offline.
+    /// </summary>
+    private void DrawIncidentRail(float railTop, float sideWidth)
+    {
+        if (_hud.ActiveEventsVisible)
+        {
+            var rowIndex = 0;
+            foreach (var row in _hud.ActiveEventRows)
+            {
+                var rowY = railTop + 110f + rowIndex * 162f;
+                var accent = row.IsLate ? ColRed : row.IsCritical ? ColOrange : row.Severity == "high" ? ColBlue : ColCyan;
+                Panel(16f, rowY, sideWidth - 32f, 150f, ColPanel);
+                Panel(16f, rowY, 8f, 150f, accent);
+                Text(row.Label, 36f, rowY + 16f, sideWidth - 64f, 60f, accent);
+                Text(row.DetailText, 28f, rowY + 96f, sideWidth - 64f, 32f, ColMuted);
+                rowIndex++;
+            }
+
+            if (_hud.ActiveEventsOpen > _hud.ActiveEventRows.Count)
+                Text("+" + (_hud.ActiveEventsOpen - _hud.ActiveEventRows.Count) + " DALEJ W KOLEJCE", 24f, railTop + 576f, sideWidth - 48f, 22f, ColCyan);
+
+            return;
+        }
+
+        if (_hud.ActiveEventsSilent)
+        {
+            Panel(16f, railTop + 110f, sideWidth - 32f, 96f, ColPanel);
+            Text("BRAK OTWARTYCH ZGLOSZEN", 32f, railTop + 132f, sideWidth - 64f, 44f, ColMuted);
+            return;
+        }
+
+        // Stub (brak snapanu sesji - preview albo offline): oznaczony, zeby nie udawac stanu serwera.
+        var callY = railTop + 110f;
+        Panel(16f, callY, sideWidth - 32f, 150f, ColPanel);
+        Panel(16f, callY, 8f, 150f, ColRed);
+        Text("CZEKAM NA DANE SESJI", 36f, callY + 16f, sideWidth - 64f, 60f, ColRed);
+        Text("STUB - BRAK SNAPSHOTU", 36f, callY + 96f, sideWidth - 64f, 32f, ColMuted);
+    }
+
+    /// <summary>Projekcja raila zdarzen do modelu HUD. Serwer ukorda pilnosc, tu tylko odczyt (docs/implementation/64).</summary>
+    private void SyncActiveEventsFromSession()
+    {
+        if (_session is null)
+        {
+            _hud.SetActiveEvents(null);
+            return;
+        }
+
+        var board = _session.ActiveEvents;
+        _hud.SetActiveEvents(new ShiftActiveEventsSnapshot(
+            board.OpenCount,
+            board.CriticalCount,
+            board.LateCount,
+            board.BreachedByServer,
+            board.HasSnapshot,
+            board.Rows));
+    }
+
+    /// <summary>
+    /// Projekcja panelu dyspozycji do modelu HUD. Selekcje i lokalny countdown liczy
+    /// DispatchPanelModel, a autorytetem jest DispatchActionService (docs/implementation/65).
+    /// </summary>
+    private void SyncDispatchFromSession()
+    {
+        if (_session is null)
+        {
+            _hud.SetDispatch(null);
+            return;
+        }
+
+        var panel = _session.Dispatch;
+        var unitRows = new List<string>();
+        var unitStatuses = new List<string>();
+        for (var index = 0; index < panel.UnitsInRail.Count && index < ShiftHudModel.DispatchRowLimit; index++)
+        {
+            var unit = panel.UnitsInRail[index];
+            var cooling = panel.LocalCooldownSeconds(unit.UnitId);
+            var suffix = cooling > 0
+                ? "COOLDOWN " + cooling + "S"
+                : unit.EtaSeconds is int eta ? "ETA " + eta + "S" : unit.Status;
+            unitRows.Add(unit.DisplayName + "  " + suffix);
+            unitStatuses.Add(unit.Status);
+        }
+
+        var targetRows = new List<string>();
+        var targetSeverities = new List<string>();
+        for (var index = 0; index < panel.IncidentsInRail.Count && index < ShiftHudModel.DispatchRowLimit; index++)
+        {
+            var incident = panel.IncidentsInRail[index];
+            targetRows.Add(incident.Title + "  " + incident.Severity.ToUpperInvariant());
+            targetSeverities.Add(incident.Severity);
+        }
+
+        _hud.SetDispatch(new ShiftDispatchSnapshot(
+            panel.HasUnits,
+            panel.HasIncidents,
+            panel.UnitsInRail.Count,
+            panel.AvailableUnits,
+            panel.CooldownActiveUnits,
+            panel.SelectedUnit is not null,
+            panel.SelectedIncident is not null,
+            panel.SelectedAction is not null,
+            panel.CanSubmit(),
+            panel.SelectedUnit?.DisplayName,
+            panel.SelectedIncident?.Title,
+            panel.SelectedActionLabel,
+            panel.LastOutcomeMessage,
+            unitRows,
+            targetRows,
+            unitStatuses,
+            targetSeverities));
+    }
+
+    /// <summary>
+    /// Wysyla polecenie dyspozycji do serwera. Klient nie duplikuje regul serwera: tutaj tylko
+    /// walidacja selections i sygnal audio, decyzje i skutki liczy DispatchActionService (65).
+    /// </summary>
+    private void SubmitDispatchSelection()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var panel = _session.Dispatch;
+        var kind = panel.SelectedAction;
+        if (kind is null || !panel.CanSubmit())
+        {
+            _music?.Trigger(SfxCueTable.DispatchReject);
+            return;
+        }
+
+        _music?.Trigger(SfxCueTable.DispatchConfirm);
+        _session.RequestDispatchAction(kind.Value);
+    }
+
+    /// <summary>Projekcja migawki operatora (GET /api/v1/operator-intake) do HUDu. Selekcje i odliczanie
+    /// liczy OperatorIntakePanelModel, dlatego pass Draw i hit test czytaja jedna prawde
+    /// (docs/implementation/66_OPERATOR_INTAKE_PANEL.md).</summary>
+    private void SyncIntakeFromSession()
+    {
+        if (_session is null)
+        {
+            _hud.SetIntake(null);
+            return;
+        }
+
+        var panel = _session.Intake;
+        var cardRows = new List<string>();
+        var cardMeta = new List<string>();
+        var cardStates = new List<string>();
+        var cardPriorities = new List<string>();
+        for (var index = 0; index < panel.CardsInRail.Count && index < ShiftHudModel.IntakeRowLimit; index++)
+        {
+            var card = panel.CardsInRail[index];
+            var remaining = panel.CountdownSeconds(card.IncidentId);
+            cardRows.Add(card.Title);
+            var categoryLabel = string.IsNullOrWhiteSpace(card.CategoryLabel) ? card.Category : card.CategoryLabel;
+            cardMeta.Add(categoryLabel + "  " + (remaining > 0 ? remaining + "S" : "BEZ TERMINU"));
+            cardStates.Add(card.CardState);
+            cardPriorities.Add(card.Priority);
+        }
+
+        _hud.SetIntake(new ShiftIntakeSnapshot(
+            panel.HasCards,
+            panel.RailCards,
+            panel.ActiveCards,
+            panel.EscalatedCards,
+            panel.FailedCards,
+            panel.SelectedCard is not null,
+            panel.SelectedAction is not null,
+            panel.CanSubmit(),
+            panel.SelectedCard?.Title,
+            panel.SelectedActionLabel,
+            panel.LastOutcomeMessage,
+            cardRows,
+            cardMeta,
+            cardStates,
+            cardPriorities,
+            panel.CategoryFilterActive ? "FILTR: " + panel.CategoryFilterLabel : "FILTR: WSZYSTKIE",
+            panel.CategoryFilterActive,
+            panel.CategorySummaryText));
+    }
+
+    /// <summary>Wysyla eskalacje operatora: sesje, idempotentnosc i kolejnosc pilnuje serwer
+    /// (SessionService.ApplyEscalation), więc klient tylko sklada request i gra potwierdzenie albo odmowe.</summary>
+    private void SubmitIntakeSelection()
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var panel = _session.Intake;
+        var kind = panel.SelectedAction;
+        if (kind is null || !panel.CanSubmit())
+        {
+            _music?.Trigger(SfxCueTable.DispatchReject);
+            return;
+        }
+
+        _music?.Trigger(SfxCueTable.DispatchConfirm);
+        _session.RequestIntakeAction(kind.Value);
+    }
+
+    /// <summary>
+    /// Rysuje prawy rail panelu dyspozycji: jednostki, cele, akcje i karte wysylki.
+    /// Geometria jest ta sama co w RebuildHitMap, dlatego pass Draw i trafienia palca nie rozjezdzaja sie.
+    /// </summary>
+    private void DrawDispatchRail(float railX, float railTop, float railWidth)
+    {
+        var inner = railX + UiScreenLayout.DispatchRailInset;
+        var cardWidth = railWidth - 2f * UiScreenLayout.DispatchRailInset;
+
+        Text("PANEL DYSPOZYCJI", railX + 24f, railTop + 16f, railWidth - 48f, 26f, ColWhite);
+        Text(_hud.DispatchSummaryText, railX + 24f, railTop + 48f, railWidth - 48f, 22f, ColMuted);
+
+        if (!_hud.DispatchVisible)
+        {
+            // Brak danych sesji: widoczny stub, zeby HUD nie udawal stanu serwera.
+            var waitY = railTop + 118f;
+            Panel(inner, waitY, cardWidth, 150f, ColPanel);
+            Panel(inner, waitY, 6f, 150f, ColRed);
+            Text("CZEKAM NA DANE SESJI", inner + 18f, waitY + 30f, cardWidth - 36f, 34f, ColRed);
+            Text("STUB - BRAK STATUSU JEDNOSTEK", inner + 18f, waitY + 80f, cardWidth - 36f, 28f, ColMuted);
+            return;
+        }
+
+        Text("JEDNOSTKI", railX + 24f, railTop + 92f, railWidth - 48f, 24f, ColCyan);
+        for (var index = 0; index < _hud.DispatchUnitLabels.Count; index++)
+        {
+            var label = _hud.DispatchUnitLabels[index];
+            var rowY = UiScreenLayout.DispatchUnitRowY(index);
+            var status = index < _hud.DispatchUnitStatuses.Count ? _hud.DispatchUnitStatuses[index] : string.Empty;
+            var accent = DispatchStatusAccent(status);
+            var picked = _hud.DispatchSelectedUnitLabel.Length > 0
+                && label.StartsWith(_hud.DispatchSelectedUnitLabel, System.StringComparison.Ordinal);
+            Panel(inner, rowY, cardWidth, UiScreenLayout.DispatchUnitHeight, ColPanel);
+            Panel(inner, rowY, picked ? 10f : 6f, UiScreenLayout.DispatchUnitHeight, accent);
+            Text(label, inner + 18f, rowY + 18f, cardWidth - 36f, 34f, picked ? ColWhite : accent);
+            Text(status.ToUpperInvariant(), inner + 18f, rowY + 80f, cardWidth - 36f, 28f, ColMuted);
+        }
+
+        Text("CELE AKCJI", railX + 24f, railTop + 560f, railWidth - 48f, 24f, ColOrange);
+        for (var index = 0; index < _hud.DispatchIncidentLabels.Count; index++)
+        {
+            var rowY = UiScreenLayout.DispatchTargetRowY(index);
+            var severity = index < _hud.DispatchTargetSeverities.Count ? _hud.DispatchTargetSeverities[index] : string.Empty;
+            var accent = DispatchSeverityAccent(severity);
+            var picked = _hud.DispatchSelectedIncidentLabel.Length > 0
+                && _hud.DispatchIncidentLabels[index].StartsWith(_hud.DispatchSelectedIncidentLabel, System.StringComparison.Ordinal);
+            Panel(inner, rowY, cardWidth, UiScreenLayout.DispatchTargetHeight, ColPanel);
+            Panel(inner, rowY, picked ? 10f : 6f, UiScreenLayout.DispatchTargetHeight, accent);
+            Text(_hud.DispatchIncidentLabels[index], inner + 18f, rowY + 12f, cardWidth - 36f, 30f, picked ? ColWhite : accent);
+            Text(severity.ToUpperInvariant(), inner + 18f, rowY + 56f, cardWidth - 36f, 24f, ColMuted);
+        }
+
+        Text("AKCJE DYSPOZYTORA", railX + 24f, railTop + 936f, railWidth - 48f, 24f, ColWhite);
+        for (var index = 0; index < DispatchActions.Kinds.Length; index++)
+        {
+            var kind = DispatchActions.Kinds[index];
+            var cardY = UiScreenLayout.DispatchActionRowY(index);
+            var selected = _hud.DispatchActionPicked && _hud.DispatchActionLabel == kind.Label();
+            Panel(inner, cardY, cardWidth, UiScreenLayout.DispatchActionHeight, selected ? ColPanelDim : ColPanel);
+            Panel(inner, cardY, selected ? 8f : 4f, UiScreenLayout.DispatchActionHeight, selected ? ColGreen : ColMuted);
+            Text(kind.Label() + "  " + kind.Detail(), inner + 18f, cardY + 14f, cardWidth - 36f, 32f, selected ? ColGreen : ColWhite);
+        }
+
+        Text(_hud.DispatchDetailText, railX + 24f, UiScreenLayout.DispatchDetailY(), railWidth - 48f, 24f,
+            _hud.DispatchReady ? ColGreen : ColMuted);
+
+        var sendY = UiScreenLayout.DispatchSendY();
+        var ready = _hud.DispatchReady;
+        Panel(inner, sendY, cardWidth, UiScreenLayout.DispatchSendHeight, ready ? ColPanel : ColPanelDim);
+        Panel(inner, sendY, 8f, UiScreenLayout.DispatchSendHeight, ready ? ColGreen : ColPanelDim);
+        Text("WYSLIJ POLECENIE", inner + 20f, sendY + 16f, cardWidth - 40f, 36f, ready ? ColGreen : ColMuted);
+        Text(_hud.DispatchSelectedUnitLabel.Length > 0 ? _hud.DispatchSelectedUnitLabel : "BRAK JEDNOSTKI",
+            inner + 20f, sendY + 56f, cardWidth - 40f, 24f, ColMuted);
+    }
+
+    private static Color4 DispatchStatusAccent(string status) => status switch
+    {
+        "available" => ColGreen,
+        "on_route" => ColBlue,
+        "at_scene" => ColCyan,
+        "returning" => ColCyan,
+        "cooldown" => ColOrange,
+        "blocked" => ColRed,
+        _ => ColMuted,
+    };
+
+    private static Color4 DispatchSeverityAccent(string severity) => severity switch
+    {
+        "critical" => ColRed,
+        "high" => ColOrange,
+        "medium" => ColBlue,
+        _ => ColCyan,
+    };
+
+
+    /// <summary>Rysuje panel zgloszen operatora pod kolejka zdarzen: karty migawki, akcje ESKALUJ i karte
+    /// wysylki. Geometria jest ta sama co w RebuildHitMap, dlatego pass Draw i trafienia palca nie rozjezdzaja
+    /// sie (docs/implementation/66_OPERATOR_INTAKE_PANEL.md).</summary>
+    private void DrawIntakePanel()
+    {
+        var railX = UiScreenLayout.IntakeRailX();
+        var railWidth = UiScreenLayout.ActiveShiftLeftRailWidth();
+        var inner = railX + UiScreenLayout.IntakeRailInset;
+        var cardWidth = UiScreenLayout.IntakePanelWidth();
+        var panelTop = UiScreenLayout.IntakePanelTop();
+
+        Panel(inner, panelTop - 16f, cardWidth, 2f, ColRed);
+        Text("PANEL ZGLOSZEN (OPERATOR)", railX + 24f, panelTop, railWidth - 48f, 26f, ColWhite);
+        Text(_hud.IntakeSummaryText, railX + 24f, panelTop + 32f, railWidth - 48f, 20f, ColMuted);
+
+                if (!_hud.IntakeVisible)
+        {
+            var waitY = UiScreenLayout.IntakeCardRowY(0);
+            Panel(inner, waitY, cardWidth, UiScreenLayout.IntakeCardHeight, ColPanel);
+            Panel(inner, waitY, 6f, UiScreenLayout.IntakeCardHeight, ColOrange);
+            Text("CZEKAM NA DANE SESJI", inner + 16f, waitY + 22f, cardWidth - 32f, 24f, ColOrange);
+            Text("STUB - BRAK MIGAWKI OPERATORA", inner + 16f, waitY + 54f, cardWidth - 32f, 22f, ColMuted);
+            return;
+        }
+
+        var filterY = UiScreenLayout.IntakeFilterY();
+        var filterActive = _hud.IntakeFilterActive;
+        Panel(inner, filterY, cardWidth, UiScreenLayout.IntakeFilterHeight, filterActive ? ColPanelDim : ColPanel);
+        Panel(inner, filterY, 6f, UiScreenLayout.IntakeFilterHeight, filterActive ? ColOrange : ColMuted);
+        Text(_hud.IntakeFilterText, inner + 16f, filterY + 2f, cardWidth - 32f, 20f, filterActive ? ColOrange : ColWhite);
+        Text(_hud.IntakeCategorySummaryText, inner + 16f, filterY + 24f, cardWidth - 32f, 18f, ColMuted);
+        for (var index = 0; index < _hud.IntakeCardLabels.Count && index < UiScreenLayout.IntakeCardSlots; index++)
+        {
+            var rowY = UiScreenLayout.IntakeCardRowY(index);
+            var state = index < _hud.IntakeCardStates.Count ? _hud.IntakeCardStates[index] : string.Empty;
+            var priority = index < _hud.IntakeCardPriorities.Count ? _hud.IntakeCardPriorities[index] : string.Empty;
+            var accent = IntakeStateAccent(state);
+            var picked = _hud.IntakeCardPicked && _hud.IntakeSelectedCardLabel.Length > 0
+                && _hud.IntakeCardLabels[index].StartsWith(_hud.IntakeSelectedCardLabel, System.StringComparison.Ordinal);
+
+            Panel(inner, rowY, cardWidth, UiScreenLayout.IntakeCardHeight, picked ? ColPanelDim : ColPanel);
+            Panel(inner, rowY, picked ? 10f : 6f, UiScreenLayout.IntakeCardHeight, picked ? accent : ColMuted);
+            Text(_hud.IntakeCardLabels[index], inner + 16f, rowY + 10f, cardWidth - 32f, 26f, picked ? ColWhite : accent);
+            Text(index < _hud.IntakeCardMeta.Count ? _hud.IntakeCardMeta[index] : string.Empty,
+                inner + 16f, rowY + 42f, cardWidth - 32f, 22f, IntakePriorityAccent(priority));
+            Text(state.ToUpperInvariant(), inner + 16f, rowY + 72f, cardWidth - 32f, 22f, ColMuted);
+        }
+
+        var actionY = UiScreenLayout.IntakeActionY();
+        var actionPicked = _hud.IntakeActionPicked;
+        Panel(inner, actionY, cardWidth, UiScreenLayout.IntakeActionHeight, actionPicked ? ColPanelDim : ColPanel);
+        Panel(inner, actionY, actionPicked ? 8f : 4f, UiScreenLayout.IntakeActionHeight, actionPicked ? ColGreen : ColMuted);
+        Text(_hud.IntakeActionLabel, inner + 16f, actionY + 14f, cardWidth - 32f, 26f, actionPicked ? ColGreen : ColWhite);
+
+        Text(_hud.IntakeDetailText, railX + 24f, UiScreenLayout.IntakeDetailY(), railWidth - 48f, 22f,
+            _hud.IntakeReady ? ColGreen : ColMuted);
+
+        var sendY = UiScreenLayout.IntakeSendY();
+        var ready = _hud.IntakeReady;
+        Panel(inner, sendY, cardWidth, UiScreenLayout.IntakeSendHeight, ready ? ColPanel : ColPanelDim);
+        Panel(inner, sendY, 8f, UiScreenLayout.IntakeSendHeight, ready ? ColGreen : ColPanelDim);
+        Text("WYSLIJ ESKALACJE", inner + 16f, sendY + 14f, cardWidth - 32f, 28f, ready ? ColGreen : ColMuted);
+        Text(_hud.IntakeSelectedCardLabel.Length > 0 ? _hud.IntakeSelectedCardLabel : "BRAK ZGLOSZENIA",
+            inner + 16f, sendY + 56f, cardWidth - 32f, 22f, ColMuted);
+    }
+
+    private static Color4 IntakeStateAccent(string state) =>
+        state switch
+        {
+            "active" => ColCyan,
+            "escalated" => ColGreen,
+            "fail" => ColRed,
+            "empty" => ColMuted,
+            _ => ColOrange,
+        };
+
+    private static Color4 IntakePriorityAccent(string priority) =>
+        priority switch
+        {
+            "critical" => ColRed,
+            "high" => ColOrange,
+            "medium" => ColBlue,
+            "low" => ColMuted,
+            _ => ColCyan,
+        };
+
+    /// <summary>Układa rail zdarzeń i liczy wiersze widoczne na telefonie w pionie.</summary>
     private void DrawActiveShift()
     {
-        var topHeight = System.Math.Clamp(ViewHeight * 0.09f, 62f, 88f);
-        var sideWidth = System.Math.Clamp(ViewWidth * 0.20f, 220f, 330f);
-        var rightWidth = System.Math.Clamp(ViewWidth * 0.22f, 240f, 350f);
-        var bottomHeight = System.Math.Clamp(ViewHeight * 0.15f, 114f, 156f);
+        // Geometria rai jest ta sama co w UiScreenLayout: pass Draw i trafienia palca maja jedna prawde.
+        var topHeight = UiScreenLayout.ActiveShiftTopHeight();
+        var sideWidth = UiScreenLayout.ActiveShiftLeftRailWidth();
+        var rightWidth = UiScreenLayout.DispatchRailWidth;
+        var bottomHeight = UiScreenLayout.ActiveShiftBottomBandHeight();
         var gap = 14f;
         var railTop = topHeight + 4f;
         var railBottom = ViewHeight - bottomHeight - 4f;
 
         Panel(0f, 0f, ViewWidth, topHeight, ColTopBar);
         Text("112", 32f, 12f, 64f, topHeight - 24f, ColRed);
-        Text("CENTRUM ALARMOWE / DYZUR AKTYWNY", 110f, 16f, 640f, 26f, ColWhite);
+        Text("CENTRUM ALARMOWE / DYZUR AKTYWNY  \u2022  ROLA: " + _hud.RoleHudTitle, 110f, 16f, 640f, 26f, ColWhite);
         Text("MIASTO NOWOGROD  •  09:42  •  SIEC STABILNA" + _hud.ConnectionText, 110f, 48f, 700f, 22f, ColMuted);
         Text(_hud.IncidentCounterText, ViewWidth - 340f, 16f, 300f, 26f, ColRed);
         Text("03 JEDNOSTKI  \u2022  AI ONLINE  \u2022  " + _hud.CityPressureText, ViewWidth - 380f, 48f, 340f, 22f, PressureAccent(_hud.CityPressureBand));
         Panel(0f, topHeight, ViewWidth, 4f, ColRed);
 
         Panel(0f, railTop, sideWidth, railBottom - railTop, ColPanelDim);
+        // Akcent dominanty roli (docs/ui/01): operator patrzy kolejke zgloszen, koordynator tablice zdarzen.
+        Panel(0f, railTop, sideWidth, 6f,
+            (_hud.RoleHudLayoutFor.IntakeDominant || _hud.RoleHudLayoutFor.EventsDominant) ? ColCyan : ColPanelDim);
         Text("KOLEJKA ZGLOSZEN", 24f, railTop + 16f, sideWidth - 48f, 30f, ColWhite);
-        Text("03 AKTYWNE", 24f, railTop + 52f, sideWidth - 48f, 24f, ColMuted);
+        Text(_hud.ActiveEventsSummaryText, 24f, railTop + 52f, sideWidth - 48f, 24f, ColMuted);
         Text(_hud.SlaText, 24f, railTop + 84f, sideWidth - 48f, 22f, _hud.SlaOverdue ? ColRed : ColOrange);
 
-        var callY = railTop + 110f;
-        Panel(16f, callY, sideWidth - 32f, 150f, ColPanel);
-        Panel(16f, callY, 8f, 150f, ColRed);
-        Text("UL. RZECZNA WYPAD. DROGOWY", 36f, callY + 16f, sideWidth - 64f, 60f, ColRed);
-        Text("PRIORYTET 1", 36f, callY + 96f, sideWidth - 64f, 32f, ColMuted);
+        DrawIncidentRail(railTop, sideWidth);
+        Text(_hud.ActiveEventsDetailText, 24f, railTop + 576f, sideWidth - 48f, 22f, ColMuted);
 
-        callY = railTop + 272f;
-        Panel(16f, callY, sideWidth - 32f, 150f, ColPanel);
-        Panel(16f, callY, 8f, 150f, ColOrange);
-        Text("OS. POLNOC ZADYMIENIE", 36f, callY + 16f, sideWidth - 64f, 60f, ColOrange);
-        Text("PRIORYTET 2", 36f, callY + 96f, sideWidth - 64f, 32f, ColMuted);
+        // Licznik wspolnych akcji coop: pusty rail = nic nie rysujemy, zeby nie kłamac o stanie serwera.
+        if (_hud.SharedActionsVisible)
+            Text(_hud.SharedActionsText, 24f, railTop + 604f, sideWidth - 48f, 26f,
+                _hud.SharedActionsAwaitingAck > 0 ? ColOrange : ColCyan);
 
-        callY = railTop + 434f;
-        Panel(16f, callY, sideWidth - 32f, 150f, ColPanel);
-        Panel(16f, callY, 8f, 150f, ColBlue);
-        Text("PARK MIEJSKI POMOC PATROLU", 36f, callY + 16f, sideWidth - 64f, 60f, ColBlue);
-        Text("PRIORYTET 3", 36f, callY + 96f, sideWidth - 64f, 32f, ColMuted);
+        // Badge BOT: o przejęciach decyduje serwer, tu tylko projekcja (docs/ai/06, docs/implementation/63).
+        if (_hud.BotFillVisible)
+        {
+            Text(_hud.BotFillText, 24f, railTop + 636f, sideWidth - 48f, 26f,
+                _hud.BotStabilization ? ColOrange : ColGreen);
+            Text(_hud.BotDetailText, 24f, railTop + 666f, sideWidth - 48f, 22f, ColMuted);
+        }
+
+        // Panel zgloszen operatora na lewym railu: to projekcja migawki z GET /api/v1/operator-intake,
+        // reguly nie dublujemy - selekcje i odliczanie liczy OperatorIntakePanelModel (docs/implementation/66).
+        DrawIntakePanel();
 
         Text("WYBIERZ ZGLOSZENIE", 24f, railBottom - 40f, sideWidth - 48f, 26f, ColMuted);
 
-        var rx = ViewWidth - rightWidth;
+        var rx = UiScreenLayout.DispatchRailX();
         Panel(rx, railTop, rightWidth, railBottom - railTop, ColPanelDim);
-        Text("JEDNOSTKI", rx + 24f, railTop + 16f, rightWidth - 48f, 30f, ColWhite);
-        Text("3 W DRODZE", rx + 24f, railTop + 52f, rightWidth - 48f, 24f, ColMuted);
-
-        var unitY = railTop + 110f;
-        Panel(rx + 16f, unitY, rightWidth - 32f, 128f, ColPanel);
-        Panel(rx + 16f, unitY, 6f, 128f, ColCyan);
-        Text("M ZRM-02", rx + 32f, unitY + 16f, rightWidth - 64f, 36f, ColWhite);
-        Text("MEDYCZNA 1 MIN", rx + 32f, unitY + 72f, rightWidth - 64f, 28f, ColMuted);
-
-        unitY = railTop + 250f;
-        Panel(rx + 16f, unitY, rightWidth - 32f, 128f, ColPanel);
-        Panel(rx + 16f, unitY, 6f, 128f, ColOrange);
-        Text("S JRG-1", rx + 32f, unitY + 16f, rightWidth - 64f, 36f, ColWhite);
-        Text("STRAZ 2 MIN", rx + 32f, unitY + 72f, rightWidth - 64f, 28f, ColMuted);
-
-        unitY = railTop + 390f;
-        Panel(rx + 16f, unitY, rightWidth - 32f, 128f, ColPanel);
-        Panel(rx + 16f, unitY, 6f, 128f, ColBlue);
-        Text("P PATROL-4", rx + 32f, unitY + 16f, rightWidth - 64f, 36f, ColWhite);
-        Text("POLICJA 3 MIN", rx + 32f, unitY + 72f, rightWidth - 64f, 28f, ColMuted);
-
-        unitY = railTop + 530f;
-        Panel(rx + 16f, unitY, rightWidth - 32f, 128f, ColPanel);
-        Panel(rx + 16f, unitY, 6f, 128f, ColGreen);
-        Text("B BOT-OPS", rx + 32f, unitY + 16f, rightWidth - 64f, 36f, ColWhite);
-        Text("WSPARCIE AI GOTOWY", rx + 32f, unitY + 72f, rightWidth - 64f, 28f, ColMuted);
+        // Akcent dominanty roli na raiu dyspozycji (docs/ui/01).
+        Panel(rx, railTop, rightWidth, 6f, _hud.RoleHudLayoutFor.DispatchDominant ? ColCyan : ColPanelDim);
+        // Rail dyspozycji: selekcje i cooldowny liczy DispatchPanelModel, autorytetem jest serwer
+        // (docs/implementation/65_DISPATCH_PANEL.md). Sztywne karty z makiety znikaja.
+        DrawDispatchRail(rx, railTop, rightWidth);
 
         var mapX = sideWidth + gap;
         var mapW = ViewWidth - sideWidth - rightWidth - 2f * gap;
@@ -624,6 +1263,9 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         // Zapamietaj geometrie mapy: dzieki temu efekt warstwy mapy nie ma drugiej prawdy o ukladzie.
         _mapRect = new Stride.Core.Mathematics.RectangleF(mapX, railTop, mapW, railBottom - railTop);
         Panel(mapX, railTop, mapW, railBottom - railTop, ColMap);
+        // Akcent dominanty roli na mapie: dyspozytor jednostki, oficer kryzysowy obciazenie miasta.
+        Panel(mapX, railTop, mapW, 6f,
+            (_hud.RoleHudLayoutFor.DispatchDominant || _hud.RoleHudLayoutFor.CityPressureDominant) ? ColCyan : ColMap);
         DrawRuntimeMap(mapX, railTop, mapW, railBottom - railTop);
         // TODO (docs/art/23): mapa = Game.Content.LoadScene + atlas drug; G3 = RouteToMapRenderer.
         if (_flow.BotFillActive)
@@ -634,13 +1276,12 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         var sheetY = railBottom - _sheet.Height;
         Panel(0f, sheetY, ViewWidth, _sheet.Height, ColPanel);
         Text(_sheet.IsDetailsVisible ? _sheet.Details : _sheet.Title, 24f, sheetY + 16f, ViewWidth - 48f, 40f, ColWhite);
-        var bottomY = ViewHeight - bottomHeight;
+        var bottomY = UiScreenLayout.ActiveShiftBottomY();
         Panel(0f, bottomY, ViewWidth, bottomHeight, ColTopBar);
-        var chipW = (ViewWidth - 5f * 24f) / 4f;
-        for (var i = 0; i < _flow.Slots.Count && i < 4; i++)
+        for (var i = 0; i < _flow.Slots.Count && i < RoleType.All.Count; i++)
         {
             var slot = _flow.Slots[i];
-            var x = 24f + i * (chipW + 24f);
+            var chip = UiScreenLayout.RoleChip(i, RoleType.All[i]);
             var chipColor = slot.State switch
             {
                 SlotState.Open => ColMuted,
@@ -651,13 +1292,13 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
                 SlotState.ReconnectPending => ColOrange,
                 _ => ColRed,
             };
-            Panel(x, bottomY + 24f, chipW, 84f, ColPanel);
-            Panel(x, bottomY + 24f, 8f, 84f, chipColor);
-            Text(slot.RoleType, x + 12f, bottomY + 36f, chipW - 24f, 32f, ColWhite);
-            Text(slot.State.ToString(), x + 12f, bottomY + 72f, chipW - 24f, 24f, ColMuted);
+            Panel(chip.X, chip.Y, chip.W, chip.H, ColPanel);
+            Panel(chip.X, chip.Y, 8f, chip.H, chipColor);
+            Text(slot.RoleType, chip.X + 12f, chip.Y + 12f, chip.W - 24f, 32f, ColWhite);
+            Text(slot.State.ToString(), chip.X + 12f, chip.Y + 48f, chip.W - 24f, 24f, ColMuted);
         }
 
-        Text("O USTAWIENIA  •  F11 EKRAN", 24f, bottomY + 116f, ViewWidth - 48f, 26f, ColMuted);
+        Text("O USTAWIENIA  \u2022  U I DYSPOZYCJA  \u2022  J E T F ZGLOSZEN  \u2022  Y WYSLIJ", 24f, bottomY + 116f, ViewWidth - 48f, 26f, ColMuted);
     }
 
     private void DrawReport()
@@ -692,6 +1333,13 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
                 Text(metric, 96f, lineY, 888f, 34f, ColWhite);
                 lineY += 44f;
             }
+            foreach (var highlight in report.HighlightLines)
+            {
+                if (lineY > 1020f) break;
+                var highlightColor = highlight.StartsWith("NAJWEKSZE") ? ColOrange : ColGreen;
+                Text(highlight, 96f, lineY, 888f, 34f, highlightColor);
+                lineY += 44f;
+            }
 
             Text(report.Advice, 96f, lineY + 6f, 888f, 40f, ColMuted);
             var hintY = lineY + 60f;
@@ -709,9 +1357,14 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             Text("Wspolpraca 4 rol bez duplikacji dzialan", 96f, 940f, 888f, 40f, ColMuted);
         }
 
-        Panel(56f, 1360f, 968f, 160f, ColPanelDim);
-        Text(ready ? string.Join("   \u2022   ", report.CtaLabels) : "ZAKONCZ I WROC", 140f, 1410f, 800f, 64f, ColWhite);
-        Text("ESC — MENU GLOWNE", 56f, 1600f, 968f, 32f, ColMuted);
+        foreach (var target in ReportTargets())
+        {
+            var cardColor = target.Action == UiAction.ReportNextMission ? ColPanel : ColPanelDim;
+            Panel(target.X, target.Y, target.W, target.H, cardColor);
+            Panel(target.X, target.Y, 8f, target.H, accent);
+            Text(RoundReportModel.Label(CtaFor(target.Action)), target.X + 24f, target.Y + 50f, target.W - 48f, 64f, ColWhite);
+        }
+        Text("DOTYK CTA  \u2022  ESC \u2014 MENU GLOWNE", 56f, 1600f, 968f, 32f, ColMuted);
         Text(ready ? "R MENU  \u2022  P POWTORZ  \u2022  N NASTEPNA MISJA" : "R POWROT DO MENU", 56f, 1660f, 968f, 32f, ColMuted);
     }
 
@@ -744,11 +1397,26 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
                 // Alarmy audio ida tym samym feedem co HUD (docs/implementation/55).
                 session.Objectives.OnFeedEntry += HandleSessionFeedEntry;
                 _feedAudioBound = true;
+                if (!_lobbyBound)
+                {
+                    // Roster lobby wchodzi przez watek gry: TickCoopLobbyAsync kreci sie w petli Execute,
+                    // więc flow nie dostaje snapshotow z watkow pobocznych (docs/implementation/61).
+                    session.OnLobbyChanged += HandleLobbyChanged;
+                    _lobbyBound = true;
+                }
                 return;
             }
         }
     }
 
+    /// <summary>
+    /// Serwer lobby mowi, kto jest w srodku i czy jest gotowy. Ten sam snapshot karmi baner i decyzje
+    /// klawiszy, dzieki czemu tap oraz klawisz nie moga pokazac innego rosteru (docs/implementation/61).
+    /// </summary>
+    private void HandleLobbyChanged(LobbyDto? lobby)
+    {
+        _flow.ApplyCoopLobby(lobby, _session?.PlayerId);
+    }
     /// <summary>
     /// Feed sesji jest jedynym zrodlem alarmow: to, co gracz slyszy i widzi, nie moze rozjechac sie
     /// od listy zdarzen na HUD (docs/audio/02, docs/audio/28, docs/art/08, docs/implementation/55, 56).
@@ -794,14 +1462,482 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
         Text(_flow.ActiveStateKey, 56f, 560f, 968f, 32f, ColBlue);
     }
 
+    /// <summary>
+    /// QuickPlay is the role-selection screen of the slice (docs/ui/30). Solo keeps the local
+    /// player on CallOperator and lets AI bots fill the rest, so the four chips preview the
+    /// roster and bot-fill; they never claim a different server-authoritative role. Difficulty
+    /// and bot weak-spot preview stay an MVP stub until a role-catalog config exists
+    /// (docs/implementation/68). Card geometry reuses UiScreenLayout.RoleChip, so the tap targets
+    /// are the exact rectangles being drawn.
+    /// </summary>
+    private void DrawQuickPlayRoleSelection()
+    {
+        Panel(0f, 0f, ViewWidth, 112f, ColTopBar);
+        Text("SZYBKI DYZUR", 40f, 36f, 520f, 44f, ColWhite);
+        Text("WYBIERZ ROLE", 660f, 40f, 380f, 32f, ColMuted);
+
+        var slots = _flow.Slots;
+        var cards = slots.Count > 0
+            ? RoleSelectionPreview.Build(slots, _flow.SelectedRole)
+            : RoleSelectionPreview.PreviewSolo(_flow.SelectedRole);
+
+        Text("Solo: gracz = Operator + boty AI. Tapnij role, boty przejma reszte.",
+            56f, 200f, 968f, 32f, ColMuted);
+        Text(RoleSelectionPreview.RosterSummary(cards), 56f, 250f, 968f, 40f, ColWhite);
+
+        var start = UiScreenLayout.QuickPlayStartCard();
+        Panel(start.X, start.Y, start.W, start.H, ColPanel);
+        Panel(start.X, start.Y, 8f, start.H, ColGreen);
+        Text("START DYZURU", start.X + 32f, start.Y + 40f, start.W - 64f, 44f, ColWhite);
+
+        var chipTop = UiScreenLayout.RoleChip(0, RoleType.All[0]).Y;
+        Text("Tapnij role, aby przeniesc lokalnego gracza; boty obsadza pozostale.",
+            56f, chipTop - 52f, 968f, 28f, ColMuted);
+
+        for (var i = 0; i < cards.Count && i < RoleType.All.Count; i++)
+        {
+            var card = cards[i];
+            var chip = UiScreenLayout.RoleChip(i, RoleType.All[i]);
+            var accent = RoleCardAccent(card.StateLabel);
+            Panel(chip.X, chip.Y, chip.W, chip.H, ColPanel);
+            Panel(chip.X, chip.Y, 8f, chip.H, accent);
+            if (card.Selected)
+                Panel(chip.X, chip.Y, chip.W, 4f, ColCyan);
+            Text(card.Title, chip.X + 14f, chip.Y + 10f, chip.W - 28f, 24f, ColWhite);
+            Text(card.StateLabel, chip.X + 14f, chip.Y + 40f, chip.W - 28f, 20f, accent);
+            var detail = string.IsNullOrEmpty(card.BotPreview) ? card.Occupant : card.BotPreview;
+            Text(detail, chip.X + 14f, chip.Y + 62f, chip.W - 28f, 20f, ColMuted);
+        }
+    }
+
+    // Slot-state accent reused on the QuickPlay cards; decoration only, never gates a hit test.
+    private static Color4 RoleCardAccent(string stateLabel) => stateLabel switch
+    {
+        "BOT AI" => ColGreen,
+        "GRACZ" => ColCyan,
+        "REZERWACJA" => ColBlue,
+        "RECONNECT" => ColOrange,
+        "ZABLOKOWANA" => ColPanelDim,
+        "NEDOSTEPNA" => ColRed,
+        _ => ColMuted,
+    };
+
     private void PushAudioSettings()
     {
         _audio.SetMasterGain((float)_flow.AudioSettings.EffectiveGain);
         _settings.Save(_flow.AudioSettings.Snapshot());
     }
 
+    /// <summary>
+    /// Jedno rozgalenie intencji dla klawiatury i dotyku: tap i klawisz wykonuja te sama akcje,
+    /// dlatego sciezki wejscia nie moga sie rozjsc (docs/implementation/57).
+    /// </summary>
+    private void Dispatch(UiAction action, string? payload = null)
+    {
+        switch (action)
+        {
+            case UiAction.Advance:
+                _flow.Advance();
+                break;
+            case UiAction.GoHome:
+                _flow.GoHome();
+                break;
+            case UiAction.ToggleSettings:
+                _flow.ToggleSettings();
+                break;
+            case UiAction.ToggleMute:
+                _flow.ToggleMute();
+                PushAudioSettings();
+                break;
+            case UiAction.ToggleReducedMotion:
+                // VFX czyta te flage przy Update, render nie ma wlasnego licznika animacji.
+                _router.ReducedMotion = !_router.ReducedMotion;
+                break;
+            case UiAction.VolumeDown:
+                _flow.AdjustVolume(-AudioSettingsModel.VolumeStep);
+                PushAudioSettings();
+                break;
+            case UiAction.VolumeUp:
+                _flow.AdjustVolume(AudioSettingsModel.VolumeStep);
+                PushAudioSettings();
+                break;
+            case UiAction.MoveSelectionDown:
+                _flow.MoveSelection(1);
+                break;
+            case UiAction.MoveSelectionUp:
+                _flow.MoveSelection(-1);
+                break;
+            case UiAction.SelectWidget:
+                if (payload is not null)
+                {
+                    _flow.Select(payload);
+                }
+
+                break;
+            case UiAction.PickRole:
+                if (payload is not null)
+                {
+                    _flow.PickRole(payload);
+                }
+
+                break;
+            case UiAction.ReportHome:
+                if (!_flow.ChooseReportCta(MissionCta.Home))
+                {
+                    _flow.GoHome();
+                }
+
+                break;
+            case UiAction.ReportRetry:
+                _flow.ChooseReportCta(MissionCta.Retry);
+                break;
+            case UiAction.ReportNextMission:
+                _flow.ChooseReportCta(MissionCta.NextMission);
+                break;
+            case UiAction.LobbyCreate:
+                _session?.RequestCreateCoopLobby();
+                break;
+            case UiAction.LobbyReady:
+                _session?.RequestCoopLobbyReady(!_flow.CoopLobby.SelfIsReady);
+                break;
+            case UiAction.LobbyStart:
+                _session?.RequestStartCoopLobby();
+                break;
+            case UiAction.LobbyLeave:
+                _session?.RequestLeaveCoopLobby();
+                break;
+            case UiAction.DispatchPickUnit:
+                if (payload is null)
+                {
+                    _session?.Dispatch.CycleUnit();
+                }
+                else
+                {
+                    _session?.Dispatch.SelectUnit(payload);
+                }
+
+                break;
+            case UiAction.DispatchPickIncident:
+                if (payload is null)
+                {
+                    _session?.Dispatch.CycleIncident();
+                }
+                else
+                {
+                    _session?.Dispatch.SelectIncident(payload);
+                }
+
+                break;
+            case UiAction.DispatchPickAction:
+                _session?.Dispatch.SelectAction(payload);
+                break;
+            case UiAction.DispatchSend:
+                SubmitDispatchSelection();
+                break;
+            case UiAction.IntakePickCard:
+                if (payload is null)
+                {
+                    _session?.Intake.CycleCard();
+                }
+                else
+                {
+                    _session?.Intake.SelectCard(payload);
+                }
+
+                break;
+            case UiAction.IntakePickAction:
+                _session?.Intake.SelectAction(payload);
+                break;
+            case UiAction.IntakeSend:
+                SubmitIntakeSelection();
+                break;
+            case UiAction.IntakeCycleFilter:
+                _session?.Intake.CycleCategoryFilter();
+                break;
+            default:
+                // VolumeSlider zyciem wymaga przeciagania, dlatego obsluga jest w petli wskaznika.
+                break;
+        }
+    }
+
+    /// <summary>
+    /// odbudowa zbioru trafien z tych samych liczb UiScreenLayout, ktore rysuje pass Draw.
+    /// Overlay jest dodawany na koncu, bo UiHitMap przy rownym dystansie wybiera element nowszy,
+    /// a otwarty overlay musi wygrywac z ekranem pod spodem (docs/implementation/57).
+    /// </summary>
+    private void RebuildHitMap()
+    {
+        var targets = new List<UiTarget>();
+        switch (_flow.State)
+        {
+            case MenuFlowState.Briefing:
+                targets.Add(UiScreenLayout.BriefingStartCard());
+                break;
+            case MenuFlowState.ActiveShift:
+                for (var index = 0; index < _flow.Slots.Count && index < RoleType.All.Count; index++)
+                {
+                    targets.Add(UiScreenLayout.RoleChip(index, RoleType.All[index]));
+                }
+
+                if (_session is not null && _hud.DispatchVisible)
+                {
+                    var rail = _session.Dispatch;
+                    for (var index = 0; index < rail.UnitsInRail.Count && index < ShiftHudModel.DispatchRowLimit; index++)
+                    {
+                        targets.Add(UiScreenLayout.DispatchUnitRow(index, rail.UnitsInRail[index].UnitId));
+                    }
+
+                    for (var index = 0; index < rail.IncidentsInRail.Count && index < ShiftHudModel.DispatchRowLimit; index++)
+                    {
+                        targets.Add(UiScreenLayout.DispatchTargetRow(index, rail.IncidentsInRail[index].IncidentId));
+                    }
+
+                    var kinds = DispatchActions.Kinds;
+                    for (var index = 0; index < kinds.Length; index++)
+                    {
+                        targets.Add(UiScreenLayout.DispatchActionCard(index, kinds[index].WireCode()));
+                    }
+
+                    targets.Add(UiScreenLayout.DispatchSendCard());
+                }
+
+                if (_session is not null && _hud.IntakeVisible)
+                {
+                    var intake = _session.Intake;
+                    targets.Add(UiScreenLayout.IntakeFilterCard());
+                    for (var index = 0; index < intake.CardsInRail.Count && index < UiScreenLayout.IntakeCardSlots; index++)
+                    {
+                        targets.Add(UiScreenLayout.IntakeCardRow(index, intake.CardsInRail[index].IncidentId));
+                    }
+
+                    targets.Add(UiScreenLayout.IntakeActionCard(IntakeActionKind.Escalate.WireCode()));
+                    targets.Add(UiScreenLayout.IntakeSendCard());
+                }
+
+
+                break;
+            case MenuFlowState.Report:
+                targets.AddRange(ReportTargets());
+                break;
+            case MenuFlowState.QuickPlay:
+                targets.Add(UiScreenLayout.QuickPlayStartCard());
+                for (var index = 0; index < _flow.Slots.Count && index < RoleType.All.Count; index++)
+                {
+                    targets.Add(UiScreenLayout.RoleChip(index, RoleType.All[index]));
+                }
+
+                break;
+            case MenuFlowState.CoopSelect:
+                // Makieta ekranu glownego zostaje w tle, a nad nia zywe CTA lobby (docs/implementation/61).
+                targets.AddRange(UiScreenLayout.HomeTargets());
+                if (_flow.CoopLobby.HasLobby)
+                {
+                    targets.Add(UiScreenLayout.LobbyReadyCard());
+                    if (_flow.CoopLobby.CanStart)
+                    {
+                        targets.Add(UiScreenLayout.LobbyStartCard());
+                    }
+
+                    targets.Add(UiScreenLayout.LobbyLeaveCard());
+                }
+                else
+                {
+                    targets.Add(UiScreenLayout.LobbyCreateCard());
+                }
+
+                break;
+            default:
+                // Kampania i QuickPlay rysuja makieta ekranu glownego, wiec trafienia sa te same.
+                targets.AddRange(UiScreenLayout.HomeTargets());
+                break;
+        }
+
+        if (_flow.Overlay == MenuOverlay.Settings)
+        {
+            targets.Add(UiScreenLayout.SettingsReducedMotionRow());
+            targets.Add(UiScreenLayout.SettingsMuteChip());
+            targets.Add(UiScreenLayout.SettingsVolumeTrack());
+            targets.Add(UiScreenLayout.SettingsCloseCard());
+        }
+        else if (_flow.Overlay == MenuOverlay.Ftue)
+        {
+            targets.Add(UiScreenLayout.FtueNextCard());
+            targets.Add(UiScreenLayout.FtueSkipCard());
+        }
+        else if (_flow.Overlay == MenuOverlay.Splash)
+        {
+            targets.Add(UiScreenLayout.SplashDismissTarget());
+        }
+
+        _hitMap.Rebuild(targets);
+    }
+
+    /// <summary>
+    /// CTA raportu dostepne dla palca: uklad deklaruje trzy karty, a rundy decyduje ktore sa prawdziwe.
+    /// </summary>
+    private List<UiTarget> ReportTargets()
+    {
+        var report = _flow.ReportView;
+        if (!report.IsReady)
+        {
+            return new List<UiTarget> { new("report-home", UiAction.ReportHome, 56f, UiScreenLayout.ReportCtaY, 968f, UiScreenLayout.ReportCtaHeight) };
+        }
+
+        var targets = new List<UiTarget>();
+        foreach (var target in UiScreenLayout.ReportTargets())
+        {
+            if (report.Ctas.Contains(CtaFor(target.Action)))
+            {
+                targets.Add(target);
+            }
+        }
+
+        return targets;
+    }
+
+    private static MissionCta CtaFor(UiAction action) =>
+        action switch
+        {
+            UiAction.ReportRetry => MissionCta.Retry,
+            UiAction.ReportNextMission => MissionCta.NextMission,
+            _ => MissionCta.Home,
+        };
+
+    /// <summary>
+    /// Potok wskaznika: znormalizowane zdarzenia Stride ida przez ViewportPointerMapper do przestrzeni
+    /// projektowej, a UiHitMap wybiera cel. Cisniecie zaczyna przeciaganie suwaka, puszczenie konczy;
+    /// czas przejscia blokuje trafienia, aby gest nie odpalil akcji dwa razy (docs/implementation/57).
+    /// </summary>
+    private void HandlePointerInput(Stride.Input.InputManager input)
+    {
+        _hitMap.IsBlocked = _router.IsAnimating;
+        _hitMap.MinTapSize = _viewport.MinTouchTargetPx;
+        RebuildHitMap();
+        _pointerMapper.Configure(_bufferWidth, _bufferHeight, _router.CardScale, _router.ParallaxOffsetX, _router.SheetOffsetY);
+        if (!_pointerMapper.IsConfigured)
+        {
+            return;
+        }
+
+        SyncVolumeSlider();
+        foreach (var pointer in input.PointerEvents)
+        {
+            if (pointer.EventType == Stride.Input.PointerEventType.Released || pointer.EventType == Stride.Input.PointerEventType.Canceled)
+            {
+                if (_volumeSlider is { IsDragging: true })
+                {
+                    _volumeSlider.EndDrag();
+                    ApplySliderVolume();
+                }
+
+                continue;
+            }
+
+            if (!_pointerMapper.TryMapToDesign(pointer.Position.X, pointer.Position.Y, out var designX, out var designY))
+            {
+                continue;
+            }
+
+            if (pointer.EventType == Stride.Input.PointerEventType.Moved)
+            {
+                if (pointer.IsDown && _volumeSlider is { IsDragging: true })
+                {
+                    _volumeSlider.DragTo(designX);
+                    ApplySliderVolume();
+                }
+
+                continue;
+            }
+
+            if (pointer.EventType != Stride.Input.PointerEventType.Pressed)
+            {
+                continue;
+            }
+
+            if (_flow.State == MenuFlowState.ActiveShift && _mapRect is { } mapTap && designX >= mapTap.X && designX <= mapTap.X + mapTap.Width
+                && designY >= mapTap.Y && designY <= mapTap.Y + mapTap.Height && _session?.RuntimeMap is { } tapMap)
+            {
+                var nx = mapTap.Width > 0f ? (designX - mapTap.X) / mapTap.Width : 0f;
+                var ny = mapTap.Height > 0f ? (designY - mapTap.Y) / mapTap.Height : 0f;
+                _selectedMapEntity = MapMarkerSelection.ResolveMarkerAt(tapMap.Markers, nx, ny)?.EntityId;
+                continue;
+            }
+
+            var target = _hitMap.HitTest(designX, designY);
+            if (target is null)
+            {
+                continue;
+            }
+
+            if (target.Action == UiAction.VolumeSlider && _volumeSlider is not null && _volumeSlider.ContainsX(designX))
+            {
+                _volumeSlider.BeginDrag(designX);
+                ApplySliderVolume();
+                continue;
+            }
+
+            Dispatch(target.Action, target.Payload);
+        }
+    }
+
+    /// <summary>Suwak nie moze byc druga prawda o glosnosci: klawiatura i liveops przestawiaja wartosc.</summary>
+    private void SyncVolumeSlider()
+    {
+        if (_volumeSlider is { IsDragging: false })
+        {
+            _volumeSlider.SetValue(_flow.AudioSettings.Volume);
+        }
+    }
+
+    private void ApplySliderVolume()
+    {
+        if (_volumeSlider is null)
+        {
+            return;
+        }
+
+        var delta = _volumeSlider.Value - _flow.AudioSettings.Volume;
+        if (System.Math.Abs(delta) <= 0.001)
+        {
+            return;
+        }
+
+        _flow.AdjustVolume(delta);
+        PushAudioSettings();
+    }
+
+    private void DrawSplash()
+    {
+        var splash = _flow.SplashView;
+        Fill(0f, 0f, ViewWidth, ViewHeight, ColNavy);
+        Panel(56f, 360f, 16f, 360f, ColRed);
+        Text(SplashScreenModel.Title, 96f, 372f, 760f, 180f, ColRed);
+        Text(SplashScreenModel.Subtitle, 96f, 568f, 760f, 72f, ColWhite);
+        Text(SplashScreenModel.Tagline, 96f, 656f, 860f, 40f, ColMuted);
+
+        var cues = splash.Cues();
+        for (var i = 0; i < cues.Count; i++)
+        {
+            var cueY = 780f + (i * 80f);
+            Text(cues[i].Label, 96f, cueY, 220f, 44f, ColMuted);
+            Text(cues[i].Value, 320f, cueY, 636f, 44f, ColCyan);
+        }
+
+        Panel(56f, 1480f, 968f, 140f, ColPanel);
+        Panel(56f, 1480f, 12f, 140f, ColRed);
+        Text(SplashScreenModel.CtaLabel, 96f, 1520f, 560f, 64f, ColWhite);
+        Text("ENTER / DOTYK ABY KONTYNUOWAC", 96f, 1580f, 860f, 32f, ColMuted);
+        Text("BUILD " + SplashScreenModel.BuildLabel, 56f, 1724f, 968f, 32f, ColMuted);
+    }
+
     private void DrawOverlay()
     {
+        if (_flow.Overlay == MenuOverlay.Splash)
+        {
+            DrawSplash();
+            return;
+        }
+
         Fill(0f, 0f, ViewWidth, ViewHeight, new Color4(0f, 0f, 0f, 0.55f));
         Panel(120f, 420f, 840f, 900f, ColPanel);
         if (_flow.Overlay == MenuOverlay.Ftue)
@@ -812,21 +1948,129 @@ internal sealed class StrideHudRenderSystem : GameSystemBase
             {
                 Text(ftueText, 160f, 560f, 760f, 120f, ColMuted);
             }
-            Text("ENTER — DALEJ  •  ESC — POMIN", 160f, 1240f, 760f, 32f, ColMuted);
+            var ftueNext = UiScreenLayout.FtueNextCard();
+            var ftueSkip = UiScreenLayout.FtueSkipCard();
+            Panel(ftueNext.X, ftueNext.Y, ftueNext.W, ftueNext.H, ColPanelDim);
+            Text("DALEJ", ftueNext.X + 24f, ftueNext.Y + 18f, 300f, 36f, ColWhite);
+            Panel(ftueSkip.X, ftueSkip.Y, ftueSkip.W, ftueSkip.H, ColPanelDim);
+            Text("POMIN", ftueSkip.X + 24f, ftueSkip.Y + 14f, 300f, 32f, ColMuted);
         }
         else
         {
             Text("USTAWIENIA", 160f, 460f, 760f, 48f, ColWhite);
-            Text("REDUKCJA RUCHU", 160f, 560f, 760f, 40f, ColMuted);
-            Text("JEZYK: PL", 160f, 620f, 760f, 40f, ColMuted);
+            var motionRow = UiScreenLayout.SettingsReducedMotionRow();
+            Panel(motionRow.X, motionRow.Y, motionRow.W, motionRow.H, ColPanelDim);
+            Text("REDUKCJA RUCHU " + (_router.ReducedMotion ? "WL" : "WYL"), motionRow.X + 16f, motionRow.Y + 12f, 400f, 32f, _router.ReducedMotion ? ColGreen : ColMuted);
+            Text("JEZYK: PL", 160f, 784f, 760f, 32f, ColMuted);
             var audio = _flow.AudioSettings;
-            Text("GLOSNOSC " + audio.VolumePercent + "%  •  " + audio.MuteLabel(), 160f, 680f, 760f, 40f, ColWhite);
-            Text("M WYCISZ  •  LEWO I PRAWO GLOSNOSC", 160f, 740f, 760f, 32f, ColMuted);
-            Text("O — ZAMKNAC", 160f, 1240f, 760f, 32f, ColMuted);
+            Text("GLOSNOSC " + audio.VolumePercent + "%  \u2022  " + audio.MuteLabel(), 160f, 616f, 760f, 32f, ColWhite);
+            var muteChip = UiScreenLayout.SettingsMuteChip();
+            var volumeTrack = UiScreenLayout.SettingsVolumeTrack();
+            Panel(muteChip.X, muteChip.Y, muteChip.W, muteChip.H, ColPanelDim);
+            Text(audio.MuteLabel(), muteChip.X + 16f, muteChip.Y + 12f, muteChip.W - 32f, 32f, audio.Muted ? ColRed : ColWhite);
+            Panel(volumeTrack.X, volumeTrack.Y, volumeTrack.W, volumeTrack.H, ColPanelDim);
+            if (_volumeSlider is not null)
+            {
+                var handleX = (float)_volumeSlider.HandleX;
+                var handleHalf = (float)_volumeSlider.HandleHalfWidth;
+                Panel(volumeTrack.X, volumeTrack.Y + 14f, handleX - volumeTrack.X, volumeTrack.H - 28f, ColCyan);
+                Panel(handleX - handleHalf, volumeTrack.Y, handleHalf * 2f, volumeTrack.H, ColWhite);
+            }
+            Text("M WYCISZ  \u2022  LEWO I PRAWO GLOSNOSC  \u2022  DOTYK PRZECIAGA SUWAK", 160f, 744f, 760f, 28f, ColMuted);
+            var closeCard = UiScreenLayout.SettingsCloseCard();
+            Panel(closeCard.X, closeCard.Y, closeCard.W, closeCard.H, ColPanelDim);
+            Text("ZAMKNIJ", closeCard.X + 24f, closeCard.Y + 18f, 400f, 36f, ColWhite);
         }
         if (_flow.StatusMessage is not null)
         {
             Text(_flow.StatusMessage, 120f, 1380f, 840f, 40f, ColOrange);
+        }
+
+        // Zywy lobby coop na ekranie CoopSelect: kod, roster, gotowosc i CTA startu
+        // (docs/implementation/60_COOP_LOBBY_REAL.md, docs/implementation/61_LOBBY_READY_PRESENCE.md).
+        if (_flow.State == MenuFlowState.CoopSelect)
+        {
+            var lobby = _flow.CoopLobby;
+            if (lobby.HasLobby)
+            {
+                Panel(
+                    UiScreenLayout.LobbyBannerX,
+                    UiScreenLayout.LobbyBannerY,
+                    UiScreenLayout.LobbyBannerWidth,
+                    UiScreenLayout.LobbyBannerHeight,
+                    ColPanelDim);
+                Text(lobby.JoinCodeDisplay, UiScreenLayout.LobbyCodeX, UiScreenLayout.LobbyCodeY, 460f, 56f, ColCyan);
+                Text(lobby.IsHost ? "HOST" : "GOSC", UiScreenLayout.LobbyBadgeX, UiScreenLayout.LobbyBadgeY, 240f, 36f, lobby.IsHost ? ColGreen : ColMuted);
+                Text(
+                    "GOTOWI " + lobby.ReadyCount + "/" + lobby.HumanCount,
+                    UiScreenLayout.LobbyCodeX,
+                    UiScreenLayout.LobbyReadyCounterY,
+                    460f,
+                    30f,
+                    lobby.AllHumansReady ? ColGreen : ColOrange);
+                for (var slotIndex = 0; slotIndex < lobby.Slots.Count && slotIndex < RoleType.All.Count; slotIndex++)
+                {
+                    var slot = lobby.Slots[slotIndex];
+                    var stateColor = slot.State switch
+                    {
+                        SlotState.PlayerAssigned => ColCyan,
+                        SlotState.ReconnectPending => ColOrange,
+                        SlotState.BotAssigned => ColGreen,
+                        _ => ColMuted,
+                    };
+                    var occupant = slot.State switch
+                    {
+                        SlotState.Open => "WOLNE",
+                        SlotState.BotAssigned => (string.IsNullOrEmpty(slot.BotProfile) ? "BOT" : slot.BotProfile) + (lobby.BotFillEnabled ? string.Empty : " OFF"),
+                        _ => slot.Occupant,
+                    };
+                    var slotX = UiScreenLayout.LobbySlotPositionX(slotIndex);
+                    Text(occupant, slotX, UiScreenLayout.LobbySlotY, UiScreenLayout.LobbySlotWidth, UiScreenLayout.LobbySlotHeight, stateColor);
+                    if (slot.State == SlotState.PlayerAssigned)
+                    {
+                        Text(
+                            slot.IsReady ? "GOTOWY" : "CZEKA",
+                            slotX,
+                            UiScreenLayout.LobbySlotStatusY,
+                            UiScreenLayout.LobbySlotWidth,
+                            UiScreenLayout.LobbySlotStatusHeight,
+                            slot.IsReady ? ColGreen : ColMuted);
+                    }
+                }
+
+                var readyCard = UiScreenLayout.LobbyReadyCard();
+                Panel(readyCard.X, readyCard.Y, readyCard.W, readyCard.H, lobby.SelfIsReady ? ColPanelDim : ColCyan);
+                Text(
+                    lobby.SelfIsReady ? "CZEKAJ" : "GOTOWY",
+                    readyCard.X + 24f,
+                    readyCard.Y + 12f,
+                    readyCard.W - 48f,
+                    28f,
+                    lobby.SelfIsReady ? ColMuted : ColPanelDim);
+                if (lobby.CanStart)
+                {
+                    var startCard = UiScreenLayout.LobbyStartCard();
+                    Panel(startCard.X, startCard.Y, startCard.W, startCard.H, ColGreen);
+                    Text("START", startCard.X + 24f, startCard.Y + 12f, startCard.W - 48f, 28f, ColPanelDim);
+                }
+
+                var leaveCard = UiScreenLayout.LobbyLeaveCard();
+                Panel(leaveCard.X, leaveCard.Y, leaveCard.W, leaveCard.H, ColPanelDim);
+                Text("WYJSC", leaveCard.X + 20f, leaveCard.Y + 12f, leaveCard.W - 40f, 28f, ColMuted);
+                Text("C UTWORZ  G GOTOWY  S START HOST  L OPUSC", UiScreenLayout.LobbyCodeX, UiScreenLayout.LobbyKeyHintsY, 620f, 26f, ColMuted);
+                if (_session is { IsCoopLobbyBusy: true })
+                {
+                    Text("SYNCHRONIZACJA", 760f, UiScreenLayout.LobbyKeyHintsY, 200f, 26f, ColOrange);
+                }
+            }
+            else
+            {
+                // Bez lobby zostaje jedna karta: tap robi to samo co klawisz C (docs/implementation/57).
+                var createCard = UiScreenLayout.LobbyCreateCard();
+                Panel(createCard.X, createCard.Y, createCard.W, createCard.H, ColPanelDim);
+                Text("UTWORZ LOBBY", createCard.X + 24f, createCard.Y + 26f, createCard.W - 120f, 36f, ColWhite);
+                Text("C", createCard.X + createCard.W - 56f, createCard.Y + 26f, 40f, 36f, ColMuted);
+            }
         }
     }
 

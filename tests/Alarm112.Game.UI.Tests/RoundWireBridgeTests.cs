@@ -155,6 +155,30 @@ public class RoundWireBridgeTests
     }
 
     [Fact]
+    public void ApplyReport_CarriesNarrativeAndTrims()
+    {
+        var round = new RoundFlowModel();
+        var bridge = new RoundWireBridge(round, new ObjectiveTracker());
+        bridge.ApplyRoundState(Snap("round.phase.resolve-window"), T0);
+        bridge.ApplyReport(new RoundReportWire("A", 60, 8, 2, BestMoment: "  Szybka dyspozycja  ", BiggestRisk: "Slaby patrol"), T0);
+
+        Assert.Equal("Szybka dyspozycja", round.BestMoment);
+        Assert.Equal("Slaby patrol", round.BiggestRisk);
+    }
+
+    [Fact]
+    public void ApplyReport_MissingNarrativeStaysNull()
+    {
+        var round = new RoundFlowModel();
+        var bridge = new RoundWireBridge(round, new ObjectiveTracker());
+        bridge.ApplyRoundState(Snap("round.phase.resolve-window"), T0);
+        bridge.ApplyReport(new RoundReportWire("A", 60, 8, 2, BestMoment: "   ", BiggestRisk: null), T0);
+
+        Assert.Null(round.BestMoment);
+        Assert.Null(round.BiggestRisk);
+    }
+
+    [Fact]
     public void PullPlanner_ReportOnlyInRecoveryOrSummary()
     {
         Assert.False(RoundPullPlanner.ShouldPullReport(RoundPhase.Countdown, false));

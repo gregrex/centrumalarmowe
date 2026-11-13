@@ -99,7 +99,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/home-hub", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/home-hub", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new UserDashboardHomeDto("unavailable", null, null, null, [], $"HTTP {(int)response.StatusCode}");
@@ -128,7 +128,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/campaign-chapters/demo", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/campaign-chapters/demo", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new UserDashboardChaptersDto("unavailable", null, null, [], $"HTTP {(int)response.StatusCode}");
@@ -159,7 +159,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/mission-entry/demo", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/mission-entry/demo", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new UserDashboardMissionEntryDto("unavailable", null, null, null, null, [], $"HTTP {(int)response.StatusCode}");
@@ -189,7 +189,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/mission-briefing/demo", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/mission-briefing/demo", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new UserDashboardBriefingDto("unavailable", null, null, null, [], [], $"HTTP {(int)response.StatusCode}");
@@ -219,7 +219,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/quickplay/bootstrap", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/quickplay/bootstrap", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new UserDashboardQuickPlayDto("unavailable", null, null, null, null, [], $"HTTP {(int)response.StatusCode}");
@@ -249,7 +249,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/showcase-mission/demo", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/showcase-mission/demo", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new UserDashboardShowcaseDto("unavailable", null, null, null, [], $"HTTP {(int)response.StatusCode}");
@@ -283,7 +283,7 @@ internal static class DashboardDataFetcher
         try
         {
             var totalCount = sessionIds.Count;
-            using (var totalResponse = await client.GetAsync("/api/sessions?page=1&pageSize=1", cancellationToken))
+            using (var totalResponse = await client.GetAsync("/api/v1/sessions?page=1&pageSize=1", cancellationToken))
             {
                 if (totalResponse.IsSuccessStatusCode)
                 {
@@ -298,7 +298,7 @@ internal static class DashboardDataFetcher
 
             var snapshotResponses = await Task.WhenAll(sessionIds.Select(async sessionId =>
             {
-                using var response = await client.GetAsync($"/api/sessions/{sessionId}", cancellationToken);
+                using var response = await client.GetAsync($"/api/v1/sessions/{sessionId}", cancellationToken);
                 if (!response.IsSuccessStatusCode)
                     return null;
                 return await response.Content.ReadFromJsonAsync<SessionSnapshotDto>(cancellationToken);
@@ -339,7 +339,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/content/validate", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/content/validate", cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return new AdminDashboardContentDto(
@@ -377,7 +377,7 @@ internal static class DashboardDataFetcher
         {
             while (page <= totalPages)
             {
-                using var response = await client.GetAsync($"/api/sessions?page={page}&pageSize=100", cancellationToken);
+                using var response = await client.GetAsync($"/api/v1/sessions?page={page}&pageSize=100", cancellationToken);
                 if (!response.IsSuccessStatusCode)
                 {
                     logger.LogWarning("Admin dashboard could not enumerate sessions. HTTP {StatusCode}", (int)response.StatusCode);
@@ -415,7 +415,7 @@ internal static class DashboardDataFetcher
         {
             var boards = await Task.WhenAll(sessionIds.Select(async sessionId =>
             {
-                using var response = await client.GetAsync($"/api/sessions/{sessionId}/active-incidents", cancellationToken);
+                using var response = await client.GetAsync($"/api/v1/sessions/{sessionId}/active-incidents", cancellationToken);
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadFromJsonAsync<ActiveIncidentBoardDto>(cancellationToken);
             }));
@@ -448,7 +448,7 @@ internal static class DashboardDataFetcher
         {
             var unitsPerSession = await Task.WhenAll(sessionIds.Select(async sessionId =>
             {
-                using var response = await client.GetAsync($"/api/sessions/{sessionId}/units/runtime", cancellationToken);
+                using var response = await client.GetAsync($"/api/v1/sessions/{sessionId}/units/runtime", cancellationToken);
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadFromJsonAsync<IReadOnlyCollection<UnitRuntimeDto>>(cancellationToken);
             }));
@@ -484,7 +484,7 @@ internal static class DashboardDataFetcher
         var sessionId = sessionIds.First();
         try
         {
-            using var response = await client.GetAsync($"/api/v26/bot-activity/{sessionId}", cancellationToken);
+            using var response = await client.GetAsync($"/api/v1/bot-activity/{sessionId}", cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return new AdminDashboardBotActivityDto("unavailable", sessionId, [],
                     $"HTTP {(int)response.StatusCode}");
@@ -510,7 +510,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/admin/feature-flags", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/admin/feature-flags", cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return new AdminDashboardFeatureFlagsDto("unavailable", 0, 0, [],
                     $"HTTP {(int)response.StatusCode}");
@@ -534,7 +534,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/admin/legal/readiness", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/admin/legal/readiness", cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return new AdminDashboardLegalDto("unavailable", null, null, [], $"HTTP {(int)response.StatusCode}");
 
@@ -557,7 +557,7 @@ internal static class DashboardDataFetcher
     {
         try
         {
-            using var response = await client.GetAsync("/api/admin/ads/readiness", cancellationToken);
+            using var response = await client.GetAsync("/api/v1/admin/ads/readiness", cancellationToken);
             if (!response.IsSuccessStatusCode)
                 return new AdminDashboardAdsDto("unavailable", false, false, false, false, false, null, false, false, false, false, null, $"HTTP {(int)response.StatusCode}");
 

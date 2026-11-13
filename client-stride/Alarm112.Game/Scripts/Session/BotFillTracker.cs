@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Alarm112.Contracts;
 
 namespace Alarm112.Game.Scripts.Session;
 
@@ -24,6 +25,12 @@ public sealed record BotFill(string Role, BotFillReason Reason, string? Replaced
 
 /// <summary>Audit-trail entry for a single action performed by a bot (rule 4).</summary>
 public sealed record BotAction(string Role, string ActionType, string? Summary, DateTimeOffset AtUtc);
+
+/// <summary>
+/// One takeover delta raised while reconciling with the authoritative session roster:
+/// Activated=true when a bot took the role, false when a human took it back (rule 3).
+/// </summary>
+public sealed record BotFillChange(string Role, bool Activated, BotFill Fill);
 
 /// <summary>
 /// Tracks which roles are currently held by bots, why, and the audit trail of bot
@@ -55,9 +62,13 @@ public sealed class BotFillTracker
 
     public int ActiveBotRoleCount => _fills.Count;
 
-    /// <summary>Rule 5: director should switch to stabilization when bots hold more than half.</summary>
+    /// <summary>
+    /// Rule 5: stabilization is indicated when at least half of the roster is bot-held, with a
+    /// floor of two roles so a single disconnect never reads as a stabilized shift. Mirrors the
+    /// authority BotDirector.IsStabilizationMode (docs/ai/06 rule 5, docs/gameplay/07 rule 4).
+    /// </summary>
     public bool IsStabilizationIndicated =>
-        _expectedRoleCount > 0 && _fills.Count * 2 > _expectedRoleCount;
+        _expectedRoleCount > 0 && _fills.Count >= 2 && _fills.Count * 2 >= _expectedRoleCount;
 
     public IReadOnlyCollection<BotFill> ActiveFills => _fills.Values.ToArray();
 
@@ -113,4 +124,113 @@ public sealed class BotFillTracker
 
     public IReadOnlyList<BotAction> BotHistory(string role) =>
         role != null && _history.TryGetValue(role, out var list) ? list.ToArray() : Array.Empty<BotAction>();
+
+    /// <summary>
+    /// Reconciles the projection with the authoritative roster (GET /api/v1/sessions/{id} ->
+    /// SessionSnapshotDto.Roles, rules 1-3). A role held by a bot and not by a human is (or stays)
+    /// a takeover; a role held by a human releases the bot and keeps the audit trail. Only deltas
+    /// are returned, so the HUD reacts without re-reading the whole roster.
+    /// </summary>
+    public IReadOnlyList<BotFillChange> ApplyRoleSlots(IReadOnlyCollection<RoleSlotDto>? slots, DateTimeOffset at)
+    {
+        var changes = new List<BotFillChange>();
+        if (slots is null || slots.Count == 0)
+            return changes;
+
+        _expectedRoleCount = slots.Count;
+        foreach (var slot in slots)
+        {
+            if (slot is null || string.IsNullOrWhiteSpace(slot.Role))
+                continue;
+            if (slot.HasBot && !slot.HasHuman)
+            {
+                var isFresh = !_fills.TryGetValue(slot.Role, out var previous);
+                var fill = Upsert(slot.Role, previous?.Reason ?? BotFillReason.EmptySlot, previous?.ReplacedPlayer, at);
+                if (isFresh)
+                    changes.Add(new BotFillChange(slot.Role, true, fill));
+            }
+            else if (_fills.Remove(slot.Role, out var released))
+            {
+                changes.Add(new BotFillChange(slot.Role, false, released));
+            }
+        }
+        return changes;
+    }
+
+    /// <summary>
+    /// Merges the server audit trail (GET /api/v1/bot-activity/{id}, rule 4) into local history.
+    /// Idempotent: the same role/action/reason/timestamp is never counted twice. Returns the number
+    /// of entries that were genuinely new.
+    /// </summary>
+    public int MergeServerHistory(IReadOnlyCollection<BotActionLogEntry>? entries)
+    {
+        if (entries is null || entries.Count == 0)
+            return 0;
+        var added = 0;
+        foreach (var entry in entries)
+        {
+            if (entry is null || string.IsNullOrWhiteSpace(entry.Role) || string.IsNullOrWhiteSpace(entry.ActionType))
+                continue;
+            if (!_history.TryGetValue(entry.Role, out var list))
+            {
+                list = new List<BotAction>();
+                _history[entry.Role] = list;
+            }
+            var action = new BotAction(entry.Role, entry.ActionType,
+                string.IsNullOrWhiteSpace(entry.Reason) ? null : entry.Reason, entry.Timestamp);
+            if (list.Contains(action))
+                continue;
+            list.Add(action);
+            added++;
+            if (list.Count > HistoryCapPerRole)
+                list.RemoveRange(0, list.Count - HistoryCapPerRole);
+        }
+        return added;
+    }
+
+    /// <summary>Total audit-trail entries kept for every role (HUD counter, rule 4).</summary>
+    public int BotActionCount
+    {
+        get
+        {
+            var total = 0;
+            foreach (var list in _history.Values)
+                total += list.Count;
+            return total;
+        }
+    }
+
+    /// <summary>Newest recorded bot action across all roles; null when the trail is empty.</summary>
+    public BotAction? LatestBotAction()
+    {
+        BotAction? newest = null;
+        foreach (var list in _history.Values)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (newest is null || list[i].AtUtc > newest.AtUtc)
+                    newest = list[i];
+            }
+        }
+        return newest;
+    }
+
+    /// <summary>Latest takeover by time (the role the HUD describes first). Null when idle.</summary>
+    public BotFill? NewestFill()
+    {
+        BotFill? newest = null;
+        foreach (var fill in _fills.Values)
+        {
+            if (newest is null || fill.SinceUtc > newest.SinceUtc)
+                newest = fill;
+        }
+        return newest;
+    }
+
+    /// <summary>Drops every takeover and history entry (new session / rejoin). Thresholds stay.</summary>
+    public void Reset()
+    {
+        _fills.Clear();
+        _history.Clear();
+    }
 }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Alarm112.Application.Services;
 using Alarm112.Contracts;
 using Microsoft.AspNetCore.SignalR.Client;
 
@@ -488,4 +489,83 @@ public sealed class V26DispatchAndHubTests(Alarm112ApiFactory factory)
         var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(0, json.GetProperty("units").GetArrayLength());
     }
+
+    // ── V26: Operator intake kategorie zgloszen (R2.15) ───────────────────────
+
+    [Fact]
+    public async Task OperatorIntake_Demo_CategoryChips_AreSafeForHud()
+    {
+        var resp = await _client.GetAsync("/api/v26/operator-intake/demo");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        var rules = IncidentCategoryPolicy.Default();
+        var dictionaryKeys = new HashSet<string?>(rules.Entries.Select(entry => entry.Key));
+        var cardKeys = new HashSet<string?>(
+            json.GetProperty("cards").EnumerateArray().Select(card => card.GetProperty("category").GetString()));
+
+        var chips = json.GetProperty("categoryOptions");
+        var chipCount = chips.GetArrayLength();
+        Assert.True(chipCount > 0);
+        Assert.True(chipCount <= IncidentCategoryRules.MaxFilterChips);
+
+        foreach (var chip in chips.EnumerateArray())
+        {
+            var key = chip.GetProperty("key").GetString();
+            Assert.Contains(key, dictionaryKeys);
+            Assert.Contains(key, cardKeys);
+
+            var label = chip.GetProperty("label").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(label));
+            Assert.True((label ?? string.Empty).Length <= IncidentCategoryRules.MaxLabelLength);
+            Assert.True(chip.GetProperty("count").GetInt32() > 0);
+        }
+    }
+
+    [Fact]
+    public async Task OperatorIntake_Demo_Cards_CarryDictionaryCategoryAndLabel()
+    {
+        var resp = await _client.GetAsync("/api/v26/operator-intake/demo");
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        var rules = IncidentCategoryPolicy.Default();
+        var dictionaryKeys = new HashSet<string?>(rules.Entries.Select(entry => entry.Key));
+
+        foreach (var card in json.GetProperty("cards").EnumerateArray())
+        {
+            var category = card.GetProperty("category").GetString();
+            Assert.Contains(category, dictionaryKeys);
+
+            var label = card.GetProperty("categoryLabel").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(label));
+            Assert.True((label ?? string.Empty).Length <= IncidentCategoryRules.MaxLabelLength);
+            Assert.Equal(rules.Resolve(category!).Label, label);
+        }
+    }
+
+    [Fact]
+    public async Task OperatorIntake_BySessionId_CategoryOptions_ComeFromDictionary()
+    {
+        var sessionId = await CreateSessionAsync();
+        var resp = await _client.GetAsync($"/api/v26/operator-intake/{sessionId}");
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        var dictionaryKeys = new HashSet<string?>(IncidentCategoryPolicy.Default().Entries.Select(entry => entry.Key));
+
+        Assert.True(json.TryGetProperty("categoryOptions", out var chips));
+        Assert.True(chips.GetArrayLength() <= IncidentCategoryRules.MaxFilterChips);
+        foreach (var chip in chips.EnumerateArray())
+        {
+            Assert.Contains(chip.GetProperty("key").GetString(), dictionaryKeys);
+            Assert.True(chip.GetProperty("count").GetInt32() > 0);
+        }
+    }
+
+    [Fact]
+    public async Task OperatorIntake_UnknownSession_HasNoCategoryChips()
+    {
+        var resp = await _client.GetAsync("/api/v26/operator-intake/nonexistent-session-xyz");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var json = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.TryGetProperty("categoryOptions", out var chips));
+        Assert.Equal(0, chips.GetArrayLength());
+    }
+
 }

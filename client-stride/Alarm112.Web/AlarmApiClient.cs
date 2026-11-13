@@ -9,17 +9,17 @@ public sealed class AlarmApiClient(HttpClient http)
 
     public async Task<SessionSnapshotDto?> CreateDemoSessionAsync()
     {
-        using var response = await http.PostAsJsonAsync("/api/sessions/demo", new { });
+        using var response = await http.PostAsJsonAsync("/api/v1/sessions/demo", new { });
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<SessionSnapshotDto>();
     }
 
     public Task<SessionSnapshotDto?> GetSessionAsync(string id)
-        => http.GetFromJsonAsync<SessionSnapshotDto>($"/api/sessions/{Uri.EscapeDataString(id)}");
+        => http.GetFromJsonAsync<SessionSnapshotDto>($"/api/v1/sessions/{Uri.EscapeDataString(id)}");
 
     public async Task<DispatchActionResultDto?> DispatchAsync(DispatchActionDto action)
     {
-        using var response = await http.PostAsJsonAsync($"/api/sessions/{Uri.EscapeDataString(action.SessionId)}/dispatch-action", action);
+        using var response = await http.PostAsJsonAsync($"/api/v1/sessions/{Uri.EscapeDataString(action.SessionId)}/dispatch-action", action);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<DispatchActionResultDto>();
     }
@@ -29,7 +29,7 @@ public sealed class AlarmApiClient(HttpClient http)
         if (!TelemetryConsentGranted) return;
         try
         {
-            using var response = await http.PostAsJsonAsync("/api/telemetry/events", new TelemetryEventRequestDto(
+            using var response = await http.PostAsJsonAsync("/api/v1/telemetry/events", new TelemetryEventRequestDto(
                 eventName, "web-player", sessionId, "Dispatcher", "web", actionContext,
                 success, null, "web-dev", null, true));
         }

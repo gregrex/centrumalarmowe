@@ -21,4 +21,45 @@ public static class RoleType
     {
         CallOperator, Dispatcher, OperationsCoordinator, CrisisOfficer
     };
+
+    /// <summary>
+    /// Server role ids arrive canonically or as legacy role.* aliases (docs/network/06,
+    /// VerticalSliceFactory.NormalizeRole). The client mirrors that table so one roster
+    /// shape feeds the role slots of docs/ui/30.
+    /// </summary>
+    public static bool TryNormalizeRole(string? rawRole, out string canonicalRole)
+    {
+        var value = (rawRole ?? string.Empty).Trim();
+        switch (value.ToLowerInvariant())
+        {
+            case "role.operator":
+            case "calloperator":
+                canonicalRole = CallOperator;
+                return true;
+            case "role.dispatcher":
+            case "dispatcher":
+                canonicalRole = Dispatcher;
+                return true;
+            case "role.coordinator":
+            case "operationscoordinator":
+                canonicalRole = OperationsCoordinator;
+                return true;
+            case "role.crisis_officer":
+            case "crisisofficer":
+                canonicalRole = CrisisOfficer;
+                return true;
+            default:
+                canonicalRole = string.Empty;
+                return false;
+        }
+    }
+
+    /// <summary>Short HUD tag for an AI bot occupant (docs/ui/30, docs/ai/06).</summary>
+    public static string BotProfileFor(string roleType) => roleType switch
+    {
+        Dispatcher => "BOT-DYSPO",
+        OperationsCoordinator => "BOT-OPS",
+        CrisisOfficer => "BOT-KRYZ",
+        _ => "BOT-OPER",
+    };
 }

@@ -25,4 +25,32 @@ public interface IAdminContentWorkflowService
         long versionId,
         AdminContentTransitionRequestDto request,
         CancellationToken cancellationToken = default);
+
+    Task<AdminContentWorkflowDto> GetBundleWorkflowAsync(
+        string entity,
+        CancellationToken cancellationToken = default);
+
+    Task<(long? VersionId, ContentValidationResultDto Validation)> CreateBundleDraftAsync(
+        string entity,
+        AdminContentDraftRequestDto request,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> TransitionBundleAsync(
+        string entity,
+        long versionId,
+        string targetState,
+        AdminContentTransitionRequestDto request,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> PublishBundleAsync(
+        string entity,
+        long versionId,
+        AdminContentTransitionRequestDto request,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> RollbackBundleAsync(
+        string entity,
+        long versionId,
+        AdminContentTransitionRequestDto request,
+        CancellationToken cancellationToken = default);
 }

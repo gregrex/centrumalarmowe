@@ -5,7 +5,7 @@ namespace Alarm112.Application.Factories;
 
 /// <summary>
 /// Tworzy predefiniowaną sesję showcase z polską treścią — 4 incydenty, 5 jednostek, 4 role.
-/// Używana przez <c>POST /api/v26/showcase/start</c> do demonstracji operatora i dyspozytora.
+/// Używana przez <c>POST /api/v1/showcase/start</c> do demonstracji operatora i dyspozytora.
 /// </summary>
 public static class ShowcaseSessionFactory
 {

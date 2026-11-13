@@ -1,0 +1,82 @@
+{
+  "categories": [
+    {
+      "id": "category.medical",
+      "key": "Medical",
+      "label": "MEDYCZNE",
+      "orderIndex": 10,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Zgloszenia medyczne: karetki, triage, resuscytacja."
+    },
+    {
+      "id": "category.fire",
+      "key": "Fire",
+      "label": "POZAR",
+      "orderIndex": 20,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Pożary i bezpośrednie zagrożenie życia wymagające straży."
+    },
+    {
+      "id": "category.police",
+      "key": "Police",
+      "label": "POLICJA",
+      "orderIndex": 30,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Zagrożenia porządkowe i zdarzenia z udziałem służb porządkowych."
+    },
+    {
+      "id": "category.hazmat",
+      "key": "Hazmat",
+      "label": "HAZMAT",
+      "orderIndex": 40,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Substancje niebezpieczne, wycieki, skażenia."
+    },
+    {
+      "id": "category.transit",
+      "key": "Transit",
+      "label": "KOMUNIKACJA",
+      "orderIndex": 50,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Kolizje i zdarzenia w transporcie publicznym."
+    },
+    {
+      "id": "category.water-rescue",
+      "key": "WaterRescue",
+      "label": "WODA",
+      "orderIndex": 60,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Zagrożenia wodne, podtopienia, topienia."
+    },
+    {
+      "id": "category.crisis",
+      "key": "Crisis",
+      "label": "KRYZYS",
+      "orderIndex": 70,
+      "isDefault": false,
+      "scenario_override_allowed": true,
+      "notes": "Zdarzenia masowe uruchamiające plan miejski."
+    },
+    {
+      "id": "category.other",
+      "key": "Other",
+      "label": "INNE",
+      "orderIndex": 999,
+      "isDefault": true,
+      "scenario_override_allowed": false,
+      "notes": "Fallback: kategoria spoza słownika nie zeruje filtra operatora."
+    }
+  ],
+  "source": [
+    "docs/implementation/67_OPERATOR_INTAKE_CATEGORY_FILTERS.md",
+    "docs/implementation/66_OPERATOR_INTAKE_PANEL.md",
+    "data/config/incidents.catalog.json"
+  ],
+  "_docs": "Slownik kategorii zgloszen dla panelu operatora (R2.15). Autorytet: IncidentCategoryPolicy normalizuje kategorie z przewodu, IncidentCategoryCatalog wczytuje ten plik. key jest prawda serwerowa i trafieniem filtra, label to etykieta HUD (ASCII, max 14 znakow). Maksymalnie 8 kategorii, dokladnie jeden default. Brak lub uszkodzony plik = defaulty MVP (fail-safe)."
+}

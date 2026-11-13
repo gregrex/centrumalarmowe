@@ -30,7 +30,7 @@ public sealed class MenuFlowControllerTests
         Assert.Equal("SZYBKI DYŻUR — wybierz rolę.", flow.StatusMessage);
         flow.Advance();
         Assert.Equal(MenuFlowState.Briefing, flow.State);
-        Assert.Equal("BRIEFING: WIECZÓR, DWA ZGŁOSZENIA - CEL: WYŚLIJ POMOC.", flow.StatusMessage);
+        Assert.Equal("BRIEFING: BURZLIWA NOC - WYSOKI, BURZA  •  NOC  •  OK. 14 MIN.", flow.StatusMessage);
         flow.Advance();
         Assert.Equal(MenuFlowState.ActiveShift, flow.State);
         Assert.Equal("DYŻUR AKTYWNY - presja miasta rośnie, boty wspierają pozostałe role.", flow.StatusMessage);

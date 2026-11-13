@@ -21,6 +21,9 @@ public sealed class RoundReportModel
 
     /// <summary>Wiersze statystyk SLA (licznik naruszen, punkty kary, bramka gwiazdek) - docs/implementation/53.</summary>
     public IReadOnlyList<string> MetricLines { get; private set; } = Array.Empty<string>();
+
+    /// <summary>Wiersze narracyjne raportu (BestMoment/BiggestRisk z drutu serwera); puste gdy serwer nic nie niesie.</summary>
+    public IReadOnlyList<string> HighlightLines { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<string> CtaLabels { get; private set; } = Array.Empty<string>();
     public IReadOnlyList<MissionCta> Ctas { get; private set; } = Array.Empty<MissionCta>();
     public bool IsReady { get; private set; }
@@ -48,6 +51,7 @@ public sealed class RoundReportModel
         OutcomeLabel = OutcomeText(flow.Outcome);
         FailureLines = flow.RetryHints().Take(3).ToList();
         MetricLines = SlaLines(flow);
+        HighlightLines = NarrativeLines(flow);
         Ctas = flow.AllowedCtas();
         CtaLabels = Ctas.Select(Label).ToList();
         Advice = AdviceText(flow, grade);
@@ -62,6 +66,7 @@ public sealed class RoundReportModel
         Advice = "";
         FailureLines = Array.Empty<string>();
         MetricLines = Array.Empty<string>();
+        HighlightLines = Array.Empty<string>();
         CtaLabels = Array.Empty<string>();
         Ctas = Array.Empty<MissionCta>();
         IsReady = false;
@@ -112,6 +117,17 @@ public sealed class RoundReportModel
         lines.Add(breaches <= limit
             ? "Limit SLA " + limit + " zachowany - max 2 gwiazdki"
             : "Limit SLA " + limit + " przekroczony - 1 gwiazdka");
+        return lines;
+    }
+
+    /// <summary>Wiersze narracyjne z pól BestMoment/BiggestRisk; etykiety HUD bez diakrytykow.</summary>
+    private static IReadOnlyList<string> NarrativeLines(RoundFlowModel flow)
+    {
+        var lines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(flow.BestMoment))
+            lines.Add("NAJLEPSZY MOMENT: " + flow.BestMoment!.Trim());
+        if (!string.IsNullOrWhiteSpace(flow.BiggestRisk))
+            lines.Add("NAJWEKSZE RYZYKO: " + flow.BiggestRisk!.Trim());
         return lines;
     }
 

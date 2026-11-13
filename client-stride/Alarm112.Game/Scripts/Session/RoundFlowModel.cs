@@ -92,6 +92,10 @@ public sealed class RoundFlowModel
     public int SlaPenalty => ComputeSlaPenalty(SlaBreaches, _balance);
     public IReadOnlyList<FailReason> FailBranches => _failBranches;
 
+    /// <summary>Narracja raportu z drutu serwera (BestMoment/BiggestRisk); null gdy serwer nic nie niesie.</summary>
+    public string? BestMoment { get; private set; }
+    public string? BiggestRisk { get; private set; }
+
     public event Action<RoundPhase>? OnPhaseChanged;
     public event Action<RoundGrade>? OnResolved;
 
@@ -102,6 +106,8 @@ public sealed class RoundFlowModel
         Grade = null;
         _failBranches.Clear();
         SlaBreaches = 0;
+        BestMoment = null;
+        BiggestRisk = null;
         Seed = seed;
         Variant = variant;
         SetPhase(RoundPhase.Countdown);
@@ -129,13 +135,16 @@ public sealed class RoundFlowModel
     }
 
     /// <summary>Zamkniecie rundy z gotowym wynikiem/ocena z serwera (pkt integracji).</summary>
-    public RoundGrade FinishWithServerGrade(RoundGrade grade, int slaBreaches = 0)
+    public RoundGrade FinishWithServerGrade(RoundGrade grade, int slaBreaches = 0,
+        string? bestMoment = null, string? biggestRisk = null)
     {
         if (Phase != RoundPhase.Recovery && Phase != RoundPhase.Active)
             throw new InvalidOperationException($"Nie mozna zamknac rundy w fazie {Phase}.");
         SlaBreaches = slaBreaches < 0 ? 0 : slaBreaches;
         Outcome = grade.Outcome;
         Grade = grade;
+        BestMoment = string.IsNullOrWhiteSpace(bestMoment) ? null : bestMoment.Trim();
+        BiggestRisk = string.IsNullOrWhiteSpace(biggestRisk) ? null : biggestRisk.Trim();
         SetPhase(RoundPhase.Summary);
         OnResolved?.Invoke(grade);
         return grade;

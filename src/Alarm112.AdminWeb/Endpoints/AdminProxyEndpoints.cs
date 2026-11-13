@@ -49,7 +49,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.GetAsync("/api/admin/content/scenarios", cancellationToken);
+                    using var response = await client.GetAsync("/api/v1/admin/content/scenarios", cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -71,7 +71,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.GetAsync("/api/admin/content/scenarios/workflow", cancellationToken);
+                    using var response = await client.GetAsync("/api/v1/admin/content/scenarios/workflow", cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -93,7 +93,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.PostAsJsonAsync("/api/admin/content/scenarios/drafts", request, cancellationToken);
+                    using var response = await client.PostAsJsonAsync("/api/v1/admin/content/scenarios/drafts", request, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -117,7 +117,7 @@ internal static class AdminProxyEndpoints
                 try
                 {
                     using var response = await client.PostAsJsonAsync(
-                        $"/api/admin/content/scenarios/workflow/{versionId}/transition/{Uri.EscapeDataString(targetState)}",
+                        $"/api/v1/admin/content/scenarios/workflow/{versionId}/transition/{Uri.EscapeDataString(targetState)}",
                         request, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
@@ -142,7 +142,7 @@ internal static class AdminProxyEndpoints
                 try
                 {
                     using var response = await client.PostAsJsonAsync(
-                        $"/api/admin/content/scenarios/workflow/{versionId}/publish", request, cancellationToken);
+                        $"/api/v1/admin/content/scenarios/workflow/{versionId}/publish", request, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -166,7 +166,7 @@ internal static class AdminProxyEndpoints
                 try
                 {
                     using var response = await client.PostAsJsonAsync(
-                        $"/api/admin/content/scenarios/workflow/{versionId}/rollback", request, cancellationToken);
+                        $"/api/v1/admin/content/scenarios/workflow/{versionId}/rollback", request, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -178,7 +178,123 @@ internal static class AdminProxyEndpoints
                 }
             }).RequireRateLimiting("admin-content");
 
-        app.MapGet("/api/admin/operations-catalog-proxy",
+
+        app.MapGet("/api/admin/bundle-workflow-proxy/{entity}",
+            async (string entity, IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+            {
+                var logger = loggerFactory.CreateLogger("AdminContentBundle");
+                using var client = httpClientFactory.CreateClient();
+                client.BaseAddress = apiBaseUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+                DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
+                try
+                {
+                    using var response = await client.GetAsync($"/api/v1/admin/content/{Uri.EscapeDataString(entity)}/workflow", cancellationToken);
+                    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
+                        (int)response.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "AdminWeb could not read bundle workflow for {Entity}.", entity);
+                    return Results.Problem("Bundle workflow is temporarily unavailable.", statusCode: 503);
+                }
+            }).RequireRateLimiting("admin-content");
+
+        app.MapPost("/api/admin/bundle-draft-proxy/{entity}",
+            async (string entity, AdminContentDraftRequestDto request, IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+            {
+                var logger = loggerFactory.CreateLogger("AdminContentBundle");
+                using var client = httpClientFactory.CreateClient();
+                client.BaseAddress = apiBaseUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+                DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
+                try
+                {
+                    using var response = await client.PostAsJsonAsync($"/api/v1/admin/content/{Uri.EscapeDataString(entity)}/drafts", request, cancellationToken);
+                    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
+                        (int)response.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "AdminWeb could not create bundle draft for {Entity}.", entity);
+                    return Results.Problem("Bundle draft is temporarily unavailable.", statusCode: 503);
+                }
+            }).RequireRateLimiting("admin-content");
+
+        app.MapPost("/api/admin/bundle-workflow-proxy/{entity}/{versionId:long}/transition/{targetState}",
+            async (string entity, long versionId, string targetState, AdminContentTransitionRequestDto request,
+                IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+            {
+                var logger = loggerFactory.CreateLogger("AdminContentBundle");
+                using var client = httpClientFactory.CreateClient();
+                client.BaseAddress = apiBaseUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+                DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
+                try
+                {
+                    using var response = await client.PostAsJsonAsync(
+                        $"/api/v1/admin/content/{Uri.EscapeDataString(entity)}/workflow/{versionId}/transition/{Uri.EscapeDataString(targetState)}",
+                        request, cancellationToken);
+                    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
+                        (int)response.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "AdminWeb could not transition bundle version {VersionId} for {Entity}.", versionId, entity);
+                    return Results.Problem("Bundle transition is temporarily unavailable.", statusCode: 503);
+                }
+            }).RequireRateLimiting("admin-content");
+
+        app.MapPost("/api/admin/bundle-workflow-proxy/{entity}/{versionId:long}/publish",
+            async (string entity, long versionId, AdminContentTransitionRequestDto request,
+                IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+            {
+                var logger = loggerFactory.CreateLogger("AdminContentBundle");
+                using var client = httpClientFactory.CreateClient();
+                client.BaseAddress = apiBaseUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+                DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
+                try
+                {
+                    using var response = await client.PostAsJsonAsync(
+                        $"/api/v1/admin/content/{Uri.EscapeDataString(entity)}/workflow/{versionId}/publish", request, cancellationToken);
+                    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
+                        (int)response.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "AdminWeb could not publish bundle version {VersionId} for {Entity}.", versionId, entity);
+                    return Results.Problem("Bundle publish is temporarily unavailable.", statusCode: 503);
+                }
+            }).RequireRateLimiting("admin-content");
+
+        app.MapPost("/api/admin/bundle-workflow-proxy/{entity}/{versionId:long}/rollback",
+            async (string entity, long versionId, AdminContentTransitionRequestDto request,
+                IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+            {
+                var logger = loggerFactory.CreateLogger("AdminContentBundle");
+                using var client = httpClientFactory.CreateClient();
+                client.BaseAddress = apiBaseUri;
+                client.Timeout = TimeSpan.FromSeconds(5);
+                DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
+                try
+                {
+                    using var response = await client.PostAsJsonAsync(
+                        $"/api/v1/admin/content/{Uri.EscapeDataString(entity)}/workflow/{versionId}/rollback", request, cancellationToken);
+                    var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                    return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
+                        (int)response.StatusCode);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "AdminWeb could not rollback bundle version {VersionId} for {Entity}.", versionId, entity);
+                    return Results.Problem("Bundle rollback is temporarily unavailable.", statusCode: 503);
+                }
+            }).RequireRateLimiting("admin-content");        app.MapGet("/api/admin/operations-catalog-proxy",
             async (IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
             {
                 var logger = loggerFactory.CreateLogger("AdminOperationsCatalog");
@@ -188,7 +304,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.GetAsync("/api/admin/content/operations", cancellationToken);
+                    using var response = await client.GetAsync("/api/v1/admin/content/operations", cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -218,7 +334,7 @@ internal static class AdminProxyEndpoints
                     };
                     if (!string.IsNullOrWhiteSpace(state))
                         query.Add($"state={Uri.EscapeDataString(state)}");
-                    using var response = await client.GetAsync("/api/admin/sessions?" + string.Join("&", query), cancellationToken);
+                    using var response = await client.GetAsync("/api/v1/admin/sessions?" + string.Join("&", query), cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -242,7 +358,7 @@ internal static class AdminProxyEndpoints
                 try
                 {
                     using var response = await client.GetAsync(
-                        $"/api/admin/sessions/{Uri.EscapeDataString(sessionId)}/members", cancellationToken);
+                        $"/api/v1/admin/sessions/{Uri.EscapeDataString(sessionId)}/members", cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -266,7 +382,7 @@ internal static class AdminProxyEndpoints
                 try
                 {
                     using var response = await client.PostAsync(
-                        $"/api/admin/sessions/{Uri.EscapeDataString(sessionId)}/end", null, cancellationToken);
+                        $"/api/v1/admin/sessions/{Uri.EscapeDataString(sessionId)}/end", null, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -288,7 +404,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.GetAsync("/api/admin/telemetry/runtime", cancellationToken);
+                    using var response = await client.GetAsync("/api/v1/admin/telemetry/runtime", cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -315,7 +431,7 @@ internal static class AdminProxyEndpoints
                     if (fromUtc.HasValue) query.Add($"fromUtc={Uri.EscapeDataString(fromUtc.Value.ToString("O"))}");
                     if (toUtc.HasValue) query.Add($"toUtc={Uri.EscapeDataString(toUtc.Value.ToString("O"))}");
                     if (limit.HasValue) query.Add($"limit={Math.Clamp(limit.Value, 1, 5000)}");
-                    var path = "/api/admin/telemetry/dashboard" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
+                    var path = "/api/v1/admin/telemetry/dashboard" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
                     using var response = await client.GetAsync(path, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
@@ -343,7 +459,7 @@ internal static class AdminProxyEndpoints
                     if (!string.IsNullOrWhiteSpace(buildId)) query.Add($"buildId={Uri.EscapeDataString(buildId)}");
                     if (!string.IsNullOrWhiteSpace(status)) query.Add($"status={Uri.EscapeDataString(status)}");
                     if (limit.HasValue) query.Add($"limit={Math.Clamp(limit.Value, 1, 500)}");
-                    var path = "/api/admin/liveops/feedback" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
+                    var path = "/api/v1/admin/liveops/feedback" + (query.Count == 0 ? "" : "?" + string.Join("&", query));
                     using var response = await client.GetAsync(path, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
@@ -366,7 +482,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.PostAsJsonAsync("/api/admin/liveops/feedback", request, cancellationToken);
+                    using var response = await client.PostAsJsonAsync("/api/v1/admin/liveops/feedback", request, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -388,7 +504,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.PutAsJsonAsync($"/api/admin/liveops/feedback/{id}", request, cancellationToken);
+                    using var response = await client.PutAsJsonAsync($"/api/v1/admin/liveops/feedback/{id}", request, cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
                     return Results.Content(body, response.Content.Headers.ContentType?.ToString() ?? "application/json", Encoding.UTF8,
                         (int)response.StatusCode);
@@ -423,7 +539,7 @@ internal static class AdminProxyEndpoints
                         return Results.NotFound(new { accepted = false, message = "No active session is available." });
 
                     using var response = await client.PostAsync(
-                        $"/api/admin/sessions/{Uri.EscapeDataString(sessionId)}/disconnect?role={Uri.EscapeDataString(role)}",
+                        $"/api/v1/admin/sessions/{Uri.EscapeDataString(sessionId)}/disconnect?role={Uri.EscapeDataString(role)}",
                         content: null,
                         cancellationToken);
                     var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -459,7 +575,7 @@ internal static class AdminProxyEndpoints
                 DashboardDataFetcher.ApplyApiTokenIfConfigured(client, adminApiAuth);
                 try
                 {
-                    using var response = await client.PostAsJsonAsync($"/api/admin/feature-flags/{key}", body, cancellationToken);
+                    using var response = await client.PostAsJsonAsync($"/api/v1/admin/feature-flags/{key}", body, cancellationToken);
                     if (!response.IsSuccessStatusCode)
                         return Results.Problem($"API returned {(int)response.StatusCode}");
                     return Results.Ok(new { key, value = body.Value, applied = true });

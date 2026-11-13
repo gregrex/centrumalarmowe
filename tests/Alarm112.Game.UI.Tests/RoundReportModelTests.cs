@@ -133,4 +133,32 @@ public class RoundReportModelTests
         Assert.Equal("naruszen", RoundReportModel.BreachWord(12));
         Assert.Equal("naruszenia", RoundReportModel.BreachWord(22));
     }
+
+    [Fact]
+    public void Build_Narrative_ProducesHighlightLines()
+    {
+        var flow = new RoundFlowModel();
+        flow.Start("n1");
+        flow.BeginActive();
+        flow.BeginRecovery();
+        flow.FinishWithServerGrade(new RoundGrade('A', 3, RoundOutcome.Success, null), 0,
+            "Szybkie rozdzielenie sil", "Pozna reakcja na eskalacje");
+
+        var model = new RoundReportModel();
+        model.Build(flow);
+
+        Assert.Equal(new[]
+        {
+            "NAJLEPSZY MOMENT: Szybkie rozdzielenie sil",
+            "NAJWEKSZE RYZYKO: Pozna reakcja na eskalacje"
+        }, model.HighlightLines);
+    }
+
+    [Fact]
+    public void Build_NoNarrative_HighlightsEmpty()
+    {
+        var model = new RoundReportModel();
+        model.Build(Finished(new GradingInputs(900, 3, 3, 0, 0, true, 1)));
+        Assert.Empty(model.HighlightLines);
+    }
 }

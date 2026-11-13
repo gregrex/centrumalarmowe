@@ -6,4 +6,5 @@ public sealed record LobbyPlayerDto(
     string RoleId,
     bool IsBot,
     bool IsReady,
-    bool IsConnected);
+    bool IsConnected,
+    DateTimeOffset? LastSeenUtc = null);

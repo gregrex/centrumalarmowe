@@ -23,6 +23,6 @@ echo "[smoke] API health/ready through Caddy"
 curl -fsS "https://${DOMAIN}/health/ready" >/dev/null
 
 echo "[smoke] API route through Caddy"
-curl -fsS "https://${DOMAIN}/api/reference-data" >/dev/null
+curl -fsS "https://${DOMAIN}/api/v1/reference-data" >/dev/null
 
 echo "[smoke] OK"

@@ -84,16 +84,16 @@ public static class HudEndpoints
                 Results.Ok(await svc.GetNearFinalSliceFlowAsync(ct)));
 
         // ── V26: Operator intake + Dispatcher unit cooldowns ──────────────────
-        app.MapGet("/api/v26/operator-intake/demo",
+        app.MapGet("/api/operator-intake/demo",
             async (string? missionId, [FromServices] IOperationsBoardService svc, CancellationToken ct) =>
                 Results.Ok(await svc.GetOperatorIntakeStateAsync(missionId, ct)));
 
-        app.MapGet("/api/v26/dispatcher-units-cooldown/demo",
+        app.MapGet("/api/dispatcher-units-cooldown/demo",
             async (string? missionId, [FromServices] IOperationsBoardService svc, CancellationToken ct) =>
                 Results.Ok(await svc.GetDispatcherUnitCooldownsAsync(missionId, ct)));
 
         // ── V26: Session-based HUD endpoints (live data from session store) ───
-        app.MapGet("/api/v26/operator-intake/{sessionId}",
+        app.MapGet("/api/operator-intake/{sessionId}",
             async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
                    [FromServices] ISessionService sessionService, CancellationToken ct) =>
             {
@@ -102,7 +102,7 @@ public static class HudEndpoints
                 return Results.Ok(await svc.GetOperatorIntakeFromSessionAsync(sessionId, ct));
             });
 
-        app.MapGet("/api/v26/dispatcher-status/{sessionId}",
+        app.MapGet("/api/dispatcher-status/{sessionId}",
             async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
                    [FromServices] ISessionService sessionService, CancellationToken ct) =>
             {
@@ -112,7 +112,7 @@ public static class HudEndpoints
             });
 
         // ── V26: Showcase session start ───────────────────────────────────────
-        app.MapPost("/api/v26/showcase/start",
+        app.MapPost("/api/showcase/start",
             async (HttpContext context, [FromServices] ISessionService sessionSvc,
                    [FromServices] ISessionMembershipStore memberships, CancellationToken ct) =>
             {
@@ -126,15 +126,15 @@ public static class HudEndpoints
                     state        = snapshot.State,
                     incidentCount = snapshot.Incidents.Count,
                     unitCount    = snapshot.Units.Count,
-                    operatorHudUrl      = $"/api/v26/operator-intake/{snapshot.SessionId}",
-                    dispatcherHudUrl    = $"/api/v26/dispatcher-status/{snapshot.SessionId}",
-                    coordinatorHudUrl   = $"/api/v26/coordinator-status/{snapshot.SessionId}",
-                    crisisHudUrl        = $"/api/v26/crisis-status/{snapshot.SessionId}"
+                    operatorHudUrl      = $"/api/v1/operator-intake/{snapshot.SessionId}",
+                    dispatcherHudUrl    = $"/api/v1/dispatcher-status/{snapshot.SessionId}",
+                    coordinatorHudUrl   = $"/api/v1/coordinator-status/{snapshot.SessionId}",
+                    crisisHudUrl        = $"/api/v1/crisis-status/{snapshot.SessionId}"
                 });
             }).RequireRateLimiting("fixed");
 
         // ── V26: Coordinator + Crisis Officer session-based views ─────────────
-        app.MapGet("/api/v26/coordinator-status/{sessionId}",
+        app.MapGet("/api/coordinator-status/{sessionId}",
             async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
                    [FromServices] ISessionService sessionService, CancellationToken ct) =>
             {
@@ -143,7 +143,7 @@ public static class HudEndpoints
                 return Results.Ok(await svc.GetCoordinatorStatusFromSessionAsync(sessionId, ct));
             });
 
-        app.MapGet("/api/v26/crisis-status/{sessionId}",
+        app.MapGet("/api/crisis-status/{sessionId}",
             async (HttpContext context, string sessionId, [FromServices] IOperationsBoardService svc,
                    [FromServices] ISessionService sessionService, CancellationToken ct) =>
             {
@@ -153,7 +153,7 @@ public static class HudEndpoints
             });
 
         // ── V26: Bot activity log ─────────────────────────────────────────────
-        app.MapGet("/api/v26/bot-activity/{sessionId}",
+        app.MapGet("/api/bot-activity/{sessionId}",
             async (HttpContext context, string sessionId, [FromServices] IBotActionLog log,
                    [FromServices] ISessionService sessionService, CancellationToken ct) =>
             {
@@ -164,7 +164,7 @@ public static class HudEndpoints
             });
 
         // ── V26: Bugfix freeze — live status ──────────────────────────────────
-        app.MapGet("/api/v26/bugfix-freeze",
+        app.MapGet("/api/bugfix-freeze",
             async ([FromServices] IRealAndroidBuildService svc, CancellationToken ct) =>
                 Results.Ok(await svc.GetBugfixFreezeAsync(ct)));
 

@@ -21,7 +21,7 @@ internal static class ServiceCollectionExtensions
     {
         var dataRoot = Path.GetFullPath(
             Path.Combine(contentRootPath, configuration["ContentBundles:DataRoot"] ?? "../../data"));
-        services.AddSingleton<IContentBundleLoader>(_ => new JsonContentBundleLoader(dataRoot));
+        services.AddSingleton<IContentBundleLoader>(sp => new JsonContentBundleLoader(dataRoot, sp.GetService<IAdminContentWorkflowStore>()));
 
         var pgConnStr = configuration.GetConnectionString("Main");
         var usingPostgres = !string.IsNullOrWhiteSpace(pgConnStr);
@@ -83,11 +83,13 @@ internal static class ServiceCollectionExtensions
         else
             services.AddSingleton<IConnectionRegistry, InMemoryConnectionRegistry>();
         services.AddSingleton<IReferenceDataService, ReferenceDataService>();
+        services.AddSingleton<ILobbyStore, InMemoryLobbyStore>();
+        services.AddSingleton(new LobbyPresenceOptions(configuration.GetValue("Lobby:ReconnectWindowSeconds", LobbyPresenceOptions.DefaultReconnectWindowSeconds)));
         services.AddSingleton<ILobbyService, LobbyService>();
         services.AddSingleton<IContentValidationService, ContentValidationService>();
         services.AddSingleton<AdminScenarioCatalogService>();
         services.AddSingleton<IAdminScenarioCatalogService>(sp => sp.GetRequiredService<AdminScenarioCatalogService>());
-        services.AddSingleton<IAdminOperationsCatalogService, AdminOperationsCatalogService>();
+        services.AddSingleton<IAdminOperationsCatalogService>(sp => new AdminOperationsCatalogService(sp.GetRequiredService<IContentBundleLoader>(), sp.GetService<IAdminContentWorkflowStore>()));
         services.AddSingleton<IAdminRuntimeTelemetryService, AdminRuntimeTelemetryService>();
         services.AddSingleton<AdminContentWorkflowService>();
         services.AddSingleton<IAdminContentWorkflowService>(sp => sp.GetRequiredService<AdminContentWorkflowService>());
@@ -100,6 +102,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ITelemetryService, TelemetryService>();
         services.AddSingleton<IQuickPlayService, QuickPlayService>();
         services.AddSingleton<ICityMapService, CityMapService>();
+        services.AddSingleton<IIncidentCategoryCatalog>(sp => new IncidentCategoryCatalog(sp.GetRequiredService<IContentBundleLoader>()));
         services.AddSingleton<IOperationsBoardService, OperationsBoardService>();
         if (hasRedis)
             services.AddSingleton<ISharedActionStateStore, RedisSharedActionStateStore>();
@@ -160,6 +163,8 @@ internal static class ServiceCollectionExtensions
         // environment. Keep the read-only checklist available even when the
         // broader internal review-build endpoints remain DevTools-only.
         services.AddSingleton<IRealAndroidBuildService, RealAndroidBuildService>();
+        services.AddSingleton<ApiVersionUsageTracker>();
+        services.AddHostedService<ApiVersionUsageReportHostedService>();
         services.AddHostedService<BotTickHostedService>();
         services.AddHostedService<SessionCleanupHostedService>();
         services.AddHostedService<TelemetryRetentionHostedService>();

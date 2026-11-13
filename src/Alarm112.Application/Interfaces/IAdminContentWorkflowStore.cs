@@ -8,6 +8,10 @@ public interface IAdminContentWorkflowStore
         string bundleKey,
         CancellationToken cancellationToken = default);
 
+    Task<AdminContentVersionRecord?> GetReleasedVersionAsync(
+        string bundleKey,
+        CancellationToken cancellationToken = default);
+
     Task<long> CreateDraftAsync(
         string bundleKey,
         string revision,

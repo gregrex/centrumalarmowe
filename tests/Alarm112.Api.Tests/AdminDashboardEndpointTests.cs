@@ -308,6 +308,19 @@ public sealed class AdminDashboardEndpointTests
 
             var app = builder.Build();
 
+            app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path.Value;
+                if (path is not null && path.StartsWith("/api/v1/", StringComparison.Ordinal))
+                {
+                    context.Request.Path = "/api" + path[("/api/v1").Length..];
+                }
+
+                await next();
+            });
+
+            app.UseRouting();
+
             app.MapGet("/health", () => Results.Ok(new
             {
                 ok = true,

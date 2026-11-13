@@ -115,9 +115,11 @@ Sprawdź: profil `conservative` ma próg `3`. Zmień na `balanced` lub `aggressi
 1. Dodaj obiekt do tablicy `profiles` w `data/config/bot_profiles.json`
 2. Ustaw unikalne `id` (np. `"bot-delta"`)
 3. Wybierz `style` z: `conservative`, `balanced`, `aggressive`
-4. **Restart API** — profile są ładowane raz przy pierwszym tiku (lazy cache w `_profiles`)
+4. **Hot-reload** — po opublikowaniu wersji `Released` w CMS runtime wczytuje politykę bota z CMS zamiast pliku (R2.4 DONE, brak trwałego cache)
 
-Uwaga: zmiana profilu nie wymaga przebudowy aplikacji. Wystarczy restart serwera.
+Uwaga: zmianę w `data/config/bot_profiles.json` można wprowadzić restartem, ale po opublikowaniu wersji `Released` w CMS polityka wchodzi na żywo, bez restartu.
+
+Powiązane (R2.2): encję `bots` można edytować i publikować przez workflow CMS (`bot_profiles.json` jako bundle `config/bot_profiles.json`), z walidacją `style`, `riskTolerance` i `cooldownMs` w `ContentBundleSchemaRules`. Publikacja zmienia odczyt w panelu admina i katalogu operacji ORAZ politykę bota w runtime (R2.4 DONE): `JsonContentBundleLoader` odczytuje wersję `Released` z workflow store zamiast pliku i odświeża cache przy zmianie wersji, a `BotDirector`/`SharedActionCoordinator` nie trzymają już trwałego cache profili. Straznik: `tests/Alarm112.Api.Tests/BotPolicyHotReloadTests.cs`.
 
 ---
 

@@ -6,7 +6,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $checks = @(
     @{ Path = "client-stride/Alarm112.Game/Scripts/Telemetry/ClientTelemetryClient.cs"; Pattern = "ConsentGranted"; Name = "Stride telemetry client is consent-gated" },
     @{ Path = "client-stride/Alarm112.Game/Scripts/Network/SessionNetworkClient.cs"; Pattern = "TelemetryUrl|SetTelemetryConsent|ClaimRoleAsync|client.action.sent"; Name = "Stride network client wires telemetry and role claim" },
-    @{ Path = "client-stride/Alarm112.Web/AlarmApiClient.cs"; Pattern = "TelemetryConsentGranted|/api/telemetry/events"; Name = "Blazor client wires telemetry endpoint" },
+    @{ Path = "client-stride/Alarm112.Web/AlarmApiClient.cs"; Pattern = "TelemetryConsentGranted|/api/v1/telemetry/events"; Name = "Blazor client wires telemetry endpoint" },
     @{ Path = "client-stride/Alarm112.Web/Pages/Index.razor"; Pattern = "telemetryConsent|Zgoda na anonimową telemetrię"; Name = "Blazor client exposes consent control" },
     @{ Path = "client-stride/Alarm112.Android/Properties/AndroidManifest.xml"; Pattern = "android.permission.INTERNET"; Name = "Mobile client can reach API" }
 )

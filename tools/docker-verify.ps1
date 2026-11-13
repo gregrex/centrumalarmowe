@@ -102,8 +102,8 @@ try {
     Write-Step "Smoke: key API endpoints"
     $endpoints = @(
         "/health",
-        "/api/reference-data",
-        "/api/home-hub"
+        "/api/v1/reference-data",
+        "/api/v1/home-hub"
     )
     foreach ($ep in $endpoints) {
         try {
@@ -117,12 +117,12 @@ try {
 
     Write-Step "Smoke: real session action flow"
     try {
-        $created = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/sessions/demo" -TimeoutSec 5 -ErrorAction Stop
+        $created = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/v1/sessions/demo" -TimeoutSec 5 -ErrorAction Stop
         $sessionId = [string]$created.sessionId
         if ([string]::IsNullOrWhiteSpace($sessionId)) {
             Write-Fail "session flow → missing sessionId from demo session response"
         } else {
-            $snapshot = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/sessions/$sessionId" -TimeoutSec 5 -ErrorAction Stop
+            $snapshot = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/v1/sessions/$sessionId" -TimeoutSec 5 -ErrorAction Stop
             $incident = $snapshot.incidents | Where-Object { $_.status -eq "pending" } | Select-Object -First 1
             $unit = $snapshot.units | Where-Object { $_.status -eq "available" } | Select-Object -First 1
 
@@ -138,11 +138,11 @@ try {
                     correlationId = [guid]::NewGuid().ToString("N")
                 } | ConvertTo-Json -Compress
 
-                $actionResult = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/sessions/$sessionId/actions" -ContentType "application/json" -Body $actionBody -TimeoutSec 5 -ErrorAction Stop
+                $actionResult = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/v1/sessions/$sessionId/actions" -ContentType "application/json" -Body $actionBody -TimeoutSec 5 -ErrorAction Stop
                 if ($actionResult.success -ne $true) {
                     Write-Fail "session flow → dispatch action returned unsuccessful result"
                 } else {
-                    $updatedSnapshot = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/sessions/$sessionId" -TimeoutSec 5 -ErrorAction Stop
+                    $updatedSnapshot = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/v1/sessions/$sessionId" -TimeoutSec 5 -ErrorAction Stop
                     $updatedIncident = $updatedSnapshot.incidents | Where-Object { $_.incidentId -eq $incident.incidentId } | Select-Object -First 1
                     $updatedUnit = $updatedSnapshot.units | Where-Object { $_.unitId -eq $unit.unitId } | Select-Object -First 1
 
@@ -170,11 +170,11 @@ try {
             buildId = "docker-verify"
             consentGranted = $true
         } | ConvertTo-Json -Compress
-        $telemetry = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/telemetry/events" -ContentType "application/json" -Body $telemetryBody -TimeoutSec 5 -ErrorAction Stop
+        $telemetry = Invoke-RestMethod -Method POST -Uri "http://localhost:$apiPort/api/v1/telemetry/events" -ContentType "application/json" -Body $telemetryBody -TimeoutSec 5 -ErrorAction Stop
         if ($telemetry.accepted -ne $true) { throw "telemetry event was not accepted" }
-        $dashboard = Invoke-RestMethod -Uri "http://localhost:$apiPort/api/admin/telemetry/dashboard?limit=50" -TimeoutSec 5 -ErrorAction Stop
+        $dashboard = Invoke-RestMethod -Uri "http://localhost:$apiPort/api/v1/admin/telemetry/dashboard?limit=50" -TimeoutSec 5 -ErrorAction Stop
         if ($dashboard.totalEvents -lt 1) { throw "telemetry dashboard returned no events" }
-        $feedback = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/admin/liveops/feedback?limit=50" -TimeoutSec 5 -ErrorAction Stop
+        $feedback = Invoke-RestMethod -Method GET -Uri "http://localhost:$apiPort/api/v1/admin/liveops/feedback?limit=50" -TimeoutSec 5 -ErrorAction Stop
         if ($null -eq $feedback) { throw "LiveOps feedback endpoint returned null" }
         Write-Ok "telemetry event, dashboard and LiveOps queue"
     } catch {
