@@ -4,6 +4,20 @@
 
 ---
 
+## [v100] - 2026-11-13 - Commit skumulowanych warstw v73-v97 + usuwanie legacy (K5)
+
+- Zakres: tura porzadkowa decyzja usera (K5 = porzadki wykonaj). Commit 57b6678 wkłada do historii skumulowane warstwy v73-v97 (API/UI/klient/tools/data, 169 zmian w drzewie) wraz z dokumentacja v98-v99. Commit 32aa2f2 usuwa katalogi legacy game/, play/, bots/, server/, admin-panel/ i plik koniec, zastapione przez src/ oraz client-stride/.
+
+- Bezpieczenstwo: usuniecie wykonanie przez git rm -r (operacja w historii, odwracalna). Katalog server/ doczyszczony rowniez z dysku (pozostalosc node_modules). Aktywne Alarm112.sln wskazuje wylacznie src/ i tests/ - zadna usunieta sciezka nie byla referencowana, dlatego usuniecie nie ruszylo kodu.
+
+- Autorytet zaleznosci: docs/deployment/release-inputs.json pole legacyExcluded zachowane (serwery CI nadal odrzucaja te sciezki w paczkach, mimo ze katalogow juz nie ma w drzewie).
+
+- Pomiar biezacy po K5 (swieze, locale PL): dotnet build Alarm112.sln -c Release = 0 bledow / 0 ostrzezen; dotnet test tests/Alarm112.Api.Tests -c Release = 586/586; dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725.
+
+- Weryfikacja pokrycia (niezalezne przeliczenie ciala macierzy): 106 wierszy = 101 DONE / 4 PARTIAL / 1 MISSING, zgodnie z tabela RAZEM w docs/REQUIREMENTS_COVERAGE_MATRIX.md:197.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git na tej maszynie). Stan drzewa po K5 = czysty, HEAD 32aa2f2. Sekrety: w historii i drzewie repo brak wartosci sekretnych (git log -S nie zwraca trafien), config trzyma sekrety przez zmienne srodowiska. Dalej = R3 (wdrozenie na gbcom2, zgoda usera otrzymana) i R4 (emulator zamiast fizycznego urzadzenia).
+
 ## [v99] - 2026-11-13 - Aktualizacja metryk PLAN + literowka (docs-only)
 
 - Zakres: tura porzadkowa dokumentacji (bez zmian w kodzie). Zamknieto dlug dokumentacyjny wskazany w docs/PLAN-DOKONCZENIA-PROJEKTU.md:70 - przestarzala sekcja Status i mierniki (stan po v61) z nieaktualnymi liczbami (451/451 API, 243/243 UI) zastapiona zwartym blokiem stan po v98 z aktualnymi, zweryfikowanymi miernikami; PLAN nie duplikuje juz logu per-wersji (jedno zrodlo historii to docs/CHANGELOG.md).

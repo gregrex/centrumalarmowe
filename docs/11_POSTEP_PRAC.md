@@ -1594,3 +1594,17 @@
 - Dokumentacja: docs/PLAN-DOKONCZENIA-PROJEKTU.md (sekcja metryk); docs/REQUIREMENTS_COVERAGE_MATRIX.md:211 (literowka); docs/CHANGELOG.md [v99]; docs/FILE_INDEX.md sekcja V99; ten plik Sesja 91.
 
 - Uwagi: kod nietkniety (UI 725/725, build 0/0, API 544/544); push NIE wykonany; v73-v99 w drzewie. Pelna oś postepu = R3 (zapis na gbcom2, wymaga ZGODY usera); R4 sprzet, R5 decyzje biznesowe. v99 = docs-only.
+## Sesja 92 - v100 K5 commit skumulowany + usuwanie legacy - OK
+
+- Stan startu: po v99 w drzewie (bez commita) lezaly skumulowane warstwy v73-v97 z dokumentacja v98-v99. User wydal zgode K5 = porzadki wykonaj.
+
+- Decyzja: dwa commity. 57b6678 = warstwy v73-v97 plus dokumentacja v98-v99 (169 zmian). 32aa2f2 = K5, usuniecie katalogow legacy game/, play/, bots/, server/, admin-panel/ i pliku koniec przez git rm -r, dzieki czemu usuniecie pozostaje odwracalne w historii.
+
+- Weryfikacja przed usunieciem: Alarm112.sln referencje tylko src/ i tests/; legacyExcluded w docs/deployment/release-inputs.json pokrywal usuwane sciezki; zadna aktywna sciezka builda nie wskazywala na legacy.
+
+- Po K5: drzewo czyste (git status = 0), HEAD 32aa2f2. Pomiar: build Alarm112.sln -c Release 0 bledow / 0 ostrzezen, API 586/586, UI 725/725. Sekrety w historii i drzewie: brak (git log -S bez trafien), config trzyma sekrety przez zmienne srodowiska.
+
+- Dokumentacja: docs/CHANGELOG.md [v100]; docs/FILE_INDEX.md sekcja V100 i korekta wpisu o usunietych katalogach legacy; docs/PLAN-DOKONCZENIA-PROJEKTU.md sekcja metryk na stan po v100; ten plik Sesja 92.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin na tej maszynie). Zgody usera w tej turze: R3 = deploy na gbcom2, R4 = emulator, rotacja sekretow = tak. v100 = tura porzadkowa (K5), kod nietkniety.
+

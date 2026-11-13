@@ -1638,7 +1638,7 @@
 - Migracja AdminWeb: `src/Alarm112.AdminWeb/Services/DashboardDataFetcher.cs:1` (16 linii `/api/v1/`, w tym `/api/v1/bot-activity/{sessionId}` zamiast `v26`), `src/Alarm112.AdminWeb/Endpoints/AdminProxyEndpoints.cs:1` (22 linie sciezek wyjsciowych do API; trasy wlasne panelu nietkniete), `src/Alarm112.AdminWeb/Templates/Dashboard.html:1` (19), `src/Alarm112.AdminWeb/Templates/UserDashboard.html:1` (6), `src/Alarm112.AdminWeb/wwwroot/js/admin.js:274` (`window.API_BASE` plus `/api/v1/content/validate`).
 - Migracja narzedzi: `tools/docker-verify.ps1:1` (9), `tools/verify-running.ps1:1` (3), `tools/smoke-prod.sh:1` (1), `tools/k6/load-test.js:1` (5, w tym `v26` na `v1`), `tools/boot-local.sh:1` (1), `tools/boot-local.ps1:1` (1), `tools/client-contract-check.ps1:1` (wzorzec kontraktu `/api/v1/telemetry/events`).
 - Migracja e2e: `tests/e2e/tests/api/sessions.spec.ts:1` (28 linii), `tests/e2e/tests/api/content.spec.ts:1` (24), `tests/e2e/tests/api/validation.spec.ts:1` (17), `tests/e2e/tests/api/lobby.spec.ts:1` (10), `tests/e2e/tests/api/flow.spec.ts:1` (8), `tests/e2e/tests/api/errors.spec.ts:1` (6), `tests/e2e/tests/admin/admin-panel.spec.ts:1` (5). `tests/e2e/tests/admin/login.spec.ts:54` swiadomie zostaje na `/api/admin/sessions`, bo to bramka AdminWeb, nie API.
-- Uwaga: swiadomie niemigrowane (potwierdzone zielona baza 517/517). Definicje tras `src/Alarm112.Api/Endpoints/*` sa bez prefiksu wersji; `src/Alarm112.Api/Middleware/RedisRateLimiterMiddleware.cs:35` matchuje sciezki po rewrite; `src/Alarm112.Infrastructure/Relay/RelayClient.cs` bije w API zewnetrznego relaya gbcom; skrypty panelu `src/Alarm112.AdminWeb/wwwroot/js/user-dashboard.js:278`, `src/Alarm112.AdminWeb/wwwroot/js/operations-dashboard.js:24`, `src/Alarm112.AdminWeb/wwwroot/js/landing.js:47` korzystaja z tras wlasnych AdminWeb; `tests/Alarm112.Api.Tests/ApiVersioningTests.cs` i `tests/Alarm112.Api.Tests/SecurityEndpointTests.cs` testuja aliasy celowo; archiwalne `tools/smoke-v*` i `tools/smoke-rbac-v26.ps1`; route Caddy `@api path /api/*`; `wwwroot/robots.txt`; legacy katalogi `game/ play/ bots/ server/ admin-panel/`.
+- Uwaga: swiadomie niemigrowane (potwierdzone zielona baza 517/517). Definicje tras `src/Alarm112.Api/Endpoints/*` sa bez prefiksu wersji; `src/Alarm112.Api/Middleware/RedisRateLimiterMiddleware.cs:35` matchuje sciezki po rewrite; `src/Alarm112.Infrastructure/Relay/RelayClient.cs` bije w API zewnetrznego relaya gbcom; skrypty panelu `src/Alarm112.AdminWeb/wwwroot/js/user-dashboard.js:278`, `src/Alarm112.AdminWeb/wwwroot/js/operations-dashboard.js:24`, `src/Alarm112.AdminWeb/wwwroot/js/landing.js:47` korzystaja z tras wlasnych AdminWeb; `tests/Alarm112.Api.Tests/ApiVersioningTests.cs` i `tests/Alarm112.Api.Tests/SecurityEndpointTests.cs` testuja aliasy celowo; archiwalne `tools/smoke-v*` i `tools/smoke-rbac-v26.ps1`; route Caddy `@api path /api/*`; `wwwroot/robots.txt`; legacy katalogi `game/ play/ bots/ server/ admin-panel/` usuniete z repo w v100 (K5).
 ## V82 additions (gotowosc graczy i presence lobby w API, R2.9)
 - `src/Alarm112.Contracts/LobbyReadyRequestDto.cs:1` - NOWY request gotowosci (`IsReady`).
 - `src/Alarm112.Contracts/LobbyHeartbeatRequestDto.cs:1` - NOWY request serca (pole rezerwowe na przyszle dane diagnostyczne).
@@ -1883,3 +1883,14 @@
 - `docs/CHANGELOG.md:7` - NOWY blok [v99] (docs-only).
 
 - Uwaga: v99 = tura porzadkowa (docs-only), kod nietkniety; UI 725/725, build 0/0, API 544/544 bez zmian. Push NIE wykonany. Dalej = R3 (zapis na gbcom2, wymaga ZGODY usera).
+## V100 additions (K5: commit skumulowany + usuwanie legacy)
+
+- Commit 57b6678 (skumulowane warstwy v73-v97 + dokumentacja v98-v99) i commit 32aa2f2 (K5: usuniete katalogi legacy game/, play/, bots/, server/, admin-panel/, plik koniec). HEAD = 32aa2f2, drzewo czyste.
+
+- Alarm112.sln: po K5 bez zmian (referencje tylko src/ i tests/), wiec usuniete katalogi nie byly elementem builda. docs/deployment/release-inputs.json legacyExcluded pozostaje jako straznik paczek CI.
+
+- `docs/FILE_INDEX.md` - usuniete odwolanie do nieistniejacych katalogow legacy w wpisie o trasach API (V100).
+
+- Pomiar po K5: build Release 0/0, API 586/586, UI 725/725; pokrycie 101/4/1 przeliczone niezaleznie.
+
+- Uwagi: push NIE wykonany (brak uwierzytelnienia do origin). Dalej = R3 wdrozenie na gbcom2 (zgoda usera) i R4 emulator.
