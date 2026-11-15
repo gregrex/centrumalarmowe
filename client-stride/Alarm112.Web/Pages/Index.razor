@@ -1,6 +1,8 @@
 @page "/"
 @inject AlarmApiClient Api
 @inject SessionHubClient Hub
+@inject PlayerAuthClient Auth
+@inject PlayerAuthState AuthState
 @implements IDisposable
 
 <PageTitle>112 / Stanowisko operatora</PageTitle>
@@ -10,6 +12,36 @@
         <p class="eyebrow">DYŻUR DEMO · CENTRUM MIASTA</p>
         <h1>Każda sekunda<br /><em>ma znaczenie.</em></h1>
         <p class="hero-copy">Wspólny dyżur dla operatora, dyspozytora i zespołu kryzysowego. Rozpocznij sesję demo i przejmij centrum miasta.</p>
+        <div class="auth-panel">
+            <div class="auth-kicker">KONTO OPERATORA <span>4 ROLE</span></div>
+            @if (AuthState.IsAuthenticated)
+            {
+                <p class="auth-account"><span>ZALOGOWANY</span> <b>@AuthState.AccountLabel</b></p>
+                <button class="ghost-cta" @onclick="LogoutAsync" disabled="@authBusy">WYLOGUJ</button>
+            }
+            else
+            {
+                <input class="auth-input" type="text" placeholder="LOGIN" autocomplete="username" @bind="usernameInput" @bind:event="oninput" disabled="@authBusy" aria-label="Login operatora" />
+                <input class="auth-input" type="password" placeholder="HASLO" autocomplete="current-password" @bind="passwordInput" @bind:event="oninput" disabled="@authBusy" aria-label="Haslo operatora" />
+                <label class="auth-role">
+                    <span>ROLE NA DYZURZE</span>
+                    <select @bind="selectedRole" disabled="@authBusy">
+                        <option value="CallOperator">Operator 112</option>
+                        <option value="Dispatcher">Dyspozytor</option>
+                        <option value="OperationsCoordinator">Koordynator operacji</option>
+                        <option value="CrisisOfficer">Sztab kryzysowy</option>
+                    </select>
+                </label>
+                <div class="auth-actions">
+                    <button class="ghost-cta" @onclick="RegisterAsync" disabled="@authBusy">ZALOZ KONTO</button>
+                    <button class="ghost-cta" @onclick="LoginAsync" disabled="@authBusy">ZALOGUJ</button>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(authMessage))
+            {
+                <p class="auth-message">@authMessage</p>
+            }
+        </div>
         <button class="primary-cta" @onclick="StartSessionAsync" disabled="@busy" aria-busy="@busy">
             @(busy ? "URUCHAMIAM…" : "ROZPOCZNIJ DYŻUR") <span aria-hidden="true">↗</span>
         </button>
@@ -61,8 +93,102 @@
     private bool realtimeConnected;
     private string? errorMessage;
     private string? selectedIncidentId;
+    private string usernameInput = string.Empty;
+    private string passwordInput = string.Empty;
+    private string selectedRole = "Dispatcher";
+    private bool authBusy;
+    private string? authMessage;
     private PeriodicTimer? timer;
     private CancellationTokenSource? refreshCts;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        AuthState.Changed += OnAuthStateChanged;
+        await Auth.RestoreAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnAuthStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task RegisterAsync()
+    {
+        if (authBusy)
+            return;
+
+        authBusy = true;
+        authMessage = null;
+        try
+        {
+            await Auth.RegisterAsync(usernameInput, passwordInput);
+            authMessage = "Konto utworzone i zalogowane."; // restore keeps it across reload
+        }
+        catch (PlayerAuthException ex)
+        {
+            authMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            authMessage = $"Rejestracja nieudana: {ex.Message}";
+        }
+        finally
+        {
+            authBusy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoginAsync()
+    {
+        if (authBusy)
+            return;
+
+        authBusy = true;
+        authMessage = null;
+        try
+        {
+            await Auth.LoginAsync(usernameInput, passwordInput);
+            authMessage = "Zalogowano. Wybierz role i uruchom dyzur.";
+        }
+        catch (PlayerAuthException ex)
+        {
+            authMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            authMessage = $"Logowanie nieudane: {ex.Message}";
+        }
+        finally
+        {
+            authBusy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LogoutAsync()
+    {
+        if (authBusy)
+            return;
+
+        authBusy = true;
+        authMessage = null;
+        try
+        {
+            await Auth.LogoutAsync();
+            authMessage = "Wylogowano.";
+        }
+        catch (Exception ex)
+        {
+            authMessage = $"Wylogowanie nieudane: {ex.Message}";
+        }
+        finally
+        {
+            authBusy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private void SelectIncident(string incidentId) => selectedIncidentId = incidentId;
 
@@ -79,7 +205,7 @@
 
         try
         {
-            session = await Api.CreateDemoSessionAsync()
+            session = await Api.CreateDemoSessionAsync(selectedRole)
                 ?? throw new InvalidOperationException("Serwer zwrócił pusty snapshot sesji.");
             selectedIncidentId = session.Incidents.FirstOrDefault()?.IncidentId;
 
@@ -88,7 +214,7 @@
             Hub.SnapshotInvalidated += RefreshFromHubAsync;
             Hub.ConnectionStateChanged += OnConnectionStateChanged;
 
-            await Hub.ConnectAsync(session.SessionId, "Dispatcher");
+            await Hub.ConnectAsync(session.SessionId, selectedRole);
             realtimeConnected = Hub.IsConnected;
             await Api.TrackAsync("web.session.started", session.SessionId, "start", true);
             StartRefresh();
@@ -159,8 +285,8 @@
             var result = await Api.DispatchAsync(new DispatchActionDto
             {
                 SessionId = session.SessionId,
-                ActorId = "web-operator",
-                ActorRole = "Dispatcher",
+                ActorId = AuthState.AccountId ?? "web-operator",
+                ActorRole = selectedRole,
                 ActionType = "assign",
                 UnitId = unitId,
                 IncidentId = incidentId,
@@ -199,6 +325,7 @@
 
     public void Dispose()
     {
+        AuthState.Changed -= OnAuthStateChanged;
         Hub.SnapshotInvalidated -= RefreshFromHubAsync;
         Hub.ConnectionStateChanged -= OnConnectionStateChanged;
         refreshCts?.Cancel();

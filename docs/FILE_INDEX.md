@@ -1988,5 +1988,58 @@
 
 - Mierniki po v106: build Alarm112.sln -c Release 0 bledow / 0 ostrzezen; dotnet test tests/Alarm112.Api.Tests -c Release = 616/616 (poprzednio 586); dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725; bash tools/android-build-check.sh = 18 OK / 0 warnings / 0 failures. Kontrakt API wciaz v26 (src/Alarm112.Api/OperationalHealth.cs:10, src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242).
 
-- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git). Produkcyjnie monetyzacja zostaje zamknieta: kill switch, brak produktow Play, brak weryfieria, brak RTDN, brak CMP/UMP i brak kont graczy (R6, src/Alarm112.Api/Endpoints/AuthEndpoints.cs:18 = wylacznie POST /auth/dev-token).
+- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git). Produkcyjnie monetyzacja zostaje zamknieta: kill switch, brak produktow Play, brak weryfieria, brak RTDN, brak CMP/UMP i brak kont graczy (R6, src/Alarm112.Api/Endpoints/AuthEndpoints.cs:18 = wylacznie POST /auth/dev-token). AKTUALIZACJA po v107: klient web MA panel logowania i konta w API (db/schema/028_player_accounts.sql, trasy /api/accounts/*), wiec wadium R6 lezy w wdrozeniu migracji 028 oraz w decyzjach wydawniczych czlowieka.
 
+## V107 additions (R6 konta graczy i logowanie klienta web: PBKDF2, JWT Bearer, panel WASM i most do sesji)
+
+- db/schema/028_player_accounts.sql (19 linii, LF, 1157 B, BOM NIE, CJK 0) - tabela player_accounts: account_id varchar(64) klucz glowny, username varchar(32), display_name varchar(64), password_hash varchar(200) z checkem like pbkdf2 i dlugosci 20-200, created_at_utc, last_login_at_utc null, audit_data jsonb; unikalnosc uq_player_accounts_username oraz indeks czesciowy ix_player_accounts_last_login. Role NIE trafiaja do bazy. NIE WDROZONA na gbcom2.
+
+- src/Alarm112.Api/Endpoints/AccountEndpoints.cs (116 linii, CRLF, 5415 B, BOM NIE, CJK 0) - POST /api/accounts/register :21 z 201 Created na /api/accounts/me :31, mapa bledow :33-46, limit fixed :47; POST /api/accounts/login :49 z AuthenticateAsync :58, 401 invalid_credentials :60-61, 500 brak klucza :66, payload :68-75, limit fixed :76; GET /api/accounts/me :78 z 401 subject_required :88 i 404 account_not_found :93; ToPayload :102; LoginTokenLifetime 12 h :17.
+
+- src/Alarm112.Api/Services/AuthTokenIssuer.cs (70 linii, CRLF, 2598 B, BOM NIE, CJK 0) - wydawca JWT: klucz Security:Jwt:SigningKey :14 z minimum 32 B :21, issuer Alarm112.Api :15, audience Alarm112.Client :16, TryIssue :27 z guardem :38, claimy sub :44 i name :45 oraz role :48, SigningCredentials :55, WriteToken :66. Brak nbf i brak refresh tokena.
+
+- src/Alarm112.Application/Interfaces/IPlayerAccountService.cs (16 linii, CRLF, 717 B, BOM NIE, CJK 0) - kontrakt serwisu kont :6-15 bez zaleznosci od HTTP i trwalosci.
+
+- src/Alarm112.Application/Interfaces/IPlayerAccountStore.cs (19 linii, CRLF, 875 B, BOM NIE, CJK 0) - kontrakt trwalosci kont, oddziela aplikacje od Postgresa.
+
+- src/Alarm112.Application/Models/PlayerAccountModels.cs (69 linii, CRLF, 2627 B, BOM NIE, CJK 0) - rejestr DTO kont (register, login, profil, tokeny) bez zaleznosci od Npgsql i EF.
+
+- src/Alarm112.Application/Services/PlayerAccountService.cs (192 linii, CRLF, 7811 B, BOM NIE, CJK 0) - hasla i walidacja: pbkdf2 :19, salt 16 B :20, hash 32 B :21, 200 000 iteracji :22, haslo 10-1024 :23-24, login minimum 3 :25 i regex :28, dummy hash :35 z weryfikacja :100, RegisterAsync :39 z kodami :48 :51 :53 :61 :64, id acct- plus GUID :68, AuthenticateAsync :90 z invalid_credentials :101 i :108 oraz MarkLoginAsync :117, ToProfile :137, normalizacja loginu :140, ksztalt :143, HashPassword :157, RNG :159, Rfc2898DeriveBytes.Pbkdf2 SHA256 :160, format pbkdf2$v2 :161, VerifyPassword :164 z minimalnymi iteracjami :169, FixedTimeEquals :188.
+
+- src/Alarm112.Infrastructure/Persistence/PostgresPlayerAccountStore.cs (159 linii, CRLF, 7323 B, BOM NIE, CJK 0) - trwalosc docelowa na Postgres dla player_accounts.
+
+- src/Alarm112.Infrastructure/Persistence/InMemoryPlayerAccountStore.cs (55 linii, CRLF, 2407 B, BOM NIE, CJK 0) - fallback bez bazy, wybierany w src/Alarm112.Api/ServiceCollectionExtensions.cs:153 gdy brak Postgresa.
+
+- tests/Alarm112.Api.Tests/PlayerAccountLoginTests.cs (302 linii, CRLF, 14247 B, BOM NIE, CJK 0) - 16 metod Fact: ksztalt hasla PBKDF2, brak plaintextu, staly czas weryfikacji, mape bledow 400/401/404/500, claimy sub i role w JWT, brak claimu nbf, trwalosc konta po restarcie.
+
+- client-stride/Alarm112.Web/PlayerAuthClient.cs (207 linii, CRLF, 7646 B, BOM NIE, CJK 0) - klient kont w WASM: klucz localStorage alarm112.player.session :19, register :22, login :32, RestoreAsync :51, LogoutAsync :115, zapis :123-127 i removeItem :141; bledy :61 JSException, :65 InvalidOperationException, :78 JsonException, :108 HttpRequestException, wlasny PlayerAuthException :207.
+
+- client-stride/Alarm112.Web/PlayerAuthState.cs (51 linii, CRLF, 1846 B, BOM NIE, CJK 0) - stan kont Scoped z wydarzeniem Changed; uzywany przez Index.razor oraz SessionHubClient.
+
+- client-stride/Alarm112.Web/PlayerAuthMessageHandler.cs (21 linii, CRLF, 824 B, BOM NIE, CJK 0) - Transient handler dokleja naglowek Authorization do kazdego wywolania AlarmApiClient.
+
+- client-stride/Alarm112.Web/Program.cs (31 linii, CRLF, 1519 B, BOM NIE, CJK 0) - DI klienta: AddHttpClient AlarmApiClient :13 z AddHttpMessageHandler :14, PlayerAuthClient :15, SessionHubClient :16, PlayerAuthState Scoped :17, handler Transient :18, ResolveApiBaseAddress :21-31.
+
+- client-stride/Alarm112.Web/AlarmApiClient.cs (41 linii, CRLF, 1680 B, BOM NIE, CJK 0) - klient REST adaptowany do autoryzowanego transportu.
+
+- client-stride/Alarm112.Web/SessionHubClient.cs (182 linii, CRLF, 6368 B, BOM NIE, CJK 0) - most SignalR: wektor z PlayerAuthState :10, options.AccessTokenProvider jako lambda z Task.FromResult :32-34 bo SignalR 10.x odrzuca Func zwracajace string?.
+
+- client-stride/Alarm112.Web/Pages/Index.razor (336 linii, CRLF, nonAscii 29, 11697 B, BOM NIE, CJK 0) - panel logowania auth-panel :15-44 przed primary-cta :45: auth-input :24, wybor roli :26-34, ZALOZ KONTO :36, ZALOGUJ :37, ZALOGOWANY :19, WYLOGUJ :20, auth-message :42; OnAfterRenderAsync :104 z Changed :109 i RestoreAsync :110; RegisterAsync :116, LoginAsync :143, LogoutAsync :170, StartSessionAsync :201, CreateDemoSessionAsync :208, Hub.ConnectAsync :217; ActorId z AuthState.AccountId :288 i ActorRole :289; Dispose :326 odpina Changed :328.
+
+- client-stride/Alarm112.Web/wwwroot/css/app.css (25 linii, CRLF, 8596 B, BOM NIE, CJK 0) - style panelu: auth-panel :10, auth-kicker :11, auth-input :13, auth-role :16, auth-actions :18, ghost-cta :19, auth-account :22, auth-message :24, @media (max-width:850px) :25.
+
+- src/Alarm112.Api/Program.cs (549 linii, LF, nonAscii 19, 22778 B, BOM NIE, CJK 0) - brama requireAuth :307 z allowlista :322 /auth/dev-token, :323 register, :324 login oraz anon-demo :325 tylko przy ALLOW_ANONYMOUS_DEMO_SESSIONS; mapowanie tras kont :440 MapAccountEndpoints.
+
+- src/Alarm112.Api/Endpoints/AuthEndpoints.cs (37 linii, CRLF, 1508 B, BOM NIE, CJK 0) - trasa developerska: 404 NotFound :18 gdy bramka dev-tokena jest wylaczona, domyslna rola :20.
+
+- src/Alarm112.Api/Endpoints/SessionEndpoints.cs (474 linii, CRLF, nonAscii 30, 27671 B, BOM NIE, CJK 0) - serwer sesji demo: POST /api/sessions/demo :84, walidacja roli :89, ownerRole :94, RegisterOwner :98, ValidMembershipRole :463, CreateDemoSessionRequest :473.
+
+- src/Alarm112.Api/ServiceCollectionExtensions.cs (219 linii, LF, nonAscii 13, 13269 B, BOM NIE, CJK 0) - rejestracja warstw: store Postgres :151, fallback InMemory :153, serwis :154, AuthTokenIssuer Singleton :155.
+
+- docs/implementation/74_PLAYER_ACCOUNTS_AND_WEB_LOGIN.md (64 linii, LF, 11757 B, BOM NIE, CJK 0) - autorytet R6: podzial warstw, mechanika tras i kodow JSON, PBKDF2 ze stalym czasem, JWT, sesja WASM w localStorage, most do sesji i SignalR, tabela 028, straznicy oraz ograniczenia MVP.
+
+- Aktualizacje dokumentacji tej tury: docs/CHANGELOG.md:7 (NOWY blok [v107], [v106] przesuniety na docs/CHANGELOG.md:34, [v105] na docs/CHANGELOG.md:67), docs/11_POSTEP_PRAC.md:1703 (NOWA Sesja 97), docs/FILE_INDEX.md sekcja V107 ponizej, docs/PLAN-DOKONCZENIA-PROJEKTU.md:136 zamkniecie luki klienta WASM, docs/deployment/STATUS.md:181 :191 :201 stan migracji 027 i 028, docs/REQUIREMENTS_COVERAGE_MATRIX.md:179 wiersz Autentykacja API.
+
+- Mierniki po v107: dotnet test tests/Alarm112.Api.Tests -c Release = 632/632 (poprzednio 616); dotnet test tests/Alarm112.Game.UI.Tests -c Release = 725/725; bash tools/android-build-check.sh = 18 OK / 0 warnings / 0 failures. Kontrakt API wciaz v26 (src/Alarm112.Api/OperationalHealth.cs:10, src/Alarm112.Api/Middleware/ApiVersioningMiddleware.cs:242). Sondy lokalne: 5080/health/live 200, 5081/game/ 200, 5081/game/css/app.css 200.
+
+- Uwagi: push NIE wykonany (brak tokenu do origin https://github.com/gregrex/centrumalarmowe.git), drzewo brudne. Migracje 027 i 028 NIE sa wdrozone na gbcom2 - bez 028 API produkcyjne pozostaje fail-closed dla anon-demo i nie ma tabel kont. Zostaja decyzje czlowieka: dwa produkty w Play Console, service account JSON, RTDN w Pub/Sub, CMP/UMP w AdMob, keystore, fizyczne urzadzenia iOS i Android (Appium MISSING), assety audio i keyart.

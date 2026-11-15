@@ -176,7 +176,7 @@
 |-----------|-----------|--------|-------|-------|
 | 4 role (CallOperator, Dispatcher, OperationsCoordinator, CrisisOfficer) | Domain | ✅ DONE | `RoleType.cs` | |
 | Role-based HUD | Stride | ✅ DONE (v92) | `UI/RoleConstants.cs`, `UI/RoleHudLayout.cs`, `UI/ShiftHudModel.cs` | |
-| Autentykacja API | API | 🟡 PARTIAL | `Program.cs`, JWT Bearer | testy security | mechanizm i polityki są gotowe, wymaganie pozostaje opcjonalne per środowisko |
+| Autentykacja API | API | ✅ DONE (v107) | `AccountEndpoints.cs`, `AuthTokenIssuer.cs`, `PlayerAccountService.cs`, `PlayerAccountLoginTests.cs` | JWT Bearer, PBKDF2 200 000 iteracji, konta graczy w repo (db/schema/028_player_accounts.sql); migracja 028 NIE wdrozona, brak OAuth2 i refresh tokena |
 
 ---
 
@@ -204,8 +204,8 @@
 | Infrastruktura | 8 | 1 | 0 |
 | Content Pipeline | 4 | 0 | 0 |
 | Testy | 7 | 0 | 1 |
-| Role/Uprawnienia | 2 | 1 | 0 |
+| Role/Uprawnienia | 3 | 0 | 0 |
 | Bezpieczeństwo | 4 | 1 | 0 |
-| **RAZEM** | **101** | **4** | **1** |
+| **RAZEM** | **102** | **3** | **1** |
 
-_Pomiar talli przeliczony deterministycznie z ciala macierzy w v98 (sekcje `## 1.`..`## 10.`): status = pierwszy trafiony znacznik `DONE`/`PARTIAL`/`MISSING` w wierszu. Zamyka dlug dokumentacyjny wskazany w docs/PLAN-DOKONCZENIA-PROJEKTU.md:31. Stan ciala: 101 DONE / 4 PARTIAL / 1 MISSING._
+_Pomiar talli przeliczony deterministycznie z ciala macierzy w v98 (sekcje `## 1.`..`## 10.`): status = pierwszy trafiony znacznik `DONE`/`PARTIAL`/`MISSING` w wierszu. Zamyka dlug dokumentacyjny wskazany w docs/PLAN-DOKONCZENIA-PROJEKTU.md:31. Stan ciala po v107: 102 DONE / 3 PARTIAL / 1 MISSING. Wiersz Autentykacja API przeszedl PARTIAL -> DONE (v107, konta i JWT w repo), dlatego Role/Uprawnienia ma 3 DONE / 0 PARTIAL. Pozostale PARTIAL: Redis, Networking/SignalR, Sekrety w user-secrets, jeden wiersz Stride Client; MISSING: E2E Appium (docs/REQUIREMENTS_COVERAGE_MATRIX.md:165)._

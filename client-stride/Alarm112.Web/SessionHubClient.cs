@@ -7,7 +7,7 @@ namespace Alarm112.Web;
 /// Realtime adapter for the shared session hub used by the web vertical slice.
 /// The API snapshot remains authoritative; envelopes are a low-latency signal to refresh it.
 /// </summary>
-public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> logger) : IAsyncDisposable
+public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> logger, PlayerAuthState auth) : IAsyncDisposable
 {
     private HubConnection? connection;
     private string? sessionId;
@@ -30,7 +30,8 @@ public sealed class SessionHubClient(HttpClient http, ILogger<SessionHubClient> 
         var hubUri = new Uri(http.BaseAddress ?? throw new InvalidOperationException("API base address is not configured."), "hubs/session");
 
         connection = new HubConnectionBuilder()
-            .WithUrl(hubUri)
+            .WithUrl(hubUri,
+            options => options.AccessTokenProvider = () => Task.FromResult<string?>(auth.AccessToken))
             .WithAutomaticReconnect(new[]
             {
                 TimeSpan.Zero,

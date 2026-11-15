@@ -145,6 +145,14 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IPurchaseVerifier, UnavailablePurchaseVerifier>();
         services.AddSingleton<IEntitlementService, EntitlementService>();
         services.AddSingleton<IEntitlementContextService, EntitlementContextService>();
+        // Konta graczy: ten sam tryb dwutorowy co store reklam i uprawnien. Token konta
+        // korzysta z klucza JWT pilnowanego przez straz produkcyjna.
+        if (usingPostgres)
+            services.AddSingleton<IPlayerAccountStore>(_ => new PostgresPlayerAccountStore(pgConnStr!));
+        else
+            services.AddSingleton<IPlayerAccountStore, InMemoryPlayerAccountStore>();
+        services.AddSingleton<IPlayerAccountService, PlayerAccountService>();
+        services.AddSingleton<AuthTokenIssuer>();
         services.AddSingleton<IAdMobSsvVerifier, AdMobSsvVerifier>();
         services.AddSingleton<IRewardedAdAccessService, RewardedAdAccessService>();
         services.AddHttpClient<IAdMobPublicKeyProvider, AdMobPublicKeyProvider>(client =>

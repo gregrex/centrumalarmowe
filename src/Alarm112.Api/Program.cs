@@ -320,6 +320,8 @@ if (requireAuth)
             isPublicHealthProbe ||
             IsPathOrChild(path, "/swagger") ||
             path.Equals("/auth/dev-token", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/accounts/register", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/accounts/login", StringComparison.OrdinalIgnoreCase) ||
             (allowAnonymousDemoSessions && path.Equals("/api/sessions/demo", StringComparison.OrdinalIgnoreCase)) ||
             path.Equals("/api/admob/ssv/reward", StringComparison.OrdinalIgnoreCase) ||
             IsPathOrChild(path, "/api/rewarded-ads") ||
@@ -435,6 +437,7 @@ static bool IsValidProductionCorsOrigin(string origin)
 
 // Endpoint groups — each group in its own file under Endpoints/
 app.MapAuthEndpoints();
+app.MapAccountEndpoints();
 app.MapSessionEndpoints();
 app.MapContentEndpoints();
 app.MapCampaignEndpoints();

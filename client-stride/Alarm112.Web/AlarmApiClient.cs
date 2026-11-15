@@ -7,9 +7,9 @@ public sealed class AlarmApiClient(HttpClient http)
 {
     public bool TelemetryConsentGranted { get; set; }
 
-    public async Task<SessionSnapshotDto?> CreateDemoSessionAsync()
+    public async Task<SessionSnapshotDto?> CreateDemoSessionAsync(string? role = null)
     {
-        using var response = await http.PostAsJsonAsync("/api/v1/sessions/demo", new { });
+        using var response = await http.PostAsJsonAsync("/api/v1/sessions/demo", new { role });
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<SessionSnapshotDto>();
     }

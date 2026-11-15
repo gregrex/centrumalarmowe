@@ -82,12 +82,18 @@ public static class SessionEndpoints
             }).RequireAuthorization("AdminOnly");
 
         app.MapPost("/api/sessions/demo",
-            async (HttpContext context, [FromServices] ISessionService sessionService,
+            async (HttpContext context, CreateDemoSessionRequest? request,
+                   [FromServices] ISessionService sessionService,
                    [FromServices] ISessionMembershipStore memberships, CancellationToken cancellationToken) =>
             {
+                if (request?.Role is not null && !ValidMembershipRole(request.Role))
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["role"] = ["Role is invalid."] });
+
                 var snapshot = await sessionService.CreateDemoSessionAsync(cancellationToken);
                 var subject = GetStableSubject(context);
-                var ownerRole = context.User.FindFirst("role")?.Value ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
+                var ownerRole = request?.Role
+                    ?? context.User.FindFirst("role")?.Value
+                    ?? context.User.FindFirst(ClaimTypes.Role)?.Value;
                 if (subject is not null && ownerRole is not null && ValidMembershipRole(ownerRole))
                     memberships.RegisterOwner(snapshot.SessionId, subject, ownerRole);
                 return Results.Ok(snapshot);
@@ -464,4 +470,5 @@ public static class SessionEndpoints
 
     public sealed record CreateSessionInviteRequest(string Role);
     public sealed record AcceptSessionInviteRequest(string Code, string Role);
+    public sealed record CreateDemoSessionRequest(string? Role);
 }

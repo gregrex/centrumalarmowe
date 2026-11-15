@@ -1,4 +1,5 @@
 using Alarm112.Web;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
@@ -9,9 +10,12 @@ var configuredApiBase = builder.Configuration["ApiBaseUrl"];
 var apiBase = string.IsNullOrWhiteSpace(configuredApiBase)
     ? ResolveApiBaseAddress(builder.HostEnvironment.BaseAddress)
     : new Uri(configuredApiBase, UriKind.Absolute);
-builder.Services.AddScoped(_ => new HttpClient { BaseAddress = apiBase });
-builder.Services.AddScoped<AlarmApiClient>();
-builder.Services.AddScoped<SessionHubClient>();
+builder.Services.AddHttpClient<AlarmApiClient>(client => client.BaseAddress = apiBase)
+    .AddHttpMessageHandler<PlayerAuthMessageHandler>();
+builder.Services.AddHttpClient<PlayerAuthClient>(client => client.BaseAddress = apiBase);
+builder.Services.AddHttpClient<SessionHubClient>(client => client.BaseAddress = apiBase);
+builder.Services.AddScoped<PlayerAuthState>();
+builder.Services.AddTransient<PlayerAuthMessageHandler>();
 await builder.Build().RunAsync();
 
 static Uri ResolveApiBaseAddress(string appBaseAddress)
