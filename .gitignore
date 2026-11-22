@@ -60,3 +60,21 @@ reklamakey.txt
 
 # Marker tozsamosci wdrozenia tworzony na serwerze przez deploy-update.sh
 BUILD_INFO
+
+# Workspace audit & secret exclusions
+_AUDYT_PORZADKOWANIA/
+.playwright-mcp/
+.env
+.env.local
+.env.prod
+.env.staging
+.env.production
+.env.ai-safety.local
+deploy/**/.env
+deploy/**/.env.production
+deploy/**/.env.api.production
+deploy/**/.env.web.production
+deploy/**/.env.9sek.prod
+deploy/**/relay-api-key
+infra/**/.env
+infra/**/.env.production

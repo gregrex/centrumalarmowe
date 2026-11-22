@@ -3,14 +3,14 @@
 Use this checklist on a fresh machine.
 
 1. Install prerequisites:
-   - .NET SDK 10.x
+   - Stable .NET SDK selected by `global.json` (10.0.302 or an eligible later feature band)
    - Docker Desktop or Docker Engine with Compose v2
    - PowerShell 7 recommended
 2. Clone the repository.
 3. Create configuration:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 4. Run preflight:
@@ -24,6 +24,7 @@ Copy-Item .env.example .env
 ```powershell
 .\tools\run-local.ps1
 .\tools\verify-running.ps1
+# Check the URLs and admin login listed below while the stack is running.
 .\tools\stop-local.ps1
 ```
 
@@ -32,6 +33,7 @@ Copy-Item .env.example .env
 ```powershell
 .\tools\run-docker.ps1
 .\tools\verify-running.ps1
+# Check the URLs and admin login listed below while the stack is running.
 .\tools\stop-docker.ps1
 ```
 
@@ -46,7 +48,7 @@ notepad .env
 .\tools\stop-local.ps1
 ```
 
-8. Confirm these URLs work:
+8. While either stack is running, confirm these URLs work (adjust ports if configured differently):
    - http://localhost:5080/health/live
    - http://localhost:5080/health/ready
    - http://localhost:5080/swagger

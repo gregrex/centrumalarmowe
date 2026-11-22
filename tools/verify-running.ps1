@@ -16,7 +16,7 @@ try {
     $live = Invoke-RestMethod "$api/health/live" -TimeoutSec 5
     $ready = Invoke-RestMethod "$api/health/ready" -TimeoutSec 10
     if ($live.ok -eq $true) { Write-Ok "API live" } else { Add-Failure "API live returned ok=false" }
-    if ($ready.ok -eq $true) { Write-Ok "API ready ($($ready.store))" } else { Add-Failure "API ready returned ok=false" }
+    if ($ready.ok -eq $true) { Write-Ok "API ready ($($ready.status))" } else { Add-Failure "API ready returned ok=false" }
 } catch { Add-Failure "API health failed: $_" }
 
 Write-Step "Checking content and demo endpoints"
@@ -29,7 +29,7 @@ foreach ($path in @("/api/v1/content/validate", "/api/v1/home-hub", "/api/v1/qui
 
 Write-Step "Checking session smoke flow"
 try {
-    $created = Invoke-RestMethod -Method POST -Uri "$api/api/v1/sessions/demo" -TimeoutSec 10
+    $created = Invoke-RestMethod -Method POST -Uri "$api/api/v1/sessions/demo" -ContentType "application/json" -Body "{}" -TimeoutSec 10
     $sid = [string]$created.sessionId
     if ([string]::IsNullOrWhiteSpace($sid)) { throw "missing sessionId" }
     $snapshot = Invoke-RestMethod "$api/api/v1/sessions/$sid" -TimeoutSec 10

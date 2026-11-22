@@ -2,7 +2,7 @@
 
 ## `dotnet SDK 10.x is required`
 
-Install .NET SDK 10.x preview/current that matches `Directory.Build.props`.
+Install a stable .NET SDK compatible with `global.json`: 10.0.302 or an eligible later feature band. Prerelease SDKs are disabled there.
 
 Check installed SDKs:
 
@@ -49,7 +49,7 @@ Common causes:
 - `JWT_SIGNING_KEY` shorter than 32 characters
 - database volume contains old incompatible state
 
-Reset local Docker volumes:
+If the local data can be discarded, the following reset removes the PostgreSQL and Redis Docker volumes and reinitializes the database. It asks for confirmation unless `-Force` is supplied:
 
 ```powershell
 .\tools\db-reset.ps1

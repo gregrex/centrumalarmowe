@@ -14,22 +14,24 @@ Gra mobilna coop w reżimie real-time dispatch/management. Backend, panel operac
 | `src/Alarm112.Infrastructure` | `InMemorySessionStore` i `PostgresSessionStore`, Redis cache/locks |
 | `client-stride/` | Klient gry: Blazor WebAssembly (`/game`), Windows desktop, Android mobile |
 | `data/` | JSON bundles: config, content, reference, art, audio, ui |
-| `tests/Alarm112.Api.Tests` | 274 testów xUnit (unit + integracyjne, 100% green) |
+| `tests/Alarm112.Api.Tests` | Testy xUnit jednostkowe i integracyjne |
 | `tests/e2e` | Playwright — testy API i AdminWeb |
 | `infra/docker-compose.yml` | Stack: API, AdminWeb, PostgreSQL 16, Redis 7 |
 | `infra/docker-compose.prod.yml` | Samodzielny, utwardzony stack produkcyjny |
 | `infra/docker-compose.proxy.yml` | Opcjonalny Caddy gateway z TLS |
-| `db/schema/` | 25 migracji SQL |
-| `db/seeds/` | 24 pliki seed danych |
+| `db/schema/` | Migracje schematu SQL |
+| `db/seeds/` | Pliki seed danych |
 | `tools/` | Skrypty weryfikacyjne i smoke testy |
 
 ---
 
 ## Stan projektu
 
-Projekt jest w stanie **production-ready release candidate** z pełnym hardeningiem:
+Status wydania to **HOLD** zgodnie z `docs/deployment/release-inputs.json`.
+Gotowość do wdrożenia wymaga przejścia wymienionych tam bramek dla konkretnej wersji źródeł.
+Projekt obejmuje m.in.:
 
-- build i 274 testy przechodzą (0 błędów, 0 ostrzeżeń),
+- skrypty budowania i testowania, których wynik należy potwierdzić dla bieżącej wersji,
 - API ma JWT auth, RBAC (4 role), CORS, rate limiting, security headers, health endpoints,
 - akcje sesji są idempotentne po `CorrelationId` — retry nie emituje duplikatów przez SignalR,
 - zoptymalizowany parser payloadów sesji i dyrektor botów AI,
@@ -47,7 +49,7 @@ Projekt jest w stanie **production-ready release candidate** z pełnym hardening
 ## Quick Start
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\tools\check-prerequisites.ps1
 ```
 
@@ -93,12 +95,15 @@ Punkty wejścia:
 ### Baza lokalna
 
 Migracje i seed demo są aplikowane przez API przy starcie, gdy ustawione jest `ConnectionStrings__Main`.
-Skrypty robią to automatycznie:
+Aby uruchomić lokalne usługi i zastosować migracje oraz dane demo:
 
 ```powershell
 .\tools\db-init.ps1
-.\tools\db-reset.ps1
 ```
+
+`tools/db-reset.ps1` służy do resetowania środowiska: usuwa lokalne wolumeny
+Docker bazy danych i Redis, a następnie ponownie inicjalizuje bazę. Uruchamiaj go
+wyłącznie, gdy te dane można usunąć; domyślnie wymaga potwierdzenia `RESET`.
 
 Pełne instrukcje:
 

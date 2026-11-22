@@ -12,7 +12,7 @@ The API container applies database migrations and demo seeds at startup.
 ## Quick Start
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\tools\check-prerequisites.ps1
 .\tools\run-docker.ps1
 .\tools\verify-running.ps1

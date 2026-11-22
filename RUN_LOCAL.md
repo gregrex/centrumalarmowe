@@ -5,7 +5,7 @@ Local run starts the API and AdminWeb from source. By default it uses an in-memo
 ## Quick Start
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\tools\check-prerequisites.ps1
 .\tools\run-local.ps1
 .\tools\verify-running.ps1
@@ -73,5 +73,6 @@ If a service does not start, inspect the matching `.err.log` first.
 .\tools\verify-running.ps1
 .\tools\stop-local.ps1
 .\tools\db-init.ps1
-.\tools\db-reset.ps1
 ```
+
+The reset command `./tools/db-reset.ps1` removes the PostgreSQL and Redis Docker volumes before reinitializing them; use it only when the local data can be discarded. It asks for confirmation unless `-Force` is supplied.

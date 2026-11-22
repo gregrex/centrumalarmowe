@@ -44,3 +44,11 @@ The scripts convert `.env` into ASP.NET Core keys:
 - `ContentBundles__DataRoot`
 - `ConnectionStrings__Main` when `USE_POSTGRES_LOCAL=true`
 - `Redis__Url` when Redis is used
+
+## Additional settings and configuration limitations
+
+`.env.example` also lists optional `MAIL_ENABLED`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` and `MAIL_CONTACT_RECIPIENT` for SMTP contact delivery, plus `RELAY_BASE_URL` and `RELAY_API_KEY` for the API AI Relay. Keep passwords and API keys outside the repository.
+
+Configuration paths differ: `infra/docker-compose.yml` maps the `MAIL_*` values to `Mail__*` in the API service, while the contact mail sender binds the `Mail` section in AdminWeb. The local Compose file does not map those values into its admin service. Consequently, setting these variables in `.env` alone does not establish that AdminWeb mail is configured in that stack; verify the actual AdminWeb configuration and test delivery in an appropriate environment. Production and local scripts may use different configuration paths.
+
+The sample also lists `AdMobSsv__PublicKeyUrl`, `AdMobSsv__PublicKeyCacheSeconds` and `AdMobSsv__MaxTimestampSkewSeconds`; the API binds the `AdMobSsv` configuration section. Presence in `.env` does not by itself establish that a particular launcher passes these settings into the API process or container.
