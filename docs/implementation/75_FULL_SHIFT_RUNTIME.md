@@ -103,3 +103,23 @@ Build wymagal `-p:NuGetAudit=false` przez istniejacą (przedturbową) podatnoś�
   Game.UI.Tests 733/733; Api.Tests 660/660.
 - Granice MVP: pętla HUD (GameSessionManager/StrideHudRenderSystem) nie wywołuje jeszcze modelu
   z runtime'u gry — to następny krok; podpięcie do Web (Blazor) opcjonalne.
+
+## Pętla runtime dyżuru w kliencie Stride (dopełnienie 2026-12-12)
+
+- NOWY `client-stride/Alarm112.Game/Scripts/Session/FullShiftRuntimeScript.cs` (AsyncScript,
+  kategoria "112 - Session"): cienka pętla Stride nad `FullShiftClientModel` +
+  `HttpFullShiftApiClient`:
+  - `StartShiftAsync` — start dyżuru z menu HUDu (błąd REST = `LastError`, false);
+  - pętla `Execute` tyka `/tick` w kadencji `TickIntervalSeconds` (min 1 s) i po
+    `IsCompleted` ciągnie `/report` do `Model.AttachReport`;
+  - inspector: `ApiBaseUrl`, `ShiftId`, `TickIntervalSeconds`; `LastError` kody:
+    `full_shift.api_base_url_missing/start_failed/tick_failed/network_error`;
+  - `Cancel` anuluje pętlę (wzorzec SessionNetworkClient).
+- Punkt integracji (zapisany, jak przy innych skryptach): attach skryptu do encji GameManager
+  w scenie root i subskrypcja eventów `Model` przez HUD (`StrideHudRenderSystem`) — wiring
+  sceny jest pracą edytora Stride, nie kodu.
+- Emulator hosta: AVD-y istnieją (`alarm112-16kb-api361`, `alarm112-qa-4k-api361`), brak
+  uruchomionych urządzeń (`adb devices` puste). Odbiór na emulatorze = następny krok
+  (wymaga builda APK i startu emulatora).
+- Pomiar: build Alarm112.Game 0/0; Alarm112.Windows 0/0; Alarm112.sln 0/0;
+  Game.UI.Tests 733/733.
