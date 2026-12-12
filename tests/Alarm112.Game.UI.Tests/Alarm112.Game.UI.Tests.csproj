@@ -79,6 +79,7 @@
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/OperatorIntakePanelModel.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/OperatorIntakeRefreshPolicy.cs" />
     <Compile Include="../../client-stride/Alarm112.Game/Scripts/UI/ScenarioBriefModel.cs" />
+    <Compile Include="../../client-stride/Alarm112.Game/Scripts/Session/FullShiftClientModel.cs" />
   </ItemGroup>
 
 </Project>

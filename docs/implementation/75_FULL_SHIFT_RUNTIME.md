@@ -86,3 +86,20 @@ Build wymagal `-p:NuGetAudit=false` przez istniejacą (przedturbową) podatnoś�
 - Pomiar: build Alarm112.sln 0/0; Api.Tests 660/660; Game.UI.Tests 725/725.
 - Granice MVP: klient Stride nie konsumuje jeszcze tras dyżuru; ocena dyżuru nie nadpisuje
   jeszcze raportu sesji QuickPlay (to następny krok integracji).
+
+## Klient Stride: model dyżuru i adapter HTTP (dopełnienie 2026-12-12)
+
+- NOWY `client-stride/Alarm112.Game/Scripts/Session/FullShiftClientModel.cs` (silnikowo niezalezny):
+  - `IFullShiftApiClient` — kontrakt tras dyżuru (start/state/tick/report),
+  - `FullShiftClientModel` — stan kliencki: sesja, faza, elapsed, postep fal; eventy
+    `OnStarted/OnNewIncidents/OnPhaseChanged/OnReportAttached`; dedupe nowych zgłoszeń po
+    instance id; ignorowanie starszych stanów (elapsed w tył); `ShouldPoll` z kadencją 30 s
+    (zabezpieczenie przed złą kadencją i cofniętym zegarem); `Reset` przed nowym dyżurem.
+- NOWY `client-stride/Alarm112.Game/Scripts/Network/HttpFullShiftApiClient.cs` — bezstanowy
+  adapter REST na `/api/v1/full-shift/...` (HttpClient, 404/null zamiast wyjątku).
+- Testy: `tests/Alarm112.Game.UI.Tests/FullShiftClientModelTests.cs` — 8 faktow (start,
+  dedupe ticka, starszy stan, Completed, raport, reset, kadencja, null-guards).
+- Pomiar 2026-12-12: build Alarm112.Game 0/0; build Alarm112.Windows 0/0; build Alarm112.sln 0/0;
+  Game.UI.Tests 733/733; Api.Tests 660/660.
+- Granice MVP: pętla HUD (GameSessionManager/StrideHudRenderSystem) nie wywołuje jeszcze modelu
+  z runtime'u gry — to następny krok; podpięcie do Web (Blazor) opcjonalne.
