@@ -24,7 +24,6 @@ $modelKeyBefore=[Environment]::GetEnvironmentVariable('STRATA_AMD_KEY','Process'
 $secureKey=$null;$keyPointer=[IntPtr]::Zero;$modelKey=$modelKeyBefore
 $held=@();$lockFiles=@(
     (Join-Path $lockRoot "$projectId.lock")
-    (Join-Path $lockRoot ("server-"+$worker.ToLowerInvariant()+'.lock'))
 )
 function Take-CodexLock([string]$Path){
     $bytes=[Text.Encoding]::UTF8.GetBytes("project=$projectId worker=$worker model=$model pid=$PID utc=$([DateTime]::UtcNow.ToString('o'))")
@@ -69,7 +68,7 @@ try{
         $prompt=@"
 Project: $projectName
 Source and working directory: $projectRoot
-Codex runs natively on the Windows host with the owner's existing CODEX_HOME, plugins, skills, MCP servers and Strata profile. Do not start another Codex process or use the old isolated Codex Docker runner. Use Docker only for this project's documented app/service tests. The selected local model is $model through $endpoint.
+Codex runs natively on the Windows host with the owner's existing CODEX_HOME, plugins, skills, MCP servers and Strata profile. Do not spawn nested Codex CLI processes from this worker. The owner may run Codex launchers concurrently from different project folders; the only launcher lock is per project folder, and there is no global AMD/RTX server lock. Use Docker only for this project's documented app/service tests. The selected local model is $model through $endpoint.
 
 Execution overrides for this host session (these supersede contradictory old runner instructions in GOAL.md):
 - Work only in this project folder and the manager folder listed below; do not inspect or edit other projects or user secrets.
