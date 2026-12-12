@@ -1,0 +1,50 @@
+﻿# 75 — Runtime pełnego dyżuru (vertical slice: 20–30 zdarzeń)
+
+Status: ZROBIONE 2026-12-12 (sesja Codex 01a26b8f-3a44-7be0-8cb4-ffe9a79a3987).
+Cel: plan dokończenia, krok 2 — „Odebrać jeden pełny dyżur w jednym mieście z 20–30 zdarzeniami"
+(`plandokonczenia.md`, `docs/implementation/01_VERTICAL_SLICE_SCOPE.md`).
+
+## Zakres
+
+- Katalog typów zdarzen: `data/config/incidents.catalog.json` rozszerzony z 8 do 24 typow
+  (limit vertical slice: 20–30). Kategorie zgodne z `data/config/incident_categories.json`
+  (Medical, Fire, Police, Hazmat, Transit, WaterRescue, Crisis), wagi z enum
+  `IncidentSeverity` (Medium/High/Critical), jednostki z `data/content/dispatch-unit-types.json`
+  (`unit.*`). Rozkład: Medical 6, Police 4, Fire 3, Transit 3, WaterRescue 3, Crisis 3, Hazmat 2.
+- Definicja pełnego dyżuru: `data/config/full_shift.json` — jedno miasto ("Miasteczko"),
+  45 minut, 7 fal, 24 zdarzenia (kazdy typ katalogu raz), 4 role
+  (CallOperator, Dispatcher, OperationsCoordinator, CrisisOfficer), `botFillEmptySlots: true`.
+- Runtime: `src/Alarm112.Application/Services/FullShiftRuntimeService.cs`
+  (kontrakt `src/Alarm112.Application/Interfaces/IFullShiftRuntimeService.cs`,
+  DTO `src/Alarm112.Contracts/FullShiftDtos.cs`):
+  - `ValidateAsync` — waliduje katalog (20–30 typow, unikalne id, kategoria/waga/strefa/jednostki)
+    i definicje dyżuru (fale w oknie [0, durationMinutes), referencje do katalogu,
+    harmonogram 20–30 zdarzen);
+  - `GetTimelineAsync` — deterministyczna chronologia (instance id `shift-full-01-Exxx`,
+    eventy sortowane po minutach fal);
+  - `GetStateAsync` — stan dyżuru w minucie: faza Active/Completed, spawned/pending.
+- Fail-safe (AGENTS.md punkt 5): brak loadera, brak pliku lub uszkodzony JSON nie rzuca wyjątku —
+  `ValidateAsync` zwraca `IsValid=false` z opisem issue, `GetTimelineAsync`/`GetStateAsync` zwracają null
+  (wzorzec `IncidentCategoryCatalog`).
+- Rejestracja DI: `src/Alarm112.Api/ServiceCollectionExtensions.cs` (singleton z
+  `IContentBundleLoader`; pliki mogą być hot-reloadowane przez CMS jak inne bundele config).
+
+## Testy
+
+`tests/Alarm112.Api.Tests/FullShiftRuntimeTests.cs` — 12 faktow:
+walidacja zakomentowanych plikow, rozmiar katalogu i harmonogramu 20–30, determinizm chronologii,
+jedno miasto + 4 role + bot-fill, eventy chronologiczne w oknie dyżuru z unikalnymi instance id,
+nieznany shift id = null, stan na starcie/połowie/po zakończeniu (clamp ujemnych minut),
+brak plikow i brak loadera bez wyjątku, harmonogram z nieznany incident = invalid.
+
+Pomiar 2026-12-12: `dotnet build Alarm112.sln -c Release` — 0 błędów, 0 ostrzeżeń;
+`dotnet test tests/Alarm112.Api.Tests` — 644/644; `dotnet test tests/Alarm112.Game.UI.Tests` — 725/725.
+Build wymagal `-p:NuGetAudit=false` przez istniejacą (przedturbową) podatność NuGet
+`Microsoft.Bcl.Cryptography` 10.0.2 (NU1903) — niezwiązana z tą turą, do osobnego ogarnięcia.
+
+## Granice (MVP)
+
+- Runtime zwraca chronologię i stan; wplatanie zdarzen dyżuru do migawki sesji
+  (`ISessionStore`) i HUD klienta to następny krok integracji.
+- Brak endpointów REST/Hub dla dyżuru — serwis jest zarejestrowany w DI i gotowy do podpięcia.
+- Balans fal (ciśnienie, SLA, eskalacje) pozostaje w istniejących regułach dyrektora/runty.

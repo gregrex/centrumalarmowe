@@ -1,0 +1,79 @@
+﻿{
+  "id": "shift-full-01",
+  "name": "Pelny dyzur: Miasteczko",
+  "city": "Miasteczko",
+  "durationMinutes": 45,
+  "roles": ["CallOperator", "Dispatcher", "OperationsCoordinator", "CrisisOfficer"],
+  "botFillEmptySlots": true,
+  "directorProfile": "balanced",
+  "waves": [
+    {
+      "atMinute": 0,
+      "label": "Poczatek dyzuru",
+      "events": [
+        { "incidentId": "kitchen-fire" },
+        { "incidentId": "medical-collapse" },
+        { "incidentId": "traffic-accident-injury" }
+      ]
+    },
+    {
+      "atMinute": 5,
+      "label": "Poranny szczyt",
+      "events": [
+        { "incidentId": "bus-driver-unconscious" },
+        { "incidentId": "gas-leak-apartment" },
+        { "incidentId": "store-robbery-armed" },
+        { "incidentId": "child-lost-mall" }
+      ]
+    },
+    {
+      "atMinute": 10,
+      "label": "Druga zmiana",
+      "events": [
+        { "incidentId": "cardiac-arrest-home" },
+        { "incidentId": "stray-dog-attack" },
+        { "incidentId": "worker-fall-ladder" },
+        { "incidentId": "flooded-underpass" }
+      ]
+    },
+    {
+      "atMinute": 15,
+      "label": "Poludnie",
+      "events": [
+        { "incidentId": "drowning-pool" },
+        { "incidentId": "trash-bin-fire" },
+        { "incidentId": "carbon-monoxide-poisoning" },
+        { "incidentId": "schoolyard-injury" }
+      ]
+    },
+    {
+      "atMinute": 20,
+      "label": "Popoludnie",
+      "events": [
+        { "incidentId": "tram-derailment" },
+        { "incidentId": "chemical-leak-warehouse" },
+        { "incidentId": "domestic-violence" }
+      ]
+    },
+    {
+      "atMinute": 25,
+      "label": "Zachod slonca",
+      "events": [
+        { "incidentId": "boat-capsized-harbor" },
+        { "incidentId": "arson-waste-yard" },
+        { "incidentId": "gas-explosion-mass-casualty" }
+      ]
+    },
+    {
+      "atMinute": 32,
+      "label": "Wieczor",
+      "events": [
+        { "incidentId": "highway-pileup-multi" },
+        { "incidentId": "hospital-power-failure" },
+        { "incidentId": "subway-power-blackout" }
+      ]
+    }
+  ],
+  "_docs": "Definicja pełnego dyżuru vertical slice (jedno miasto, 24 zdarzenia z data/config/incidents.catalog.json). Cel: docs/implementation/01_VERTICAL_SLICE_SCOPE.md (20-30 zdarzen, 4 role, AI bot fallback). Runtime: src/Alarm112.Application/Services/FullShiftRuntimeService.cs; testy: tests/Alarm112.Api.Tests/FullShiftRuntimeTests.cs."
+}
+

@@ -4,6 +4,14 @@
 
 ---
 
+## [v108] - 2026-12-12 - Runtime pełnego dyżuru: katalog 24 typow zdarzen i chronologia 20-30 zdarzen (vertical slice)
+
+- Zakres: plan dokończenia krok 2 ("jeden pełny dyżur w jednym mieście z 20-30 zdarzeniami", docs/implementation/01_VERTICAL_SLICE_SCOPE.md). Katalog data/config/incidents.catalog.json rozszerzony z 8 do 24 typow zdarzen (kategorie z data/config/incident_categories.json, wagi z enum IncidentSeverity, jednostki z data/content/dispatch-unit-types.json).
+
+- Treść: NOWY data/config/full_shift.json — pełny dyżur w jednym mieście: 45 minut, 7 fal, 24 zdarzenia (kazdy typ katalogu raz), 4 role, botFillEmptySlots. NOWY runtime src/Alarm112.Application/Services/FullShiftRuntimeService.cs z kontraktem IFullShiftRuntimeService i DTO src/Alarm112.Contracts/FullShiftDtos.cs: ValidateAsync (katalog 20-30 typow, unikalne id, kategoria/waga/strefa/jednostki, referencje fal, harmonogram 20-30 zdarzen), GetTimelineAsync (deterministyczna chronologia, instance id shift-full-01-Exxx), GetStateAsync (faza Active/Completed, spawned/pending w minucie). Fail-safe bez wyjątkow przy braku plikow (AGENTS.md punkt 5, wzorzec IncidentCategoryCatalog). Rejestracja DI w src/Alarm112.Api/ServiceCollectionExtensions.cs.
+
+- Testy: tests/Alarm112.Api.Tests/FullShiftRuntimeTests.cs — 12 faktow (walidacja zakomentowanych plikow, determinizm, okno dyżuru, stan w minucie, fail-safe). Pomiar: dotnet build Alarm112.sln -c Release 0 błędów/0 ostrzeżeń (z -p:NuGetAudit=false przez przedturbowa podatność NuGet Microsoft.Bcl.Cryptography 10.0.2); tests/Alarm112.Api.Tests 644/644; tests/Alarm112.Game.UI.Tests 725/725. Dokument: docs/implementation/75_FULL_SHIFT_RUNTIME.md. Granice MVP: wplatanie dyżuru do migawki sesji i HUD to następny krok; brak endpointow REST/Hub.
+
 ## [v107] - 2026-11-13 - R6 konta graczy i logowanie klienta web: PBKDF2, JWT Bearer, panel logowania WASM i most do sesji
 
 - Zakres i zgody: tura domyka luke wskazana w v105 i v106 - klient WASM nie mial flow logowania, kazda sesja startowala jako anonimowa. Wykonane w ramach wczesniejszych zgod usera (R3 wdrozenie na gbcom2, K5 porzadki paczek, R4 smoke na emulatorze, odczyt D:\\projekty_start\\Prompty\\*, rotacja sekretow z v103). Kontrakt pozostaje na v26 bez bumpa: dochodza nowe sciezki, semantyka starych pozostal bez zmian.

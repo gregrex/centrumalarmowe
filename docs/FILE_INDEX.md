@@ -2037,6 +2037,7 @@
 - src/Alarm112.Api/ServiceCollectionExtensions.cs (219 linii, LF, nonAscii 13, 13269 B, BOM NIE, CJK 0) - rejestracja warstw: store Postgres :151, fallback InMemory :153, serwis :154, AuthTokenIssuer Singleton :155.
 
 - docs/implementation/74_PLAYER_ACCOUNTS_AND_WEB_LOGIN.md (64 linii, LF, 11757 B, BOM NIE, CJK 0) - autorytet R6: podzial warstw, mechanika tras i kodow JSON, PBKDF2 ze stalym czasem, JWT, sesja WASM w localStorage, most do sesji i SignalR, tabela 028, straznicy oraz ograniczenia MVP.
+- docs/implementation/75_FULL_SHIFT_RUNTIME.md - runtime pełnego dyżuru vertical slice: katalog 24 typow zdarzen (data/config/incidents.catalog.json), definicja dyżuru 45 min / 7 fal / 24 zdarzen (data/config/full_shift.json), walidacja 20-30, deterministyczna chronologia i stan dyżuru w minucie; fail-safe bez wyjątkow; testy 12 faktow (tests/Alarm112.Api.Tests/FullShiftRuntimeTests.cs).
 
 - Aktualizacje dokumentacji tej tury: docs/CHANGELOG.md:7 (NOWY blok [v107], [v106] przesuniety na docs/CHANGELOG.md:34, [v105] na docs/CHANGELOG.md:67), docs/11_POSTEP_PRAC.md:1703 (NOWA Sesja 97), docs/FILE_INDEX.md sekcja V107 ponizej, docs/PLAN-DOKONCZENIA-PROJEKTU.md:136 zamkniecie luki klienta WASM, docs/deployment/STATUS.md:181 :191 :201 stan migracji 027 i 028, docs/REQUIREMENTS_COVERAGE_MATRIX.md:179 wiersz Autentykacja API.
 

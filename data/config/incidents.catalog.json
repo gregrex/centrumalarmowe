@@ -1,4 +1,6 @@
-{
+﻿{
+  "version": "1.1.0",
+  "_docs": "Katalog typow zdarzen dla vertical slice (20-30 typow; docs/implementation/01_VERTICAL_SLICE_SCOPE.md, docs/implementation/75_FULL_SHIFT_RUNTIME.md). Kategorie zgodne z data/config/incident_categories.json, jednostki z data/content/dispatch-unit-types.json, severe z enum IncidentSeverity (Low/Medium/High/Critical). Pełny dyzur (data/config/full_shift.json) planuje 24 zdarzenia z tego katalogu.",
   "incidents": [
     {
       "id": "medical-collapse",
@@ -63,6 +65,135 @@
       "zone": "MetroCentral",
       "title": "Awarie zasilania w tunelu metra – 500 osób uwięzionych",
       "requiredUnits": ["unit.fire.engine", "unit.police.patrol", "unit.ambulance.basic"]
+    },
+    {
+      "id": "cardiac-arrest-home",
+      "category": "Medical",
+      "severity": "Critical",
+      "zone": "HousingB",
+      "title": "Zatrzymanie krążenia u seniora w mieszkaniu",
+      "requiredUnits": ["unit.ambulance.advanced", "unit.ambulance.basic"]
+    },
+    {
+      "id": "traffic-accident-injury",
+      "category": "Transit",
+      "severity": "High",
+      "zone": "Downtown",
+      "title": "Kolizja dwóch aut z rannymi na skrzyżowaniu",
+      "requiredUnits": ["unit.police.patrol", "unit.ambulance.basic"]
+    },
+    {
+      "id": "gas-leak-apartment",
+      "category": "Hazmat",
+      "severity": "High",
+      "zone": "HousingA",
+      "title": "Ulatnienie gazu w klatce schodowej bloku",
+      "requiredUnits": ["unit.fire.engine", "unit.tech.support"]
+    },
+    {
+      "id": "trash-bin-fire",
+      "category": "Fire",
+      "severity": "Medium",
+      "zone": "Park",
+      "title": "Pożar śmietnika przy parku miejskim",
+      "requiredUnits": ["unit.fire.engine"]
+    },
+    {
+      "id": "child-lost-mall",
+      "category": "Police",
+      "severity": "Medium",
+      "zone": "Mall",
+      "title": "Zagubione małe dziecko w galerii handlowej",
+      "requiredUnits": ["unit.police.patrol"]
+    },
+    {
+      "id": "drowning-pool",
+      "category": "WaterRescue",
+      "severity": "Critical",
+      "zone": "Stadium",
+      "title": "Topienie się na basenie miejskim",
+      "requiredUnits": ["unit.fire.engine", "unit.ambulance.advanced"]
+    },
+    {
+      "id": "tram-derailment",
+      "category": "Transit",
+      "severity": "Critical",
+      "zone": "OldTown",
+      "title": "Wyboczenie tramwaju na zwodach w Starówce",
+      "requiredUnits": ["unit.fire.engine", "unit.ambulance.advanced", "unit.police.patrol"]
+    },
+    {
+      "id": "arson-waste-yard",
+      "category": "Fire",
+      "severity": "High",
+      "zone": "Industrial",
+      "title": "Podpalenie składowiska odpadów",
+      "requiredUnits": ["unit.fire.engine"]
+    },
+    {
+      "id": "store-robbery-armed",
+      "category": "Police",
+      "severity": "High",
+      "zone": "Downtown",
+      "title": "Napad z bronią na sklep w centrum",
+      "requiredUnits": ["unit.police.patrol"]
+    },
+    {
+      "id": "hospital-power-failure",
+      "category": "Crisis",
+      "severity": "Critical",
+      "zone": "HospitalDistrict",
+      "title": "Awaria zasilania na oddziale szpitalnym",
+      "requiredUnits": ["unit.tech.support", "unit.fire.engine", "unit.ambulance.advanced"]
+    },
+    {
+      "id": "schoolyard-injury",
+      "category": "Medical",
+      "severity": "Medium",
+      "zone": "School",
+      "title": "Wypadek dziecka na boisku szkolnym",
+      "requiredUnits": ["unit.ambulance.basic"]
+    },
+    {
+      "id": "carbon-monoxide-poisoning",
+      "category": "Medical",
+      "severity": "High",
+      "zone": "HousingB",
+      "title": "Zatrucie tlenkiem węgla w kamienicy",
+      "requiredUnits": ["unit.ambulance.basic", "unit.tech.support"]
+    },
+    {
+      "id": "worker-fall-ladder",
+      "category": "Medical",
+      "severity": "Medium",
+      "zone": "OldTown",
+      "title": "Upadek pracownika z drabiny podczas remontu",
+      "requiredUnits": ["unit.ambulance.basic"]
+    },
+    {
+      "id": "stray-dog-attack",
+      "category": "Police",
+      "severity": "Medium",
+      "zone": "Park",
+      "title": "Napaść bezpańskiego psa na spacerowicza",
+      "requiredUnits": ["unit.police.patrol", "unit.ambulance.basic"]
+    },
+    {
+      "id": "flooded-underpass",
+      "category": "WaterRescue",
+      "severity": "High",
+      "zone": "Downtown",
+      "title": "Podtopienie przejścia podziemnym po ulewie",
+      "requiredUnits": ["unit.tech.support", "unit.fire.engine"]
+    },
+    {
+      "id": "gas-explosion-mass-casualty",
+      "category": "Crisis",
+      "severity": "Critical",
+      "zone": "Industrial",
+      "title": "Wybuch gazu w zakładach — wiele ofiar",
+      "requiredUnits": ["unit.fire.engine", "unit.ambulance.advanced", "unit.police.patrol", "unit.ambulance.basic"]
     }
   ]
 }
+
