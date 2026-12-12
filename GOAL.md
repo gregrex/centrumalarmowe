@@ -4,7 +4,7 @@
 
 Produkt: gra edukacyjna / aplikacja. 112: Centrum Alarmowe — mobilna gra 2D coop o dyspozytorni, cztery role i boty; nie jest operacyjnym systemem służb ratowniczych.
 Źródło: D:\Projects\centrumalarmowe
-Katalog workera: izolowany klon Git w D:\Projects\_worktrees\local-codex\centrumalarmowe-cecb5941\<Worker>-<run-id>; ścieżka wewnątrz kontenera: /workspace.
+Katalog roboczy: D:\Projects\centrumalarmowe; lokalny Windows Codex CLI działa bezpośrednio na tym projekcie, z profilem i CODEX_HOME właściciela. Docker służy wyłącznie do testów/usług projektu, gdy wymaga tego jego dokumentacja.
 Stan bazowy: branch master, HEAD 0f7f387, niezapisane pozycje właściciela przed plikami portfolio 0, upstream ahead 51, behind 0, ostatni commit 2026-11-22 — chore: synchronize workspace changes and cleanup repository state.
 Rekomendowany worker: RTX — iteracyjna implementacja i szybsza pętla lokalna, model q4. Właściciel może wybrać AMD lub RTX.
 
@@ -32,9 +32,9 @@ Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istnie
 ## Kryteria ukończenia
 
 1. Cel został osiągnięty na podstawie zmienionych plików i zapisanych dowodów.
-2. Uruchom testy kodu w izolowanym worker Docker. Jeśli test wymaga osobnego Docker daemon lub Compose usług, zapisz dokładną bezpieczną komendę i zgłoś blokadę; nie montuj Docker socket. Dla Androida użyj emulatora dostępnego w izolacji; jeśli go brak, zapisz blokadę. Nie deklaruj nieuruchomionego testu.
+2. Uruchom testy i usługi projektu przez normalne Docker/Compose hosta, jeśli to właściwa konfiguracja. Codex pracuje w sesji hosta; nie uruchamiaj go w osobnym kontenerze. Dla aplikacji mobilnej użyj emulatora hosta; jeśli go brak, zapisz blokadę. Nie deklaruj nieuruchomionego testu.
 3. Zapisz pliki, komendy walidacji, wyniki, ograniczenia i commit. Commituj wyłącznie własne zmiany.
-4. Worker kończy raportem Status: COMPLETE dopiero po kryteriach; przy IN_PROGRESS/BLOCKED host publikuje wyłącznie gałąź roboczą. Hostowy uruchamiacz pobiera aktualny upstream, scala i pushuje gałąź produktu tylko gdy status jest COMPLETE, źródłowy worktree jest czysty i fast-forward jest bezpieczny. Przy zmianach właściciela albo konflikcie zostaw gałąź i zgłoś pytanie. Nie używaj force-push.
+4. Zapisuj status i własne zmiany w logach managera. Commituj tylko własne pliki; nie dodawaj całego repozytorium do indeksu. Przed pull/merge/push sprawdź branch i zmiany właściciela; przy konflikcie, dirty kolizji lub rozbieżnej historii zatrzymaj integrację i zapytaj kierownika. Nie używaj force-push.
 5. Dla web/backend przygotuj publikację na skonfigurowanym VPS wraz z rollbackiem; nie wykonuj nieznanego skryptu wdrożeniowego z hosta. Brak zatwierdzonego celu VPS oznacza blokadę i prośbę do kierownika o dokładny cel/komendę. Dla aplikacji mobilnej użyj emulatora. Produkcja, zakup lub wysyłka danych wymagają osobnej zgody.
 
 ## Ocena opłacalności i potencjalnych zysków
@@ -49,13 +49,13 @@ Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istnie
 ## Walidacja i stop
 
 Kontynuuj cel do spełnienia kryteriów albo rzeczywistej blokady. Po zgłoszeniu blokady zapisz pytanie i zakończ turę. Nie nadpisuj zmian właściciela, nie stage’uj całego repo i nie dołączaj sekretów.
-YOLO działa wyłącznie w kontenerze z kopią tego projektu i jego własnym katalogiem sesji. Kontener ma wyłącznie lokalny Responses API przez proxy; nie montuj pełnego katalogu kierownika.
-Sprawy, logi, odpowiedzi i sesje pod D:\AI-Management\kierownik\Sprawy\centrumalarmowe-cecb5941 oraz Sesje\centrumalarmowe-cecb5941 nie należą do commitu produktu. Host publikuje je po sesji. Do workera trafia wyłącznie jego katalog sesji; niezapisane zmiany właściciela nie trafiają do kopii.
-GOAL.md i Start-Codex.ps1 są plikami portfolio przeznaczonymi do osobnego commitu, aby były dostępne w kopii Git. Przed tym commitem treść GOAL jest przekazywana promptem uruchamiacza.
+Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
+Logi produktu i sesji zapisuj poza repozytorium: bezpośrednio w folderze Sprawy projektu i Sesje projektu pod D:\AI-Management\kierownik. Nie zapisuj sekretów. Użyj dokładnego ID bieżącej sesji Codex.
+GOAL.md i skrypty startowe są plikami portfolio w katalogu projektu. Zachowaj je w repozytorium jako pliki projektu i uruchamiaj wybrany skrypt AMD/RTX; nie używaj centralnego workera kontenerowego.
 
 ## Komunikacja i historia
 
-Worker zapisuje WORKER_STATUS.md, WORKER_CHANGES.md i osobne Markdown dla każdego pytania w swoim /session. Host publikuje status, historię zmian i pytania do D:\AI-Management\kierownik\Sprawy\centrumalarmowe-cecb5941. Pytanie zawiera unikalny ID, projekt, worker, ID sesji, status, treść, opcje, rekomendację i dowody. Odpowiedź kierownika trafia do osobnego pliku ID.answer.md. Przy wznowieniu dokładnego ID sesji uruchamiacz przekazuje ostatni status i odpowiedź; historię zachowuje.
+Prowadź `status.md` i `changes.md` w D:\AI-Management\kierownik\Sprawy\centrumalarmowe-cecb5941 oraz oddzielny plik Markdown dla każdego pytania w `questions`. Każde pytanie ma unikalny ID, projekt, worker/model, dokładne ID sesji, stan, treść, opcje, rekomendację i dowód. Odpowiedź kierownika trafia do osobnego `<ID>.answer.md`. Przy wznowieniu użyj wyłącznie dokładnego ID sesji; przeczytaj status, zmiany i odpowiedzi na pytania tej sesji. Zachowuj historię.
 
 
 
