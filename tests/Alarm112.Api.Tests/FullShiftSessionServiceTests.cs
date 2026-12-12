@@ -112,6 +112,36 @@ public sealed class FullShiftSessionServiceTests
         Assert.Equal(11, state.SpawnedEvents);
     }
 
+    [Fact]
+    public async Task GetReportAsync_UnknownSessionReturnsNull()
+    {
+        var (service, _, _) = CreateService(out _);
+
+        var report = await service.GetReportAsync("shift-unknown", default);
+
+        Assert.Null(report);
+    }
+
+    [Fact]
+    public async Task GetReportAsync_CountsResolvedIncidentsAndShiftMetrics()
+    {
+        var (service, store, _) = CreateService(out _);
+        var start = await service.StartAsync(null, default);
+        Assert.NotNull(start);
+
+        var snapshot = store.TryGet(start!.SessionId)!;
+        var resolved = snapshot.Incidents.First() with { Status = "resolved" };
+        store.Save(snapshot with { Incidents = snapshot.Incidents.Select(i => i.IncidentId == resolved.IncidentId ? resolved : i).ToList() });
+
+        var report = await service.GetReportAsync(start.SessionId, default);
+
+        Assert.NotNull(report);
+        Assert.False(string.IsNullOrWhiteSpace(report!.Grade));
+        var metric = Assert.Single(report.Metrics, m => m.MetricId == "metric.incidents.resolved");
+        Assert.Equal("1", metric.Value);
+        var spawned = Assert.Single(report.Metrics, m => m.MetricId == "metric.shift.spawned");
+        Assert.Equal("3", spawned.Value);
+    }
     private static (FullShiftSessionService Service, InMemorySessionStore Store, MutableClock Clock) CreateService(out MutableClock clock)
     {
         var createdClock = new MutableClock(DateTimeOffset.UtcNow);

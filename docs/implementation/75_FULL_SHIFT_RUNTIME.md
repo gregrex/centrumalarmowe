@@ -70,3 +70,19 @@ Build wymagal `-p:NuGetAudit=false` przez istniejacą (przedturbową) podatnoś�
 - Pomiar 2026-12-12: build Alarm112.sln Release 0/0; Api.Tests 656/656; Game.UI.Tests 725/725.
 - Granice MVP: klient Stride/HUD nie konsumuje jeszcze tras dyżuru; raport końcowy dyżuru
   (grading) podpięty pod istniejący raport sesji jest następnym krokiem.
+
+## Raport końcowy dyżuru (dopełnienie 2026-12-12)
+
+- `IFullShiftSessionService.GetReportAsync(sessionId)` liczy ocenę z `SessionReportGrader`
+  na migawce sesji (progi z `data/config/round_grading.json`, fail-safe bez loadera) i zwraca
+  `SessionReportDto` z metrykami dyżuru: `metric.shift.duration`, `metric.shift.spawned`,
+  `metric.incidents.resolved/open/escalated/sla_breaches`.
+- Trasa: `GET /api/v1/full-shift/{sessionId}/report` (404 `session_not_found`, rate limiting fixed).
+- DI: `FullShiftSessionService` dostaje `IContentBundleLoader` (round_grading.json).
+- Testy: +2 w FullShiftSessionServiceTests (null dla nieznanej sesji; metryka resolved=1 po
+  oznaczeniu incydentu) i +2 w FullShiftEndpointTests (200 z grade po starcie; 404).
+- Dowód live 2026-12-12 (raport w folderze Sprawy managera): start -> report grade=F,
+  spawned=3, open=3 — gradacja poczatkowa sensowna na starcie dyżuru.
+- Pomiar: build Alarm112.sln 0/0; Api.Tests 660/660; Game.UI.Tests 725/725.
+- Granice MVP: klient Stride nie konsumuje jeszcze tras dyżuru; ocena dyżuru nie nadpisuje
+  jeszcze raportu sesji QuickPlay (to następny krok integracji).

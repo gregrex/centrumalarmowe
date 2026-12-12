@@ -39,6 +39,15 @@ public static class FullShiftEndpoints
                     : Results.Ok(tick);
             }).RequireRateLimiting("fixed");
 
+        app.MapGet("/api/full-shift/{sessionId}/report",
+            async (string sessionId, [FromServices] IFullShiftSessionService svc, CancellationToken ct) =>
+            {
+                var report = await svc.GetReportAsync(sessionId, ct);
+                return report is null
+                    ? Results.NotFound(new { error = "session_not_found" })
+                    : Results.Ok(report);
+            }).RequireRateLimiting("fixed");
+
         return app;
     }
 

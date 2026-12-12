@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -61,6 +61,29 @@ public sealed class FullShiftEndpointTests(Alarm112ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Report_AfterStart_ReturnsGrade()
+    {
+        var start = await _client.PostAsync("/api/v1/full-shift/start", null);
+        start.EnsureSuccessStatusCode();
+        var startPayload = await start.Content.ReadFromJsonAsync<JsonElement>();
+        var sessionId = startPayload.GetProperty("sessionId").GetString()!;
+
+        var report = await _client.GetAsync($"/api/v1/full-shift/{sessionId}/report");
+
+        Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+        var payload = await report.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(string.IsNullOrWhiteSpace(payload.GetProperty("grade").GetString()));
+        Assert.True(payload.GetProperty("metrics").GetArrayLength() >= 5);
+    }
+
+    [Fact]
+    public async Task Report_UnknownSession_Returns404()
+    {
+        var report = await _client.GetAsync("/api/v1/full-shift/shift-unknown/report");
+
+        Assert.Equal(HttpStatusCode.NotFound, report.StatusCode);
+    }
     [Fact]
     public async Task StartThenTick_ReturnsStateWithSpawnedIncidents()
     {

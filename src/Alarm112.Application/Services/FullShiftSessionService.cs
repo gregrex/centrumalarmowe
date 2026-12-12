@@ -1,5 +1,6 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using Alarm112.Application.Interfaces;
+using Alarm112.Application.Models;
 using Alarm112.Contracts;
 using Alarm112.Domain;
 
@@ -19,19 +20,22 @@ public sealed class FullShiftSessionService : IFullShiftSessionService
     private readonly IFullShiftRuntimeService _runtime;
     private readonly ISessionStore _store;
     private readonly Func<DateTimeOffset> _utcNow;
+    private readonly IContentBundleLoader? _configLoader;
     private readonly ConcurrentDictionary<string, ShiftRun> _runs = new(StringComparer.OrdinalIgnoreCase);
 
     public FullShiftSessionService(
         IFullShiftRuntimeService runtime,
         ISessionStore store,
-        Func<DateTimeOffset>? utcNow = null)
+        Func<DateTimeOffset>? utcNow = null,
+        IContentBundleLoader? configLoader = null)
     {
         _runtime = runtime;
         _store = store;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _configLoader = configLoader;
     }
 
-    private sealed record ShiftRun(string SessionId, string ShiftId, DateTimeOffset StartedAt, HashSet<string> Spawned);
+    private sealed record ShiftRun(string SessionId, string ShiftId, DateTimeOffset StartedAt, HashSet<string> Spawned, int DurationMinutesCache);
 
     /// <summary>Tworzy sesje dyżuru: 4 role bot-obsadzone, jednostki z katalogu, zdarzenia fali zero w migawce.</summary>
     public async Task<FullShiftStartResultDto?> StartAsync(string? shiftId = null, CancellationToken cancellationToken = default)
@@ -60,7 +64,7 @@ public sealed class FullShiftSessionService : IFullShiftSessionService
             ]);
         _store.Save(snapshot);
 
-        var run = new ShiftRun(sessionId, timeline.ShiftId, now, new HashSet<string>(firstWave.Select(e => e.InstanceId), StringComparer.OrdinalIgnoreCase));
+        var run = new ShiftRun(sessionId, timeline.ShiftId, now, new HashSet<string>(firstWave.Select(e => e.InstanceId), StringComparer.OrdinalIgnoreCase), timeline.DurationMinutes);
         _runs[sessionId] = run;
 
         var state = await _runtime.GetStateAsync(timeline.ShiftId, 0, cancellationToken);
@@ -120,6 +124,61 @@ public sealed class FullShiftSessionService : IFullShiftSessionService
         return new FullShiftTickResultDto(state!, spawnedNow);
     }
 
+    /// <summary>Raport dyzuru: ocena z SessionReportGrader na migawce sesji plus metryki dyżuru.</summary>
+    public async Task<SessionReportDto?> GetReportAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        if (!_runs.TryGetValue(sessionId, out var run))
+        {
+            return null;
+        }
+
+        var snapshot = _store.TryGet(sessionId);
+        if (snapshot is null)
+        {
+            return null;
+        }
+
+        var elapsed = ElapsedMinutes(run);
+        var thresholds = SessionReportGrader.ResolveThresholds(await LoadGradingConfigAsync(cancellationToken));
+        var grade = SessionReportGrader.Grade(snapshot.Incidents, snapshot.Units, thresholds);
+        var spawned = snapshot.Incidents.Count;
+
+        var metrics = new List<SessionMetricDto>
+        {
+            new("metric.shift.duration", "Czas dyżuru", $"{elapsed} / {run.DurationMinutesCache} min", elapsed >= run.DurationMinutesCache ? "Up" : "Stable"),
+            new("metric.shift.spawned", "Wyplucowe zdarzenia", spawned.ToString(), "Stable"),
+            new("metric.incidents.resolved", "Rozwiązane incydenty", grade.Resolved.ToString(), "Stable"),
+            new("metric.incidents.open", "Otwarte incydenty", grade.Open.ToString(), grade.Open == 0 ? "Up" : "Down"),
+            new("metric.incidents.escalated", "Eskalacje", grade.Escalated.ToString(), "Stable"),
+            new("metric.incidents.sla_breaches", "Naruszenia SLA", grade.SlaBreaches.ToString(), grade.SlaBreaches == 0 ? "Up" : "Down"),
+        };
+
+        return new SessionReportDto(
+            SessionId: sessionId,
+            Grade: grade.Letter,
+            PressurePeak: Math.Min(100, spawned * 4),
+            Metrics: metrics,
+            BestMoment: grade.Open == 0 ? "Wszystkie zdarzenia dyżuru domknięte." : $"Otwarte incydenty na koniec dyżuru: {grade.Open}.",
+            BiggestRisk: grade.SlaBreaches > 0 ? $"Naruszenia SLA: {grade.SlaBreaches}." : "Brak trwałych naruszeń SLA w dyżurze.",
+            BotTakeovers: 0);
+    }
+
+    private async Task<RoundGradingConfigJson?> LoadGradingConfigAsync(CancellationToken cancellationToken)
+    {
+        if (_configLoader is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await _configLoader.LoadConfigAsync<RoundGradingConfigJson>("round_grading.json", cancellationToken);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
     private int ElapsedMinutes(ShiftRun run) =>
         Math.Max(0, (int)Math.Floor((_utcNow() - run.StartedAt).TotalMinutes));
 
