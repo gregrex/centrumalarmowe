@@ -443,6 +443,7 @@ app.MapContentEndpoints();
 app.MapCampaignEndpoints();
 app.MapMissionEndpoints();
 app.MapQuickPlayEndpoints();
+app.MapFullShiftEndpoints();
 app.MapCoopLobbyEndpoints();
 app.MapHudEndpoints();
 app.MapShowcaseEndpoints();

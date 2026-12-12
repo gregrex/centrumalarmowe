@@ -104,6 +104,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ICityMapService, CityMapService>();
         services.AddSingleton<IIncidentCategoryCatalog>(sp => new IncidentCategoryCatalog(sp.GetRequiredService<IContentBundleLoader>()));
         services.AddSingleton<IFullShiftRuntimeService, FullShiftRuntimeService>(sp => new FullShiftRuntimeService(sp.GetRequiredService<IContentBundleLoader>()));
+        services.AddSingleton<IFullShiftSessionService, FullShiftSessionService>();
         services.AddSingleton<IOperationsBoardService, OperationsBoardService>();
         if (hasRedis)
             services.AddSingleton<ISharedActionStateStore, RedisSharedActionStateStore>();

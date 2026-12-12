@@ -43,3 +43,15 @@ public sealed record FullShiftStateDto(
     bool IsComplete,
     IReadOnlyList<FullShiftEventDto> Spawned,
     IReadOnlyList<FullShiftEventDto> Pending);
+
+/// <summary>Wynik uruchomienia pełnego dyżuru: nowa sesja + chronologia + stan na starcie.</summary>
+public sealed record FullShiftStartResultDto(
+    string SessionId,
+    string SessionCode,
+    FullShiftTimelineDto Timeline,
+    FullShiftStateDto State);
+
+/// <summary>Wynik tyknięcia dyżuru: zaktualizowany stan i nowo wyplucowe zgloszenia (do HUDu).</summary>
+public sealed record FullShiftTickResultDto(
+    FullShiftStateDto State,
+    IReadOnlyList<IncidentDto> SpawnedIncidents);

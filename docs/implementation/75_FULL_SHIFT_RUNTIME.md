@@ -1,4 +1,4 @@
-﻿# 75 — Runtime pełnego dyżuru (vertical slice: 20–30 zdarzeń)
+# 75 — Runtime pełnego dyżuru (vertical slice: 20–30 zdarzeń)
 
 Status: ZROBIONE 2026-12-12 (sesja Codex 01a26b8f-3a44-7be0-8cb4-ffe9a79a3987).
 Cel: plan dokończenia, krok 2 — „Odebrać jeden pełny dyżur w jednym mieście z 20–30 zdarzeniami"
@@ -48,3 +48,25 @@ Build wymagal `-p:NuGetAudit=false` przez istniejacą (przedturbową) podatnoś�
   (`ISessionStore`) i HUD klienta to następny krok integracji.
 - Brak endpointów REST/Hub dla dyżuru — serwis jest zarejestrowany w DI i gotowy do podpięcia.
 - Balans fal (ciśnienie, SLA, eskalacje) pozostaje w istniejących regułach dyrektora/runty.
+
+## Integracja z sesja (dopełnienie 2026-12-12, ta sama tura)
+
+- NOWY sesyjny runtime `src/Alarm112.Application/Services/FullShiftSessionService.cs`
+  (kontrakt `IFullShiftSessionService`):
+  - `StartAsync` tworzy sesje (`shift-<guid>`, kod `SHIFT`, stan Active) z chronologia dyżuru:
+    4 role bot-obsadzone, jednostki z `requiredUnits` chronologii, zdarzenia fali zero w migawce;
+  - `TickAsync` dopisuje do migawki nowe fale idempotentnie po instance id (`OpenedAtUtc` = czas tyknięcia,
+    zgodnie z licznikiem SLA docs/implementation/52) i zwraca nowo wyplucowe zgloszenia;
+  - `GetStateAsync` liczy elapse od startu sesji i zwraca stan z `IFullShiftRuntimeService`.
+- Trasy REST `src/Alarm112.Api/Endpoints/FullShiftEndpoints.cs` (kanał `/api/v1/...` przez
+  ApiVersioningMiddleware, rejestracja pod `/api/...` wzorcem innych endpointow):
+  - `POST /api/v1/full-shift/start` (opcjonalne corpo `{ shiftId }`; 404 `shift_not_found`),
+  - `GET /api/v1/full-shift/{sessionId}/state`,
+  - `POST /api/v1/full-shift/{sessionId}/tick` (404 `session_not_found`).
+  Wszystko z `RequireRateLimiting("fixed")`.
+- DI: `src/Alarm112.Api/ServiceCollectionExtensions.cs` (singleton `IFullShiftSessionService`).
+- Testy: `tests/Alarm112.Api.Tests/FullShiftSessionServiceTests.cs` (6 faktow, clock wstrzykiwany)
+  i `tests/Alarm112.Api.Tests/FullShiftEndpointTests.cs` (6 faktow na WebApplicationFactory).
+- Pomiar 2026-12-12: build Alarm112.sln Release 0/0; Api.Tests 656/656; Game.UI.Tests 725/725.
+- Granice MVP: klient Stride/HUD nie konsumuje jeszcze tras dyżuru; raport końcowy dyżuru
+  (grading) podpięty pod istniejący raport sesji jest następnym krokiem.
