@@ -27,14 +27,14 @@ Materiały do odczytu:
 
 Odebrać jeden pełny dyżur w jednym mieście z 20–30 zdarzeniami
 
-Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istniejące testy. Jeśli aktualny kod przeczy temu skrótowi, zachowaj dowody i zgłoś rozbieżność.
+Przed zmianą przeczytaj AGENTS.md, README, logi managera i istniejące testy. Informacje o historii Git zapewnia kierownik; nie uruchamiaj poleceń Git. Jeśli aktualny kod przeczy temu skrótowi, zachowaj dowody i zgłoś rozbieżność.
 
 ## Kryteria ukończenia
 
 1. Cel został osiągnięty na podstawie zmienionych plików i zapisanych dowodów.
 2. Uruchom testy i usługi projektu przez normalne Docker/Compose hosta, jeśli to właściwa konfiguracja. Codex pracuje w sesji hosta; nie uruchamiaj go w osobnym kontenerze. Dla aplikacji mobilnej użyj emulatora hosta; jeśli go brak, zapisz blokadę. Nie deklaruj nieuruchomionego testu.
-3. Zapisz pliki, komendy walidacji, wyniki, ograniczenia i commit. Commituj wyłącznie własne zmiany.
-4. Zapisuj status i własne zmiany w logach managera. Commituj tylko własne pliki; nie dodawaj całego repozytorium do indeksu. Przed pull/merge/push sprawdź branch i zmiany właściciela; przy konflikcie, dirty kolizji lub rozbieżnej historii zatrzymaj integrację i zapytaj kierownika. Nie używaj force-push.
+3. Zapisz zmienione ścieżki, komendy walidacji, wyniki i ograniczenia w logach managera. Nie wykonuj poleceń ani czynności Git; repozytorium obsługuje kierownik.
+4. Zapisuj status i historię prac w logach managera. Nie wykonuj żadnych operacji Git; Git obsługuje wyłącznie kierownik.
 5. Dla web/backend przygotuj publikację na skonfigurowanym VPS wraz z rollbackiem; nie wykonuj nieznanego skryptu wdrożeniowego z hosta. Brak zatwierdzonego celu VPS oznacza blokadę i prośbę do kierownika o dokładny cel/komendę. Dla aplikacji mobilnej użyj emulatora. Produkcja, zakup lub wysyłka danych wymagają osobnej zgody.
 
 ## Ocena opłacalności i potencjalnych zysków
@@ -49,13 +49,29 @@ Przed zmianą przeczytaj AGENTS.md, README, aktualne statusy, historię i istnie
 ## Walidacja i stop
 
 Kontynuuj cel do spełnienia kryteriów albo rzeczywistej blokady. Po zgłoszeniu blokady zapisz pytanie i zakończ turę. Nie nadpisuj zmian właściciela, nie stage’uj całego repo i nie dołączaj sekretów.
-Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Osobne katalogi projektów mogą uruchamiać niezależne sesje równolegle; blokada obejmuje wyłącznie ten sam projekt. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
+Uruchomienie Codexa: `startAMDcodex.ps1` albo `startRTXcodex.ps1`; skrypty korzystają z lokalnego profilu Strata i bieżącego CODEX_HOME właściciela, a YOLO dotyczy tej sesji hosta. Sesje mogą startować równolegle także z tego samego katalogu; skrypty nie tworzą blokad globalnych ani projektowych, a właściciel koordynuje równoległą pracę. Pracuj wyłącznie nad tym projektem i zachowaj cudze/istniejące zmiany.
 Logi produktu i sesji zapisuj poza repozytorium: bezpośrednio w folderze Sprawy projektu i Sesje projektu pod D:\AI-Management\kierownik. Nie zapisuj sekretów. Użyj dokładnego ID bieżącej sesji Codex.
 GOAL.md i skrypty startowe są plikami portfolio w katalogu projektu. Zachowaj je w repozytorium jako pliki projektu i uruchamiaj wybrany skrypt AMD/RTX; nie używaj centralnego workera kontenerowego.
 
 ## Komunikacja i historia
 
 Prowadź `status.md` i `changes.md` w D:\AI-Management\kierownik\Sprawy\centrumalarmowe-cecb5941 oraz oddzielny plik Markdown dla każdego pytania w `questions`. Każde pytanie ma unikalny ID, projekt, worker/model, dokładne ID sesji, stan, treść, opcje, rekomendację i dowód. Odpowiedź kierownika trafia do osobnego `<ID>.answer.md`. Przy wznowieniu użyj wyłącznie dokładnego ID sesji; przeczytaj status, zmiany i odpowiedzi na pytania tej sesji. Zachowuj historię.
+## Kolejność rozwoju i aktualizacja celu po pracy workera
+
+1. Najpierw doprowadź do poprawnego działania warstwę funkcjonalną: reguły domenowe, dane, API/integracje, przepływy użytkownika, błędy i stabilność. Zbuduj minimalny interfejs potrzebny do przejścia funkcji end-to-end i odbioru testami; nie poleruj jeszcze grafiki ani UX.
+2. Po przejściu funkcjonalnych kryteriów i zapisaniu dowodów przejdź do warstwy graficznej oraz UI/UX: układ, styl, responsywność, dostępność, zrozumiałość i dopracowanie interakcji. Zweryfikuj tę warstwę osobnymi kryteriami i testami właściwymi dla projektu.
+3. Po otrzymaniu raportu lokalnego workera z potwierdzonymi zmianami zaktualizuj ten plik append-only: dopisz datę, worker/model i ID sesji, dostarczone zachowanie, zmienione pliki/commit, komendy i wyniki walidacji, ograniczenia oraz następny osiągalny cel. Zachowaj historię i pierwotny zakres produktu; zamknięcie najbliższego celu nie oznacza ukończenia całego produktu.
+4. Wskaż bieżący etap (funkcjonalny albo wizualny/UI/UX) oraz kryteria jego odbioru. Przejdź do warstwy wizualnej dopiero po odbiorze funkcjonalnym. Nie usuwaj istniejących kryteriów ani nie zastępuj ich samą dokumentacją.
+
+## Dyrektywa kierownika — Git wyłącznie po stronie kierownika
+
+Lokalny agent nie wykonuje żadnych poleceń ani czynności Git. Nie odczytuje statusu, diffów, historii ani gałęzi i nie wykonuje fetch, checkout, stage, commit, pull, merge, push, reset ani clean. Raportuje do logów `Sprawy` tylko zmienione ścieżki, komendy walidacji, wyniki i ograniczenia. Wszystkie odczyty i operacje Git wykonuje kierownik. Ta dyrektywa zastępuje wcześniejsze wzmianki w tym Goal o użyciu Git przez workera.
 
 
+## Godzinny przegląd odpowiedzi kierownika i publikacja VPS
 
+Na początku sesji/wznowienia oraz co najmniej raz na godzinę podczas aktywnej sesji sprawdzaj właściwą sprawę projektu w `D:\AI-Management\kierownik\Sprawy\<id-projektu>`: nowe pliki `.answer.md` powiązane z wcześniej zgłoszonymi pytaniami, nowe pliki dyrektyw kierownika oraz zmiany `status.md`. Sprawdzaj ID pytania i projekt; nie stosuj odpowiedzi z innego projektu. Po każdym przeglądzie zapisz w `changes.md` czas, wykryte odpowiedzi/dyrektywy albo `brak nowych`, i postępuj według odpowiedzi. Zachowuj historię. Jeśli decyzja blokuje tylko część prac, wstrzymaj tę część i kontynuuj pozostałe dozwolone zadania.
+
+Po ukończeniu pracy funkcjonalnej, następnie UI/UX, i zaliczeniu walidacji, wykonaj publikację na przypisany VPS przez SSH, używając istniejącego lokalnego, bezpiecznego mechanizmu poświadczeń. Stała zgoda kierownika: publikacja przez SSH na przypisany VPS jest wymagana po spełnieniu kryteriów projektu; osobna zgoda dla każdego wdrożenia nie jest potrzebna. Ta dyrektywa zastępuje wcześniejszy wymóg odrębnej zgody na samo wdrożenie. Zachowaj istniejące bramki jakości, legal, prywatności i bezpieczeństwa, wymagaj znanego hosta/ścieżki, backupu i sprawdzonego rollbacku; zgoda nie pozwala zgadywać celu. Odczytaj wcześniej zatwierdzone parametry z dokumentacji projektu i `D:\Projects\Prompty`; nie zapisuj ani nie ujawniaj kodów/sekretów w Goal, logach lub konsoli. Rejestruj cel/wersję, komendy bez sekretów, wynik kontroli zdrowia i procedurę rollbacku. Jeśli brakuje zatwierdzonego hosta, ścieżki, konta/klucza dostępnego lokalnie lub rollbacku, zgłoś pytanie kierownikowi i kontynuuj lokalne prace — nie zgaduj celu ani danych.
+
+Repozytoryjne GitHub Actions są wyłączone przez kierownika. Agent nie włącza, nie zmienia, nie uruchamia ani nie wyłącza workflowów. Agent nie uruchamia, nie włącza, nie zmienia ani nie wyłącza workflowów i nie wykonuje żadnych poleceń/czynności Git; wszystkie działania Git i ustawienia repozytorium pozostają po stronie kierownika.

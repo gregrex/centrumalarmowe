@@ -8,12 +8,11 @@ $endpoint='http://192.168.1.55:8080'
 $projectRoot=(Resolve-Path -LiteralPath $PSScriptRoot).Path
 $projectName=Split-Path -Leaf $projectRoot
 $slug=($projectName -replace '[^A-Za-z0-9_-]','-').Trim('-')
-$pathHash=([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($projectRoot.ToLowerInvariant()))|ForEach-Object ToString x2)-join ''
+$sha=[Security.Cryptography.SHA256]::Create();try{$hashBytes=$sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($projectRoot.ToLowerInvariant()))}finally{$sha.Dispose()};$pathHash=([BitConverter]::ToString($hashBytes)-replace '-','').ToLowerInvariant()
 $projectId="$slug-$($pathHash.Substring(0,8))"
 $managerRoot='D:\AI-Management\kierownik'
 $case=Join-Path $managerRoot "Sprawy\$projectId"
 $sessionRoot=Join-Path $managerRoot "Sesje\$projectId\$worker"
-$lockRoot=Join-Path $managerRoot 'Locks'
 $goalPath=if(Test-Path (Join-Path $projectRoot 'GOAL.md')){Join-Path $projectRoot 'GOAL.md'}else{Join-Path $projectRoot 'Kierownik-GOAL.md'}
 if(-not(Test-Path $goalPath)){throw "No GOAL.md in $projectRoot."}
 $codexCommand=Get-Command codex -ErrorAction Stop
@@ -22,15 +21,6 @@ $profilePath=Join-Path $codeHome 'strata.config.toml'
 if(-not(Test-Path $profilePath)){throw "Local Codex Strata profile not found: $profilePath"}
 $modelKeyBefore=[Environment]::GetEnvironmentVariable('STRATA_AMD_KEY','Process')
 $secureKey=$null;$keyPointer=[IntPtr]::Zero;$modelKey=$modelKeyBefore
-$held=@();$lockFiles=@(
-    (Join-Path $lockRoot "$projectId.lock")
-)
-function Take-CodexLock([string]$Path){
-    $bytes=[Text.Encoding]::UTF8.GetBytes("project=$projectId worker=$worker model=$model pid=$PID utc=$([DateTime]::UtcNow.ToString('o'))")
-    $stream=[IO.File]::Open($Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-    try{$stream.Write($bytes,0,$bytes.Length)}finally{$stream.Dispose()}
-    $script:held+=,$Path
-}
 try{
     if($worker -eq 'AMD' -and -not $modelKey){
         $credentialPath=Join-Path $env:LOCALAPPDATA 'CyfrowaSzkolaAI\secrets\STRATA_AMD_KEY.xml'
@@ -44,7 +34,7 @@ try{
     $headers=@{Accept='application/json'}
     if($worker -eq 'AMD'){$headers.Authorization='Bearer '+$modelKey}
     try{$modelResponse=Invoke-WebRequest -Uri "$endpoint/v1/models" -Method Get -Headers $headers -TimeoutSec 8 -UseBasicParsing;$modelIds=@(($modelResponse.Content|ConvertFrom-Json).data|ForEach-Object {[string]$_.id});if([int]$modelResponse.StatusCode -ne 200 -or $model -notin $modelIds){throw 'Model is missing'}}catch{throw "The $worker Strata Responses API or configured model is unavailable; Codex was not started."}
-    New-Item -ItemType Directory -Force -Path $case,$sessionRoot,$lockRoot|Out-Null
+    New-Item -ItemType Directory -Force -Path $case,$sessionRoot|Out-Null
     $recordsPath=Join-Path $sessionRoot 'sessions.jsonl'
     $records=if(Test-Path $recordsPath){@(Get-Content $recordsPath|Where-Object {$_.Trim()}|ForEach-Object {$_|ConvertFrom-Json})}else{@()}
     $resumePrompt=''
@@ -68,14 +58,18 @@ try{
         $prompt=@"
 Project: $projectName
 Source and working directory: $projectRoot
-Codex runs natively on the Windows host with the owner's existing CODEX_HOME, plugins, skills, MCP servers and Strata profile. Do not spawn nested Codex CLI processes from this worker. The owner may run Codex launchers concurrently from different project folders; the only launcher lock is per project folder, and there is no global AMD/RTX server lock. Use Docker only for this project's documented app/service tests. The selected local model is $model through $endpoint.
+Codex runs natively on the Windows host with the owner's existing CODEX_HOME, plugins, skills, MCP servers and Strata profile. Do not spawn nested Codex CLI processes from this worker. The owner may run Codex launchers concurrently from different project folders; the launchers create no blocking global or per-project lock; the owner coordinates concurrent sessions. Use Docker only for this project's documented app/service tests. The selected local model is $model through $endpoint.
 
 Execution overrides for this host session (these supersede contradictory old runner instructions in GOAL.md):
 - Work only in this project folder and the manager folder listed below; do not inspect or edit other projects or user secrets.
-- YOLO applies to this local Codex session. Preserve all pre-existing owner changes. Never stage the whole repository. Commit only files you changed; pull/merge/push only when the exact branch and clean paths make it safe. Never force-push.
+- Preserve all pre-existing owner changes. Do not run any Git command or perform any Git action: do not inspect status, history, diffs or branches, and do not fetch, checkout, stage, commit, pull, merge, push, reset or clean. The manager owns Git. Report changed file paths, validation commands/results, and blockers in manager logs.
 - Run the project's documented tests with its normal Docker setup where needed. Use an installed mobile emulator for mobile checks. Do not claim checks without evidence.
-- Do not deploy, buy services, contact customers, or send data. Production deployment requires separate explicit owner approval, an approved release SHA/target, backup and rollback.
+- Do not buy services, contact customers, or send data.
+- At session start/resume and at least once each hour while active, check this project's manager case for new `.answer.md` replies, manager directives, and `status.md` updates. Record timestamp and findings (or `no new items`) in `changes.md`; apply the latest project-specific decision and preserve history.
+- After functional work and validation, then UI/UX work and validation, publish the release to the project's assigned VPS over SSH using the existing local secure credential mechanism. The manager has given standing approval for VPS publication; do not request separate approval per release. Preserve all project quality, legal, privacy and security gates; require a known target, backup, health check, and tested rollback. If the assigned host/path or local credentials/rollback are missing, ask in the project's questions folder and continue remaining local work. Never print or store secrets.
+- GitHub Actions are disabled by the manager for manager-owned repositories. Do not trigger, enable, change, or disable workflows. All Git actions and repository settings belong to the manager.
 - Write status and append changes directly to $case\status.md and $case\changes.md after each stage. Status lines must be `Status: IN_PROGRESS`, `Status: BLOCKED`, or `Status: COMPLETE`.
+- After each verified functional milestone, append a dated progress entry to the project GOAL file with worker/model/session ID, delivered behavior, changed file paths, validation commands/results, limits, and next goal. The manager records Git metadata. Preserve history and the original product objective; a completed milestone is not completion of the whole product.
 - Write each question as its own file in $case\questions with a unique ID, project, worker/model, exact native session ID from `/status` (or `SESSION_ID_PENDING`), state, question, options, recommendation and evidence. Stop after a blocking question. The owner's response is a sibling `<ID>.answer.md`; preserve history.
 
 Project GOAL follows. Keep its substantive objective, tests and acceptance criteria:
@@ -86,7 +80,6 @@ $goal
         $promptPath=Join-Path $sessionDir 'GOAL-PROMPT.md'
         [IO.File]::WriteAllText($promptPath,$prompt,[Text.UTF8Encoding]::new($false))
     }
-    foreach($lock in $lockFiles){Take-CodexLock $lock}
     $codexArgs=@('--profile','strata','--enable','goals','-c','model_provider="strata"','-c','model_providers.strata.name="Strata"','-c',('model_providers.strata.base_url="'+$endpoint+'/v1"'),'-c','model_providers.strata.wire_api="responses"','-c','model_providers.strata.requires_openai_auth=false','-c','model_context_window=524288','-c','model_auto_compact_token_limit=450000','-c','model_reasoning_effort="high"')
     if($worker -eq 'AMD'){$codexArgs+=@('-c','model_providers.strata.env_key="STRATA_AMD_KEY"')}
     $codexArgs+=@('--dangerously-bypass-approvals-and-sandbox','-m',$model,'-C',$projectRoot)
@@ -97,9 +90,36 @@ $goal
     $exitCode=$LASTEXITCODE
     $sessionId=$Resume
     if(-not $sessionId){
-        $day=$started.ToLocalTime();$rolloutDay=Join-Path (Join-Path (Join-Path (Join-Path $codeHome 'sessions') $day.ToString('yyyy')) $day.ToString('MM')) $day.ToString('dd')
-        $rollout=Get-ChildItem $rolloutDay -Filter 'rollout-*.jsonl' -File -ErrorAction SilentlyContinue|Where-Object {$_.LastWriteTimeUtc -ge $started.AddSeconds(-2)}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1
-        if($rollout -and $rollout.BaseName -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'){$sessionId=$Matches[1]}
+        # Shared CODEX_HOME allows concurrent sessions. Match rollout metadata by exact project, model and start time.
+        $day=$started.ToLocalTime()
+        $rolloutDay=Join-Path (Join-Path (Join-Path (Join-Path $codeHome 'sessions') $day.ToString('yyyy')) $day.ToString('MM')) $day.ToString('dd')
+        $matches=@()
+        foreach($candidate in (Get-ChildItem $rolloutDay -Filter 'rollout-*.jsonl' -File -ErrorAction SilentlyContinue)){
+            $reader=$null
+            try{
+                $reader=[IO.StreamReader]::new($candidate.FullName)
+                $first=$reader.ReadLine()
+                if(-not $first){continue}
+                $meta=$first|ConvertFrom-Json
+                if($meta.type -ne 'session_meta' -or -not $meta.payload.session_id){continue}
+                if([string]$meta.payload.cwd -ine $projectRoot){continue}
+                $stamp=[DateTimeOffset]::Parse([string]$meta.timestamp).UtcDateTime
+                if($stamp -lt $started.AddSeconds(-5) -or $stamp -gt [DateTime]::UtcNow.AddSeconds(5)){continue}
+                $modelFound=$false
+                for($i=0;$i -lt 12 -and -not $reader.EndOfStream;$i++){
+                    $line=$reader.ReadLine()
+                    if(-not $line){continue}
+                    $entry=$line|ConvertFrom-Json -ErrorAction SilentlyContinue
+                    if($entry.type -eq 'event_msg' -and $entry.payload.type -eq 'thread_settings_applied'){
+                        if([string]$entry.payload.thread_settings.model -ceq $model){$modelFound=$true}
+                        break
+                    }
+                }
+                if($modelFound){$matches+=,[string]$meta.payload.session_id}
+            }catch{}finally{if($reader){$reader.Dispose()}}
+        }
+        if($matches.Count -eq 1){$sessionId=$matches[0]}
+        elseif($matches.Count -gt 1){Write-Warning 'Several matching concurrent Codex sessions were found; session ID was not guessed.'}
     }
     if($sessionId){
         $sessionRecord=[ordered]@{session_id=$sessionId;project_path=$projectRoot;project_id=$projectId;worker=$worker;model=$model;profile='strata';runtime='host-profile';session_dir=$sessionDir;started_utc=$started.ToString('o');ended_utc=[DateTime]::UtcNow.ToString('o');exit_code=$exitCode}
@@ -108,7 +128,6 @@ $goal
     }else{Write-Warning "Codex returned without a discoverable session ID. Preserve $sessionDir and check /status in the TUI."}
     if($exitCode -ne 0){throw "Codex exited with code $exitCode."}
 }finally{
-    foreach($lock in $script:held){Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue}
     [Environment]::SetEnvironmentVariable('STRATA_AMD_KEY',$modelKeyBefore,'Process')
     if($secureKey -is [Security.SecureString]){$secureKey.Dispose()}
 }
